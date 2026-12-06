@@ -1,0 +1,93 @@
+/** Local-first planning estimates. No AI request or external service required. */
+export type CapacityTask = {
+  id: string
+  title: string
+  time?: string
+  done?: boolean
+  plannedMinutes?: number
+  actualMinutes?: number
+}
+export type PlanningTask = CapacityTask & { source: 'anchor' | 'focus' | 'board' }
+
+export function estimateTaskMinutes(title: string): number {
+  const text = title.toLowerCase()
+  const hours = text.match(/\b(\d+(?:[.,]\d+)?)\s*(?:stunden?|std\.?|h)\b/)
+  const minutes = text.match(/\b(\d+)\s*(?:minuten?|min\.?|m)\b/)
+  if (hours || minutes) return Math.max(5, Math.min(720, Math.round(
+    (hours ? Number(hours[1].replace(',', '.')) * 60 : 0) + (minutes ? Number(minutes[1]) : 0),
+  )))
+  if (/einrichten|entwickeln|implementier|konfigur|produzier|reparier|umsetz|programmier/.test(text)) return 90
+  if (/recherch|analysier|konzept|planen|ausarbeit|training|sport|workout/.test(text)) return 60
+  if (/einkauf|besorg|termin|anmeld|antrag|aufräum/.test(text)) return 45
+  if (/anruf|telefon|mail|antwort|bestell|überweis|bezahl/.test(text)) return 15
+  return 30
+}
+function validMinutes(value: number | undefined): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 1440
+}
+export function taskDuration(task: CapacityTask): number {
+  return validMinutes(task.plannedMinutes) ? Math.round(task.plannedMinutes) : estimateTaskMinutes(task.title)
+}
+
+/** Only explicit, unambiguous date/time syntax is interpreted as planning data. */
+export function parsePlanningTime(raw: string | undefined, today: string): { date?: string; start?: number } {
+  const value = raw?.trim() ?? ''
+  const match = /^(?:(\d{4}-\d{2}-\d{2})(?:[T ](\d{1,2}):(\d{2}))?|(\d{1,2}):(\d{2}))$/.exec(value)
+  if (!match) return {}
+  const date = match[1] ?? today
+  const parsedDate = new Date(date + 'T00:00:00Z')
+  if (!Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) return {}
+  const hour = match[2] ?? match[4]
+  const minute = match[3] ?? match[5]
+  if (hour === undefined) return { date }
+  const h = Number(hour), m = Number(minute)
+  return h < 24 && m < 60 ? { date, start: h * 60 + m } : {}
+}
+
+export function assessCapacity(input: {
+  date: string
+  today: string
+  grossMinutes: number
+  bufferPercent?: number
+  tasks: PlanningTask[]
+}) {
+  const gross = Number.isFinite(input.grossMinutes) ? Math.max(0, Math.min(1440, input.grossMinutes)) : 360
+  const buffer = Number.isFinite(input.bufferPercent) ? Math.max(0, Math.min(90, input.bufferPercent!)) : 20
+  const capacityMinutes = Math.floor(gross * (1 - buffer / 100))
+  const seen = new Set<string>()
+  let plannedMinutes = 0, queueMinutes = 0, completedMinutes = 0, estimatedCount = 0, unassignedCount = 0
+  const slots: { id: string; title: string; start: number; end: number }[] = []
+  for (const task of input.tasks) {
+    if (!task.title.trim() || seen.has(task.id)) continue
+    seen.add(task.id)
+    const timing = parsePlanningTime(task.time, input.today)
+    const scheduled = task.source === 'anchor' || timing.date === input.date
+    const queue = task.source === 'focus' && !timing.date && input.date === input.today && !task.done
+    if (!scheduled && !queue) continue
+    const duration = taskDuration(task)
+    if (task.done) {
+      if (scheduled) completedMinutes += validMinutes(task.actualMinutes) ? Math.round(task.actualMinutes) : duration
+      continue
+    }
+    if (!validMinutes(task.plannedMinutes)) estimatedCount++
+    if (queue) { queueMinutes += duration; unassignedCount++ }
+    else plannedMinutes += duration
+    if (scheduled && timing.start !== undefined) slots.push({ id: task.id, title: task.title, start: timing.start, end: timing.start + duration })
+  }
+  slots.sort((a, b) => a.start - b.start)
+  const conflicts: { first: string; second: string; minutes: number }[] = []
+  for (let i = 0; i < slots.length; i++) {
+    for (let j = i + 1; j < slots.length && slots[j].start < slots[i].end; j++) {
+      conflicts.push({ first: slots[i].title, second: slots[j].title, minutes: Math.min(slots[i].end, slots[j].end) - slots[j].start })
+    }
+  }
+  const beyondMidnight = slots.filter(slot => slot.end > 1440).map(slot => slot.title)
+  const remainingMinutes = Math.max(0, capacityMinutes - completedMinutes)
+  const plannedOverMinutes = Math.max(0, plannedMinutes - remainingMinutes)
+  const queueOverMinutes = Math.max(0, plannedMinutes + queueMinutes - remainingMinutes)
+  const demand = completedMinutes + plannedMinutes + queueMinutes
+  const utilization = capacityMinutes ? Math.round(demand / capacityMinutes * 100) : demand ? Infinity : 0
+  const status = conflicts.length || beyondMidnight.length || plannedOverMinutes ? 'conflict' : queueOverMinutes || utilization >= 80 ? 'warning' : 'ok'
+  return { capacityMinutes, remainingMinutes, plannedMinutes, queueMinutes, completedMinutes, estimatedCount, unassignedCount, plannedOverMinutes, queueOverMinutes, conflicts, beyondMidnight, utilization, status }
+}
+export type CapacityAssessment = ReturnType<typeof assessCapacity>
