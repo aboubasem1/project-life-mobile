@@ -1,7 +1,13 @@
 import { AlertCircle, Timer } from 'lucide-react'
-import type { CapacityAssessment } from '../lib/timeCapacity'
+import type { CapacityAssessment, CapacityMove, suggestCapacityMoves } from '../lib/timeCapacity'
 
-export function CapacityPanel({ result, onSettings }: { result: CapacityAssessment; onSettings: () => void }) {
+const moveDate = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' })
+
+export function CapacityPanel({ result, onSettings, onMove }: {
+  result: CapacityAssessment & ReturnType<typeof suggestCapacityMoves>
+  onSettings: () => void
+  onMove: (move: CapacityMove) => void
+}) {
   const { status, plannedOverMinutes, queueOverMinutes, conflicts, beyondMidnight } = result
   const color = status === 'conflict' ? 'var(--danger)' : status === 'warning' ? 'var(--warning)' : 'var(--text-muted)'
   return (
@@ -26,6 +32,25 @@ export function CapacityPanel({ result, onSettings }: { result: CapacityAssessme
         {conflicts.length > 0 && <p style={{ color }}>{conflicts[0].first} und {conflicts[0].second} überschneiden sich um {conflicts[0].minutes} Min.{conflicts.length > 1 ? ' Weitere Konflikte: ' + (conflicts.length - 1) + '.' : ''}</p>}
         {beyondMidnight.length > 0 && <p style={{ color }}>Über Mitternacht geplant: {beyondMidnight.join(', ')}.</p>}
       </div>
+      {result.moves.length > 0 && (
+        <div style={{ marginTop: 12 }}>
+          <strong>Verschiebevorschläge</strong>
+          <ul style={{ paddingInlineStart: 18, overflowWrap: 'anywhere' }}>
+            {result.moves.map(move => {
+              const day = moveDate.format(new Date(move.date + 'T00:00:00Z'))
+              return <li key={move.source + ':' + move.id} style={{ marginBottom: 8 }}>
+                <span>{move.title} · {move.minutes} Min.</span>{' '}
+                <button type="button" className="small-button" aria-label={move.title + ' auf ' + day + ' verschieben'} onClick={() => onMove(move)}>
+                  Auf {day} verschieben
+                </button>
+              </li>
+            })}
+          </ul>
+          {result.stillOverMinutes > 0 && <p className="field-hint">Danach bleiben {result.stillOverMinutes} Min. Überlastung.</p>}
+          <p className="field-hint">Nur erfasste Aufgaben zählen. Feste Uhrzeiten und P1-Aufgaben bleiben unverändert.</p>
+        </div>
+      )}
+      {plannedOverMinutes > 0 && result.moves.length === 0 && <p className="field-hint">Kein passender Verschiebevorschlag. Prüfe feste Aufgaben oder passe ihre Dauer an.</p>}
       <details style={{ marginTop: 8 }}>
         <summary style={{ cursor: 'pointer', fontSize: 12 }}>Details zur Schätzung</summary>
         <p className="field-hint">20 % Puffer · {result.completedMinutes} Min. bereits verbraucht · {result.estimatedCount} offene Aufgaben automatisch geschätzt. Nicht terminierte Fokusaufgaben sind eine Vorschau, keine festen Termine. Nicht erfasste Termine werden nicht berücksichtigt.</p>

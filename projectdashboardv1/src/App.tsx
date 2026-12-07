@@ -73,7 +73,7 @@ import { ContextMenu, type ContextMenuItem } from './components/ContextMenu'
 import type { DashboardEntry } from './types/DashboardEntry'
 import { createDefaultEntry } from './types/DashboardEntry'
 import { getDayPolicy } from './lib/dayPolicy'
-import { assessCapacity, estimateTaskMinutes, taskDuration, type CapacityAssessment } from './lib/timeCapacity'
+import { assessCapacity, estimateTaskMinutes, parsePlanningTime, suggestCapacityMoves, taskDuration, type CapacityAssessment, type CapacityMove } from './lib/timeCapacity'
 import { CapacityPanel } from './components/CapacityPanel'
 import { buildWeekInsights } from './lib/insights'
 import { deriveLaborOverview, deriveLaborStats, smartLaborHints } from './lib/laborLive'
@@ -1592,16 +1592,52 @@ function App() {
   const anchorsDone = entry.anchorsDone ?? []
   const anchorMinutes = normalizeAnchorMinutes(entry.anchorMinutes, anchors.length, settings.focusMinutes)
   const completedAnchors = anchors.filter((_, index) => Boolean(anchorsDone[index])).length
-  const capacityForDate = (date: string) => {
+  const capacityTasksForDate = (date: string, planner: DashboardPlusState) => {
     const day = date === selectedDate ? entry : entries.find(item => item.date === date)
-    return assessCapacity({ date, today, grossMinutes: settings.dailyCapacityMinutes ?? 360, tasks: [
+    return [
       ...(day?.anchors ?? []).map((title, index) => ({ id: 'anchor:' + date + ':' + index, title, source: 'anchor' as const, done: day?.anchorsDone?.[index], plannedMinutes: day?.anchorMinutes?.[index] ?? settings.focusMinutes })),
-      ...dashboardPlus.focusTodos.map(task => ({ ...task, source: 'focus' as const })),
-      ...dashboardPlus.boards.flatMap(board => board.tasks.map(task => ({ ...task, source: 'board' as const }))),
-    ] })
+      ...planner.focusTodos.map(task => ({ ...task, source: 'focus' as const })),
+      ...planner.boards.flatMap(board => board.tasks.map(task => ({ ...task, source: 'board' as const }))),
+    ]
+  }
+  const capacityForDate = (date: string, planner = dashboardPlus) => {
+    const tasks = capacityTasksForDate(date, planner)
+    const grossMinutes = settings.dailyCapacityMinutes ?? 360
+    const assessment = assessCapacity({ date, today, grossMinutes, tasks })
+    return {
+      ...assessment,
+      ...suggestCapacityMoves({
+        date, today, assessment, tasks,
+        assessDay: next => assessCapacity({ date: next, today, grossMinutes, tasks: capacityTasksForDate(next, planner) }),
+      }),
+    }
   }
   const selectedCapacity = capacityForDate(selectedDate)
   const todayCapacity = selectedDate === today ? selectedCapacity : capacityForDate(today)
+  const applyCapacityMove = (move: CapacityMove) => {
+    setDashboardPlus(current => {
+      const available = capacityForDate(move.from, current).moves.some(candidate =>
+        candidate.id === move.id && candidate.source === move.source && candidate.date === move.date
+          && candidate.title === move.title && candidate.minutes === move.minutes,
+      )
+      if (!available) return current
+      let moved = false
+      const update = (task: DashboardPlusTask) => {
+        if (moved || task.id !== move.id || task.title !== move.title || task.done || task.priority === 'p1') return task
+        const timing = parsePlanningTime(task.time, today)
+        if (timing.date !== move.from || timing.start !== undefined) return task
+        moved = true
+        return { ...task, time: move.date }
+      }
+      return move.source === 'focus'
+        ? { ...current, focusTodos: current.focusTodos.map(update) }
+        : { ...current, boards: current.boards.map(board => {
+          if (moved) return board
+          const tasks = board.tasks.map(update)
+          return moved ? { ...board, tasks } : board
+        }) }
+    })
+  }
   const habitsDueToday = useMemo(
     () => filterHabitsForDate(settings.activeHabits, selectedDate, settings.habitSchedules),
     [settings.activeHabits, settings.habitSchedules, selectedDate],
@@ -3199,7 +3235,7 @@ function App() {
             <ProgressHubNav view={view} onNavigate={navigateTo} />
           )}
 
-          {view === 'today' && selectedCapacity.status !== 'ok' && <CapacityPanel result={selectedCapacity} onSettings={() => setSettingsOpen(true)} />}
+          {view === 'today' && selectedCapacity.status !== 'ok' && <CapacityPanel result={selectedCapacity} onSettings={() => setSettingsOpen(true)} onMove={applyCapacityMove} />}
           {view === 'today' && (
             <TodayView
               entry={entry}
@@ -3272,6 +3308,7 @@ function App() {
               energy={entry.energyLevel}
               capacity={selectedCapacity}
               onCapacitySettings={() => setSettingsOpen(true)}
+              onCapacityMove={applyCapacityMove}
               onDateChange={setSelectedDate}
               onAddTask={() => openUniversalCapture({ classifyAs: 'task' })}
               onAddSuggestion={text => openUniversalCapture({ raw: text, classifyAs: 'task' })}
@@ -3326,6 +3363,7 @@ function App() {
               liveStats={laborStats}
               layout={settings.dashboardPlusLayout}
               capacity={todayCapacity}
+              onCapacityMove={applyCapacityMove}
               medisRemindersEnabled={settings.medisRemindersEnabled}
               onOpenSettings={() => setSettingsOpen(true)}
               onOpenProject={id => navigateTo('project', id)}
@@ -5399,6 +5437,7 @@ function PlanView({
   energy,
   capacity,
   onCapacitySettings,
+  onCapacityMove,
   onDateChange,
   onAddTask,
   onAddSuggestion,
@@ -5417,7 +5456,8 @@ function PlanView({
   focusMinutes: number
   maxAnchors: number
   energy?: EnergyLevel
-  capacity: CapacityAssessment
+  capacity: CapacityAssessment & ReturnType<typeof suggestCapacityMoves>
+  onCapacityMove: (move: CapacityMove) => void
   onCapacitySettings: () => void
   onDateChange: (date: string) => void
   onAddTask: () => void
@@ -5451,7 +5491,7 @@ function PlanView({
         </button>
       </section>
 
-      <CapacityPanel result={capacity} onSettings={onCapacitySettings} />
+      <CapacityPanel result={capacity} onSettings={onCapacitySettings} onMove={onCapacityMove} />
       <div className="plan-layout">
         <section className="card plan-list-card">
           <SectionTitle
@@ -6445,6 +6485,7 @@ function DashboardPlusView({
   liveStats,
   layout,
   capacity,
+  onCapacityMove,
   medisRemindersEnabled,
   onOpenSettings,
   onOpenProject,
@@ -6461,7 +6502,8 @@ function DashboardPlusView({
   liveOverview: ReturnType<typeof deriveLaborOverview>
   liveStats: ReturnType<typeof deriveLaborStats>
   layout: DashboardPlusLayout
-  capacity: CapacityAssessment
+  capacity: CapacityAssessment & ReturnType<typeof suggestCapacityMoves>
+  onCapacityMove: (move: CapacityMove) => void
   medisRemindersEnabled: boolean
   onOpenSettings: () => void
   onOpenProject?: (id: string) => void
@@ -7018,7 +7060,7 @@ function DashboardPlusView({
 
       {!laborSearching && currentSection === 'todos' && (
       <div className="dashboard-plus-grid">
-        <section className="dashboard-plus-card--wide"><CapacityPanel result={capacity} onSettings={onOpenSettings} /></section>
+        <section className="dashboard-plus-card--wide"><CapacityPanel result={capacity} onSettings={onOpenSettings} onMove={onCapacityMove} /></section>
         <section className="card dashboard-plus-card dashboard-plus-card--wide">
           <SectionTitle
             eyebrow="Todos"

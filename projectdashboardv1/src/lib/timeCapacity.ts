@@ -7,7 +7,10 @@ export type CapacityTask = {
   plannedMinutes?: number
   actualMinutes?: number
 }
-export type PlanningTask = CapacityTask & { source: 'anchor' | 'focus' | 'board' }
+export type PlanningTask = CapacityTask & {
+  source: 'anchor' | 'focus' | 'board'
+  priority?: 'p1' | 'p2' | 'p3' | 'p4'
+}
 
 export function estimateTaskMinutes(title: string): number {
   const text = title.toLowerCase()
@@ -91,3 +94,61 @@ export function assessCapacity(input: {
   return { capacityMinutes, remainingMinutes, plannedMinutes, queueMinutes, completedMinutes, estimatedCount, unassignedCount, plannedOverMinutes, queueOverMinutes, conflicts, beyondMidnight, utilization, status }
 }
 export type CapacityAssessment = ReturnType<typeof assessCapacity>
+
+
+export type CapacityMove = {
+  id: string
+  source: 'focus' | 'board'
+  title: string
+  from: string
+  date: string
+  minutes: number
+}
+
+/** Suggest date-only moves; never move anchors, fixed times or top priorities. */
+export function suggestCapacityMoves(input: {
+  date: string
+  today: string
+  assessment: CapacityAssessment
+  tasks: PlanningTask[]
+  assessDay: (date: string) => CapacityAssessment
+}): { moves: CapacityMove[]; stillOverMinutes: number } {
+  const { date, today, assessment, tasks, assessDay } = input
+  let stillOverMinutes = assessment.plannedOverMinutes
+  const moves: CapacityMove[] = []
+  if (date < today || stillOverMinutes === 0) return { moves, stillOverMinutes }
+
+  const seen = new Set<string>()
+  const candidates = tasks.filter(task => {
+    if (!task.title.trim() || seen.has(task.id)) return false
+    seen.add(task.id)
+    const timing = parsePlanningTime(task.time, today)
+    return task.source !== 'anchor' && !task.done && task.priority !== 'p1'
+      && timing.date === date && timing.start === undefined
+  })
+  const priorityRank = { p1: 1, p2: 2, p3: 3, p4: 4 }
+  candidates.sort((a, b) => priorityRank[b.priority ?? 'p3'] - priorityRank[a.priority ?? 'p3']
+    || taskDuration(b) - taskDuration(a))
+
+  const days = new Map<string, number>()
+  for (const task of candidates) {
+    if (stillOverMinutes === 0 || moves.length === 3) break
+    const minutes = taskDuration(task)
+    for (let offset = 1; offset <= 7; offset++) {
+      const day = new Date(date + 'T00:00:00Z')
+      day.setUTCDate(day.getUTCDate() + offset)
+      const target = day.toISOString().slice(0, 10)
+      if (!days.has(target)) {
+        const load = assessDay(target)
+        days.set(target, load.status === 'conflict' ? 0 : Math.max(0, load.remainingMinutes - load.plannedMinutes))
+      }
+      const free = days.get(target) ?? 0
+      if (free < minutes || task.source === 'anchor') continue
+      moves.push({ id: task.id, source: task.source, title: task.title, from: date, date: target, minutes })
+      days.set(target, free - minutes)
+      stillOverMinutes = Math.max(0, stillOverMinutes - minutes)
+      break
+    }
+  }
+  return { moves, stillOverMinutes }
+}
