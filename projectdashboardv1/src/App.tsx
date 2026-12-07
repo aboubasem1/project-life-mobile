@@ -73,6 +73,8 @@ import { ContextMenu, type ContextMenuItem } from './components/ContextMenu'
 import type { DashboardEntry } from './types/DashboardEntry'
 import { createDefaultEntry } from './types/DashboardEntry'
 import { getDayPolicy } from './lib/dayPolicy'
+import { assessCapacity, estimateTaskMinutes, parsePlanningTime, suggestCapacityMoves, taskDuration, type CapacityAssessment, type CapacityMove } from './lib/timeCapacity'
+import { CapacityPanel } from './components/CapacityPanel'
 import { buildWeekInsights } from './lib/insights'
 import { deriveLaborOverview, deriveLaborStats, smartLaborHints } from './lib/laborLive'
 import { searchLabor } from './lib/laborSearch'
@@ -356,6 +358,7 @@ type AppSettings = {
   theme: ThemePreference
   accent: AccentPreference
   focusMinutes: number
+  dailyCapacityMinutes?: number
   proteinGoal: number
   calorieGoal: number
   fatGoal: number
@@ -1030,6 +1033,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
   accent: 'ice',
   focusMinutes: 25,
+  dailyCapacityMinutes: 360,
   proteinGoal: 150,
   calorieGoal: 3500,
   fatGoal: 70,
@@ -1214,6 +1218,7 @@ function loadSettings(): AppSettings {
       theme,
       accent,
       focusMinutes: clampNumber(Number(stored.focusMinutes) || DEFAULT_SETTINGS.focusMinutes, 5, 120),
+      dailyCapacityMinutes: typeof stored.dailyCapacityMinutes === 'number' && Number.isFinite(stored.dailyCapacityMinutes) ? clampNumber(stored.dailyCapacityMinutes, 0, 1440) : 360,
       proteinGoal: clampNumber(Number(stored.proteinGoal) || DEFAULT_SETTINGS.proteinGoal, 50, 400),
       calorieGoal: clampNumber(Number(stored.calorieGoal) || DEFAULT_SETTINGS.calorieGoal, 1000, 8000),
       fatGoal: clampNumber(Number(stored.fatGoal) || DEFAULT_SETTINGS.fatGoal, 20, 200),
@@ -1587,6 +1592,52 @@ function App() {
   const anchorsDone = entry.anchorsDone ?? []
   const anchorMinutes = normalizeAnchorMinutes(entry.anchorMinutes, anchors.length, settings.focusMinutes)
   const completedAnchors = anchors.filter((_, index) => Boolean(anchorsDone[index])).length
+  const capacityTasksForDate = (date: string, planner: DashboardPlusState) => {
+    const day = date === selectedDate ? entry : entries.find(item => item.date === date)
+    return [
+      ...(day?.anchors ?? []).map((title, index) => ({ id: 'anchor:' + date + ':' + index, title, source: 'anchor' as const, done: day?.anchorsDone?.[index], plannedMinutes: day?.anchorMinutes?.[index] ?? settings.focusMinutes })),
+      ...planner.focusTodos.map(task => ({ ...task, source: 'focus' as const })),
+      ...planner.boards.flatMap(board => board.tasks.map(task => ({ ...task, source: 'board' as const }))),
+    ]
+  }
+  const capacityForDate = (date: string, planner = dashboardPlus) => {
+    const tasks = capacityTasksForDate(date, planner)
+    const grossMinutes = settings.dailyCapacityMinutes ?? 360
+    const assessment = assessCapacity({ date, today, grossMinutes, tasks })
+    return {
+      ...assessment,
+      ...suggestCapacityMoves({
+        date, today, assessment, tasks,
+        assessDay: next => assessCapacity({ date: next, today, grossMinutes, tasks: capacityTasksForDate(next, planner) }),
+      }),
+    }
+  }
+  const selectedCapacity = capacityForDate(selectedDate)
+  const todayCapacity = selectedDate === today ? selectedCapacity : capacityForDate(today)
+  const applyCapacityMove = (move: CapacityMove) => {
+    setDashboardPlus(current => {
+      const available = capacityForDate(move.from, current).moves.some(candidate =>
+        candidate.id === move.id && candidate.source === move.source && candidate.date === move.date
+          && candidate.title === move.title && candidate.minutes === move.minutes,
+      )
+      if (!available) return current
+      let moved = false
+      const update = (task: DashboardPlusTask) => {
+        if (moved || task.id !== move.id || task.title !== move.title || task.done || task.priority === 'p1') return task
+        const timing = parsePlanningTime(task.time, today)
+        if (timing.date !== move.from || timing.start !== undefined) return task
+        moved = true
+        return { ...task, time: move.date }
+      }
+      return move.source === 'focus'
+        ? { ...current, focusTodos: current.focusTodos.map(update) }
+        : { ...current, boards: current.boards.map(board => {
+          if (moved) return board
+          const tasks = board.tasks.map(update)
+          return moved ? { ...board, tasks } : board
+        }) }
+    })
+  }
   const habitsDueToday = useMemo(
     () => filterHabitsForDate(settings.activeHabits, selectedDate, settings.habitSchedules),
     [settings.activeHabits, settings.habitSchedules, selectedDate],
@@ -2289,7 +2340,7 @@ function App() {
   const saveTask = (value: string, index: number | null, minutes?: number) => {
     const clean = value.trim()
     if (!clean) return
-    const taskMinutes = clampNumber(minutes ?? dayPolicy.focusMinutes, 5, 120)
+    const taskMinutes = clampNumber(minutes ?? estimateTaskMinutes(clean), 5, 120)
 
     if (index === null) {
       if (anchors.length >= dayPolicy.maxAnchors) {
@@ -3184,6 +3235,7 @@ function App() {
             <ProgressHubNav view={view} onNavigate={navigateTo} />
           )}
 
+          {view === 'today' && selectedCapacity.status !== 'ok' && <CapacityPanel result={selectedCapacity} onSettings={() => setSettingsOpen(true)} onMove={applyCapacityMove} />}
           {view === 'today' && (
             <TodayView
               entry={entry}
@@ -3254,6 +3306,9 @@ function App() {
               focusMinutes={dayPolicy.focusMinutes}
               maxAnchors={dayPolicy.maxAnchors}
               energy={entry.energyLevel}
+              capacity={selectedCapacity}
+              onCapacitySettings={() => setSettingsOpen(true)}
+              onCapacityMove={applyCapacityMove}
               onDateChange={setSelectedDate}
               onAddTask={() => openUniversalCapture({ classifyAs: 'task' })}
               onAddSuggestion={text => openUniversalCapture({ raw: text, classifyAs: 'task' })}
@@ -3307,6 +3362,8 @@ function App() {
               liveOverview={laborLive}
               liveStats={laborStats}
               layout={settings.dashboardPlusLayout}
+              capacity={todayCapacity}
+              onCapacityMove={applyCapacityMove}
               medisRemindersEnabled={settings.medisRemindersEnabled}
               onOpenSettings={() => setSettingsOpen(true)}
               onOpenProject={id => navigateTo('project', id)}
@@ -5378,6 +5435,9 @@ function PlanView({
   focusMinutes,
   maxAnchors,
   energy,
+  capacity,
+  onCapacitySettings,
+  onCapacityMove,
   onDateChange,
   onAddTask,
   onAddSuggestion,
@@ -5396,6 +5456,9 @@ function PlanView({
   focusMinutes: number
   maxAnchors: number
   energy?: EnergyLevel
+  capacity: CapacityAssessment & ReturnType<typeof suggestCapacityMoves>
+  onCapacityMove: (move: CapacityMove) => void
+  onCapacitySettings: () => void
   onDateChange: (date: string) => void
   onAddTask: () => void
   onAddSuggestion: (text: string) => void
@@ -5428,6 +5491,7 @@ function PlanView({
         </button>
       </section>
 
+      <CapacityPanel result={capacity} onSettings={onCapacitySettings} onMove={onCapacityMove} />
       <div className="plan-layout">
         <section className="card plan-list-card">
           <SectionTitle
@@ -6420,6 +6484,8 @@ function DashboardPlusView({
   liveOverview,
   liveStats,
   layout,
+  capacity,
+  onCapacityMove,
   medisRemindersEnabled,
   onOpenSettings,
   onOpenProject,
@@ -6436,6 +6502,8 @@ function DashboardPlusView({
   liveOverview: ReturnType<typeof deriveLaborOverview>
   liveStats: ReturnType<typeof deriveLaborStats>
   layout: DashboardPlusLayout
+  capacity: CapacityAssessment & ReturnType<typeof suggestCapacityMoves>
+  onCapacityMove: (move: CapacityMove) => void
   medisRemindersEnabled: boolean
   onOpenSettings: () => void
   onOpenProject?: (id: string) => void
@@ -6992,6 +7060,7 @@ function DashboardPlusView({
 
       {!laborSearching && currentSection === 'todos' && (
       <div className="dashboard-plus-grid">
+        <section className="dashboard-plus-card--wide"><CapacityPanel result={capacity} onSettings={onOpenSettings} onMove={onCapacityMove} /></section>
         <section className="card dashboard-plus-card dashboard-plus-card--wide">
           <SectionTitle
             eyebrow="Todos"
@@ -7051,11 +7120,12 @@ function DashboardPlusView({
                         className="dashboard-plus-input"
                         value={task.time}
                         onChange={event => updateFocusTask(index, { time: event.target.value })}
-                        placeholder="Zeit"
-                        aria-label="Zeit"
+                        placeholder="Datum / HH:MM"
+                        aria-label="Planzeit (YYYY-MM-DD HH:MM oder HH:MM für heute)"
                       />
                       <LifeAreaSelect compact value={task.lifeArea} onChange={lifeArea => updateFocusTask(index, { lifeArea })} />
                     </div>
+                    <TaskDurationField task={task} onChange={plannedMinutes => updateFocusTask(index, { plannedMinutes })} />
                   </div>
                   <div className="editable-task__actions">
                     <PriorityBadge priority={task.priority} onCycle={() => updateFocusTask(index, { priority: nextPriority(task.priority) })} />
@@ -7144,7 +7214,7 @@ function DashboardPlusView({
                         <input className="dashboard-plus-input dashboard-plus-input--title" value={task.title} onChange={event => updateBoardTask(activeBoard.id, index, { title: event.target.value })} aria-label="Board Aufgabe" />
                         <div className="dashboard-plus-inline-row">
                           <input className="dashboard-plus-input" value={task.tag} onChange={event => updateBoardTask(activeBoard.id, index, { tag: event.target.value })} placeholder="Tag" />
-                          <input className="dashboard-plus-input" value={task.time} onChange={event => updateBoardTask(activeBoard.id, index, { time: event.target.value })} placeholder="Zeit" />
+                          <input className="dashboard-plus-input" value={task.time} onChange={event => updateBoardTask(activeBoard.id, index, { time: event.target.value })} placeholder="Datum / HH:MM" aria-label="Planzeit (YYYY-MM-DD HH:MM oder HH:MM für heute)" />
                           <LifeAreaSelect
                             compact
                             value={task.lifeArea}
@@ -7152,6 +7222,7 @@ function DashboardPlusView({
                             onChange={lifeArea => updateBoardTask(activeBoard.id, index, { lifeArea })}
                           />
                         </div>
+                        <TaskDurationField task={task} onChange={plannedMinutes => updateBoardTask(activeBoard.id, index, { plannedMinutes })} />
                       </div>
                       <div className="editable-task__actions">
                         <PriorityBadge priority={task.priority} onCycle={() => updateBoardTask(activeBoard.id, index, { priority: nextPriority(task.priority) })} />
@@ -7729,6 +7800,14 @@ function DashboardPlusView({
       })()}
     </div>
   )
+}
+
+function TaskDurationField({ task, onChange }: { task: DashboardPlusTask; onChange: (minutes: number | undefined) => void }) {
+  return <label className="field-hint" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+    Dauer (Min.)
+    <input className="dashboard-plus-input" style={{ width: 72 }} type="number" min={1} max={1440} step={1} value={task.plannedMinutes ?? ''} placeholder={String(taskDuration(task))} aria-label={'Dauer in Minuten: ' + task.title} onChange={event => { const n = Number(event.target.value); onChange(n > 0 && n <= 1440 ? Math.round(n) : undefined) }} />
+    {task.plannedMinutes == null && 'geschätzt'}
+  </label>
 }
 
 function TaskEditor({
@@ -8623,6 +8702,9 @@ function SettingsModal({
         </div>
 
         <div className="settings-section" hidden={category !== 'routine'}>
+          <h3>Zeitkapazität pro Tag</h3>
+          <p className="settings-help">Verfügbare Minuten für Aufgaben nach Abzug von Arbeit, festen Terminen und Grundbedürfnissen. LifeOS reserviert zusätzlich 20 % Puffer.</p>
+          <label className="text-field"><span>Verfügbare Minuten</span><input type="number" min={0} max={1440} step={15} value={settings.dailyCapacityMinutes ?? 360} onChange={event => onChange({ ...settings, dailyCapacityMinutes: clampNumber(Number(event.target.value), 0, 1440) })} /></label>
           <h3>Standard-Fokus</h3>
           <p className="settings-help">
             Fallback für neue Anker und wenn keine eigene Dauer gesetzt ist. Pro Aufgabe kannst du die Dauer beim Bearbeiten überschreiben.
