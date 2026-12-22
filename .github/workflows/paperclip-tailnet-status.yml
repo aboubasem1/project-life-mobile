@@ -37,4 +37,8 @@ jobs:
           docker exec "$name" tailscale status --json | python3 -c 'import json,sys;d=json.load(sys.stdin);print("STATE="+d["BackendState"]);print("DEVICE="+str(d.get("Self",{}).get("Online")));print("HTTPS_DOMAINS="+str(len(d.get("CertDomains") or [])))'
           docker exec "$name" tailscale serve status --json | python3 -c 'import json,sys;d=json.load(sys.stdin);print("SERVE="+str(bool(d.get("Web"))))'
           curl -fsS --max-time 6 http://127.0.0.1:3100/api/health | python3 -c 'import json,sys;print("PAPERCLIP="+str(json.load(sys.stdin).get("status")))'
+          docker inspect -f 'GUARD={{.State.Status}} EXIT={{.State.ExitCode}}' lifeos-paperclip-owner-proxy
+          docker logs --tail 8 lifeos-paperclip-owner-proxy 2>&1 | sed -E 's/[A-Za-z0-9._+%-]+@[A-Za-z0-9.-]+/[user]/g' | cut -c1-650
+          owner=$(docker exec "$name" tailscale status --json | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d["User"][str(d["Self"]["UserID"])]["LoginName"])')
+          curl -sS -o /dev/null -w 'GUARD_HTTP=%{http_code}\n' -H "Tailscale-User-Login: $owner" http://127.0.0.1:13101/api/health || true
           CHECK
