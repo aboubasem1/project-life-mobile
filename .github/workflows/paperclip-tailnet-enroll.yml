@@ -1,0 +1,81 @@
+name: Enroll dedicated Paperclip device
+on:
+  push:
+    branches: [feat/lifeos-memory-ovh-check]
+    paths: [.github/workflows/paperclip-tailnet-enroll.yml]
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 6
+    steps:
+      - name: Enroll dedicated Paperclip device
+        shell: bash
+        env:
+          OVH_HOST: ${{ vars.OVH_HOST }}
+          OVH_USER: ${{ vars.OVH_USER }}
+          OVH_PORT: ${{ vars.OVH_SSH_PORT || '22' }}
+          SSH_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
+          HOST_KEYS: ${{ secrets.OVH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$OVH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          [[ "$OVH_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
+          [[ "$OVH_PORT" =~ ^[0-9]{1,5}$ ]]
+          [[ -n "$SSH_KEY" && -n "$HOST_KEYS" ]]
+          umask 077
+          sshdir=$(mktemp -d)
+          trap 'rm -rf -- "$sshdir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$sshdir/key"
+          printf '%s\n' "$HOST_KEYS" > "$sshdir/known_hosts"
+          unset SSH_KEY HOST_KEYS
+          ssh -T -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$sshdir/known_hosts" -i "$sshdir/key" -p "$OVH_PORT" "$OVH_USER@$OVH_HOST" 'sh -s' <<'CHECK' | tee -a "$GITHUB_STEP_SUMMARY"
+          set -eu
+          name=lifeos-paperclip-tailnet
+          docker inspect lifeos-paperclip-pilot-paperclip-1 >/dev/null
+          if ! docker container inspect "$name" >/dev/null 2>&1; then
+            docker pull tailscale/tailscale:stable >/dev/null
+            image=$(docker image inspect tailscale/tailscale:stable --format '{{index .RepoDigests 0}}')
+            docker run -d --name "$name" --label lifeos.role=paperclip-tailnet --network host --restart unless-stopped --memory 192m --cpus .35 --cap-drop ALL --security-opt no-new-privileges --log-opt max-size=5m --log-opt max-file=2 -v lifeos-paperclip-tailnet-state:/var/lib/tailscale --entrypoint tailscaled "$image" --tun=userspace-networking --statedir=/var/lib/tailscale --port=0 >/dev/null
+          fi
+          [ "$(docker inspect -f '{{index .Config.Labels "lifeos.role"}}' "$name")" = paperclip-tailnet ]
+          for i in $(seq 1 25); do
+            if docker exec "$name" tailscale status --json 2>/dev/null | python3 -c 'import json,sys; assert json.load(sys.stdin).get("BackendState")' 2>/dev/null; then break; fi
+            sleep 2
+          done
+          state=$(docker exec "$name" tailscale status --json | python3 -c 'import json,sys;print(json.load(sys.stdin)["BackendState"])')
+          if [ "$state" = Running ]; then echo TAILNET=running; exit 0; fi
+          docker exec -d "$name" tailscale up --hostname=paperclip-ovh --accept-dns=false --accept-routes=false
+          umask 077
+          pub=$(mktemp)
+          trap 'rm -f -- "$pub"' EXIT
+          cat > "$pub" <<'PEM'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAxlsyUSgEd//0oE8+9plR
+          7D2dmmeZ0ssvSC3o9zSG9Hd0spfDBr6aoiFod0wrCyu/wWG0LpaS09+qaqmgvgr6
+          mqJkiCyksWk59g36cmt7Bt2SNEnsEqbDK6gt3pu3Gmd/+8QqQfO8HOZK0rj0dmQ5
+          deX+YQP3cXtD4a3G/tTXvsfP15oRK8Pq1VBH6m+Hfilr6cE8D7Y1+EIJKclEhqE1
+          uZ7I+HgniAyV1AQQgOu44NQrzbr1KfsWpJ2QELwWeFqRov77Bl+TbduscC8BNjm5
+          K1gpM2iWNB5MMKraqQyGxraQqCAHlpkZcOqyjQwrxUe3So5e6sxCMBe8H1npHxi3
+          0es6HzV49pthGg/bqRdLGvIyqBKhGlfitcRIcJ4uDOAT66KOOiF9aSn/o+T5xeex
+          Cjc0417aPvEaOA/Fn4a3TP9CPkIadbsyyMhkNZNCCaKkjAS8xE6wLwgiqGwlOz5+
+          T9NGOpXEbaBa8ZnE1DJ0QONrNV3bh+en8GGn/IeD4mxTAgMBAAE=
+          -----END PUBLIC KEY-----
+          PEM
+          for i in $(seq 1 30); do
+            url=$(docker exec "$name" tailscale status --json | python3 -c 'import json,sys;print(json.load(sys.stdin).get("AuthURL") or "")')
+            case "$url" in
+              https://login.tailscale.com/a/*)
+                encrypted=$(printf '%s' "$url" | openssl pkeyutl -encrypt -pubin -inkey "$pub" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 | base64 -w0)
+                [ -n "$encrypted" ]
+                printf 'ENROLLMENT=%s\n' "$encrypted"
+                echo TAILNET=needs_owner_login
+                exit 0 ;;
+            esac
+            sleep 2
+          done
+          echo TAILNET=enrollment_unavailable
+          exit 1
+          CHECK
