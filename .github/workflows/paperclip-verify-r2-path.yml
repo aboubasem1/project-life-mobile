@@ -2,7 +2,7 @@ name: paperclip-verify-r2-path
 on:
   push:
     branches: [feat/lifeos-memory-ovh-check]
-    paths: [.github/workflows/paperclip-verify-r2-path.yml]
+    paths: [.github/workflows/paperclip-verify-r2-path.yml, infrastructure/paperclip/verify-r2-path.sh]
 permissions:
   contents: read
 jobs:
