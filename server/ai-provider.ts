@@ -28,6 +28,9 @@ export const DEEPINFRA_USD_PRICES = {
   embeddingPerMTok: 0.01,
 } as const
 
+/** Only transport failures and retryable provider responses permit another provider. */
+export class RetryableChatError extends SyncHttpError {}
+
 const CHAT_URL = 'https://api.deepinfra.com/v1/openai/chat/completions'
 const EMBED_URL = 'https://api.deepinfra.com/v1/openai/embeddings'
 
@@ -165,7 +168,7 @@ async function withReservation<T>(input: {
   } catch (error) {
     const timedOut = error instanceof SyncHttpError && error.status === 504
     const networkish = error instanceof TypeError || (error instanceof Error && /fetch|network|ECONN|ETIMEDOUT/i.test(error.message))
-    if (timedOut || networkish) {
+    if (timedOut || networkish || (error instanceof RetryableChatError && error.status === 502)) {
       await settleReservation({ reservationId: reservation.id, uncertain: true })
     } else {
       await releaseReservation(reservation.id)
@@ -260,11 +263,11 @@ export async function deepinfraChatCompletion(input: {
         }
         if (response.status === 429) {
           const retryAfter = Number(response.headers.get('retry-after'))
-          throw Object.assign(new SyncHttpError(429, 'DeepInfra Rate-Limit.'), {
+          throw Object.assign(new RetryableChatError(429, 'DeepInfra Rate-Limit.'), {
             retryAfterMs: Number.isFinite(retryAfter) ? retryAfter * 1000 : undefined,
           })
         }
-        if (response.status >= 500) throw new SyncHttpError(502, 'DeepInfra ist gerade nicht erreichbar.')
+        if (response.status >= 500) throw new RetryableChatError(502, 'DeepInfra ist gerade nicht erreichbar.')
         if (!response.ok) throw new SyncHttpError(502, 'DeepInfra-Anfrage fehlgeschlagen.')
         const payload = await response.json() as {
           choices?: Array<{ message?: { content?: string } }>
@@ -296,7 +299,8 @@ export async function deepinfraChatCompletion(input: {
         }
       } catch (error) {
         if (error instanceof SyncHttpError) throw error
-        if (error instanceof Error && error.name === 'AbortError') throw new SyncHttpError(504, 'DeepInfra-Timeout.')
+        if (error instanceof Error && error.name === 'AbortError') throw new RetryableChatError(504, 'DeepInfra-Timeout.')
+        if (error instanceof TypeError) throw new RetryableChatError(502, 'DeepInfra-Netzwerkfehler.')
         throw new SyncHttpError(502, 'DeepInfra-Anfrage fehlgeschlagen.')
       } finally {
         clearTimeout(timer)
