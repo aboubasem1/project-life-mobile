@@ -1,0 +1,34 @@
+[
+  {
+    "scope": "lifeos",
+    "date": "2026-12-22",
+    "kind": "architecture",
+    "summary": "Die produktive PWA läuft auf OVH. PostgreSQL hält strukturierte Daten, R2 die Dateien. Der Vercel-Fallback unterstützt keinen Reel-Upload.",
+    "source": "README.md",
+    "next": "Vor Änderungen die aktive Zielumgebung prüfen. Ein Push auf main kann das Deployment auslösen."
+  },
+  {
+    "scope": "reels",
+    "date": "2026-12-22",
+    "kind": "decision",
+    "summary": "Die vorhandene Importpipeline weiterverwenden. Vor einer Serie lokal auf bytegleiche Dateien prüfen. Das lokale Importprotokoll deckt andere Geräte nicht ab.",
+    "source": "docs/reel-preflight.md",
+    "next": "Ein unkritisches Video vom Upload bis zum überprüften Entwurf testen. Den synthetischen Test getrennt ausweisen."
+  },
+  {
+    "scope": "reels",
+    "date": "2026-12-22",
+    "kind": "constraint",
+    "summary": "Konfigurierte Anbieter garantieren keine erfolgreiche Transkription. Eine fehlgeschlagene Evidenzprüfung bleibt zur Prüfung offen.",
+    "source": "docs/reel-knowledge-workflow.md",
+    "next": "Transkript und Quellen vor der Übernahme in Knowledge kontrollieren."
+  },
+  {
+    "scope": "ovh",
+    "date": "2026-12-22",
+    "kind": "decision",
+    "summary": "Paperclip ist ein isolierter Testentwurf. Installation und freie Ressourcen sind unbestätigt. LifeOS hat Vorrang.",
+    "source": "infrastructure/paperclip/README.md",
+    "next": "Hostprüfung im Leerlauf und unter Last ausführen. Bis dahin kein Start."
+  }
+]
