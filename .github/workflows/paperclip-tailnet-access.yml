@@ -92,11 +92,12 @@ jobs:
           mv tailnet-proxy/Caddyfile.new tailnet-proxy/Caddyfile
           if docker container inspect "$guard" >/dev/null 2>&1; then
             [ "$(docker inspect -f '{{index .Config.Labels "lifeos.role"}}' "$guard")" = paperclip-owner-proxy ]
-            docker restart "$guard" >/dev/null
-          else
+            docker rm -f "$guard" >/dev/null
+          fi
+          if ! docker container inspect "$guard" >/dev/null 2>&1; then
             docker pull caddy:2-alpine >/dev/null
             proxyimage=$(docker image inspect caddy:2-alpine --format '{{index .RepoDigests 0}}')
-            docker run -d --name "$guard" --label lifeos.role=paperclip-owner-proxy --network host --restart unless-stopped --cap-drop ALL --security-opt no-new-privileges --memory 80m --cpus .25 --log-opt max-size=3m --log-opt max-file=2 -v "$PWD/tailnet-proxy:/etc/caddy:ro" "$proxyimage" >/dev/null
+            docker run -d --user "$(id -u):$(id -g)" --name "$guard" --label lifeos.role=paperclip-owner-proxy --network host --restart unless-stopped --cap-drop ALL --security-opt no-new-privileges --memory 80m --cpus .25 --log-opt max-size=3m --log-opt max-file=2 -v "$PWD/tailnet-proxy:/etc/caddy:ro" "$proxyimage" >/dev/null
           fi
           # Check the HTTPS permission before changing the current app configuration.
           timeout 60 docker exec "$name" tailscale serve --bg --https=443 http://127.0.0.1:13101
@@ -118,6 +119,7 @@ jobs:
           [ "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:13101/api/health)" = 403 ]
           ts serve status --json | python3 -c 'import json,sys;d=json.load(sys.stdin);assert not any((d.get("AllowFunnel") or {}).values());assert "http://127.0.0.1:13101" in json.dumps(d)'
           curl -fsS --max-time 8 https://vps-01d88277.vps.ovh.net/api/health | python3 -c 'import json,sys; assert json.load(sys.stdin).get("ok") is True'
+          curl -fsS --max-time 10 -H "Tailscale-User-Login: $owner" http://127.0.0.1:13101/ -o /dev/null
           active=0
           echo TAILNET=owner_proxy_verified
           printf 'PAPERCLIP_URL=https://%s\n' "$dns"
