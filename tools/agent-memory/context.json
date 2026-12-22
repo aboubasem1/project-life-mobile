@@ -31,5 +31,14 @@
     "source": "infrastructure/paperclip/README.md",
     "next": "Für einen vollständigen Host-Verlust zusätzlich eine externe Sicherung von Datenbank, Dateien und Wiederanlaufkonfiguration vorsehen.",
     "run": "https://github.com/aboubasem1/project-life-mobile/actions/runs/51188061749"
+  },
+  {
+    "scope": "ovh",
+    "date": "2026-12-23",
+    "kind": "observation",
+    "summary": "Der Paperclip-R2-Test unter backups/paperclip/checks hat auf OVH ein synthetisches Objekt geschrieben, zurückgelesen, byteweise verglichen und gelöscht. Der Backup-Container benötigte den aus R2_ACCOUNT_ID des zugehörigen API-Dienstes abgeleiteten Endpunkt. Dies belegt nur den Transport. Ein externer Paperclip-Abzug ist noch offen.",
+    "source": "infrastructure/paperclip/README.md",
+    "next": "Für den echten Abzug auch Dateispeicher und Wiederanlaufkonfiguration erfassen, die unabhängige Verwahrung des Wiederherstellungsschlüssels prüfen und einen isolierten Restore vom externen Objekt durchführen.",
+    "run": "https://github.com/aboubasem1/project-life-mobile/actions/runs/51201742310"
   }
 ]
