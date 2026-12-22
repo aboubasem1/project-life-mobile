@@ -27,9 +27,9 @@
     "scope": "ovh",
     "date": "2026-12-22",
     "kind": "observation",
-    "summary": "Der private Paperclip-Pilot wurde auf OVH gestartet. Paperclip, LifeOS und die RAM-Reserve bestanden die 15-minütige Kontrolle im GitHub-Actions-Lauf 51177561778. Port 3100 ist an Loopback gebunden.",
+    "summary": "Paperclip ist eingerichtet. Der private HTTPS-Zugang wurde für den Eigentümer geprüft. Am 22.12.2026 ließ sich der Datenbankabzug auf OVH isoliert wiederherstellen. Verifiziert wurden drei Projekt-Aufgaben-Paare und der Statusagent.",
     "source": "infrastructure/paperclip/README.md",
-    "next": "Privaten Zugang und erste Admin-Einrichtung abschließen. Vor Agentenbetrieb den aktuellen Zustand erneut prüfen.",
-    "run": "https://github.com/aboubasem1/project-life-mobile/actions/runs/51177561778"
+    "next": "Für einen vollständigen Host-Verlust zusätzlich eine externe Sicherung von Datenbank, Dateien und Wiederanlaufkonfiguration vorsehen.",
+    "run": "https://github.com/aboubasem1/project-life-mobile/actions/runs/51188061749"
   }
 ]
