@@ -26,9 +26,10 @@
   {
     "scope": "ovh",
     "date": "2026-12-22",
-    "kind": "decision",
-    "summary": "Paperclip ist ein isolierter Testentwurf. Installation und freie Ressourcen sind unbestätigt. LifeOS hat Vorrang.",
+    "kind": "observation",
+    "summary": "Der private Paperclip-Pilot wurde auf OVH gestartet. Paperclip, LifeOS und die RAM-Reserve bestanden die 15-minütige Kontrolle im GitHub-Actions-Lauf 51177561778. Port 3100 ist an Loopback gebunden.",
     "source": "infrastructure/paperclip/README.md",
-    "next": "Hostprüfung im Leerlauf und unter Last ausführen. Bis dahin kein Start."
+    "next": "Privaten Zugang und erste Admin-Einrichtung abschließen. Vor Agentenbetrieb den aktuellen Zustand erneut prüfen.",
+    "run": "https://github.com/aboubasem1/project-life-mobile/actions/runs/51177561778"
   }
 ]
