@@ -1,0 +1,124 @@
+name: Activate private Paperclip HTTPS
+on:
+  push:
+    branches: [feat/lifeos-memory-ovh-check]
+    paths: [.github/workflows/paperclip-tailnet-access.yml]
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 28
+    steps:
+      - name: Activate private Paperclip HTTPS
+        shell: bash
+        env:
+          OVH_HOST: ${{ vars.OVH_HOST }}
+          OVH_USER: ${{ vars.OVH_USER }}
+          OVH_PORT: ${{ vars.OVH_SSH_PORT || '22' }}
+          SSH_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
+          HOST_KEYS: ${{ secrets.OVH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$OVH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          [[ "$OVH_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
+          [[ "$OVH_PORT" =~ ^[0-9]{1,5}$ ]]
+          [[ -n "$SSH_KEY" && -n "$HOST_KEYS" ]]
+          umask 077
+          sshdir=$(mktemp -d)
+          trap 'rm -rf -- "$sshdir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$sshdir/key"
+          printf '%s\n' "$HOST_KEYS" > "$sshdir/known_hosts"
+          unset SSH_KEY HOST_KEYS
+          ssh -T -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$sshdir/known_hosts" -i "$sshdir/key" -p "$OVH_PORT" "$OVH_USER@$OVH_HOST" 'sh -s' <<'CHECK' | tee -a "$GITHUB_STEP_SUMMARY"
+          set -eu
+          name=lifeos-paperclip-tailnet
+          app=lifeos-paperclip-pilot-paperclip-1
+          ts() { docker exec "$name" tailscale "$@"; }
+          [ "$(docker inspect -f '{{index .Config.Labels "lifeos.role"}}' "$name")" = paperclip-tailnet ]
+          ready=0
+          for i in $(seq 1 120); do
+            state=$(ts status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["BackendState"])')
+            if [ "$state" = Running ]; then ready=1; break; fi
+            sleep 10
+          done
+          if [ "$ready" != 1 ]; then echo TAILNET=waiting_for_owner; exit 2; fi
+          umask 077
+          cd "$HOME/.local/share/lifeos-paperclip-pilot"
+          exec 9>.pilot-lock
+          flock -n 9
+          dns=$(ts status --json | python3 -c 'import json,re,sys; s=json.load(sys.stdin)["Self"]["DNSName"].rstrip(".");assert re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ts\.net",s);print(s)')
+          owner=$(ts status --json | python3 -c 'import json,re,sys;d=json.load(sys.stdin);s=d["User"][str(d["Self"]["UserID"])]["LoginName"];assert re.fullmatch(r"[A-Za-z0-9._+%-]+@[A-Za-z0-9.-]+",s);print(s)')
+          digest=$(docker inspect -f '{{.Config.Image}}' "$app")
+          export PAPERCLIP_DIGEST="${digest##*@}"
+          printf '%s' "$PAPERCLIP_DIGEST" | grep -Eq '^sha256:[a-f0-9]{64}$'
+          base() { docker compose --env-file pilot.env -f compose.yaml "$@"; }
+          private() { docker compose --env-file pilot.env -f compose.yaml -f tailnet.yaml "$@"; }
+          cat > tailnet.yaml.tmp <<EOF
+          services:
+            paperclip:
+              environment:
+                PAPERCLIP_DEPLOYMENT_EXPOSURE: private
+                PAPERCLIP_AUTH_BASE_URL_MODE: explicit
+                PAPERCLIP_PUBLIC_URL: https://$dns
+                PAPERCLIP_ALLOWED_HOSTNAMES: $dns
+          EOF
+          mv tailnet.yaml.tmp tailnet.yaml
+          private config --quiet
+          guard=lifeos-paperclip-owner-proxy
+          mkdir -p tailnet-proxy
+          cat > tailnet-proxy/Caddyfile.new <<EOF
+          {
+            admin off
+            auto_https off
+          }
+          :13101 {
+            bind 127.0.0.1
+            @owner header Tailscale-User-Login "$owner"
+            handle @owner {
+              reverse_proxy 127.0.0.1:3100 {
+                header_up Host $dns
+                header_up X-Forwarded-Proto https
+              }
+            }
+            handle {
+              respond 403
+            }
+          }
+          EOF
+          # The owner login is account metadata. Keep it off logs and outside Git.
+          chmod 600 tailnet-proxy/Caddyfile.new
+          mv tailnet-proxy/Caddyfile.new tailnet-proxy/Caddyfile
+          if docker container inspect "$guard" >/dev/null 2>&1; then
+            [ "$(docker inspect -f '{{index .Config.Labels "lifeos.role"}}' "$guard")" = paperclip-owner-proxy ]
+            docker restart "$guard" >/dev/null
+          else
+            docker pull caddy:2-alpine >/dev/null
+            proxyimage=$(docker image inspect caddy:2-alpine --format '{{index .RepoDigests 0}}')
+            docker run -d --name "$guard" --label lifeos.role=paperclip-owner-proxy --network host --restart unless-stopped --cap-drop ALL --security-opt no-new-privileges --memory 80m --cpus .25 --log-opt max-size=3m --log-opt max-file=2 -v "$PWD/tailnet-proxy:/etc/caddy:ro" "$proxyimage" >/dev/null
+          fi
+          # Check the HTTPS permission before changing the current app configuration.
+          timeout 60 docker exec "$name" tailscale serve --bg --https=443 http://127.0.0.1:13101
+          active=1
+          rollback() {
+            if [ "$active" = 1 ]; then
+              ts serve --https=443 off >/dev/null 2>&1 || true
+              base up -d >/dev/null || true
+            fi
+          }
+          trap rollback EXIT
+          private up -d
+          ok=0
+          for i in $(seq 1 45); do
+            if curl -fsS --max-time 4 -H "Tailscale-User-Login: $owner" http://127.0.0.1:13101/api/health 2>/dev/null | python3 -c 'import json,sys; assert json.load(sys.stdin).get("status")=="ok"' 2>/dev/null; then ok=1; break; fi
+            sleep 2
+          done
+          [ "$ok" = 1 ]
+          [ "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:13101/api/health)" = 403 ]
+          ts serve status --json | python3 -c 'import json,sys;d=json.load(sys.stdin);assert not any((d.get("AllowFunnel") or {}).values());assert "http://127.0.0.1:13101" in json.dumps(d)'
+          curl -fsS --max-time 8 https://vps-01d88277.vps.ovh.net/api/health | python3 -c 'import json,sys; assert json.load(sys.stdin).get("ok") is True'
+          active=0
+          echo TAILNET=owner_proxy_verified
+          printf 'PAPERCLIP_URL=https://%s\n' "$dns"
+          CHECK
