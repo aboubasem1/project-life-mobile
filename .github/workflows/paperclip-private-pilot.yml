@@ -1,0 +1,142 @@
+name: Paperclip private pilot
+on:
+  push:
+    branches: [feat/lifeos-memory-ovh-check]
+    paths: [infrastructure/paperclip/start-request.txt]
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 25
+    steps:
+      - name: Start and verify Paperclip
+        shell: bash
+        env:
+          OVH_HOST: ${{ vars.OVH_HOST }}
+          OVH_USER: ${{ vars.OVH_USER }}
+          OVH_PORT: ${{ vars.OVH_SSH_PORT || '22' }}
+          SSH_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
+          HOST_KEYS: ${{ secrets.OVH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$OVH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          [[ "$OVH_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
+          [[ "$OVH_PORT" =~ ^[0-9]{1,5}$ ]]
+          [[ -n "$SSH_KEY" && -n "$HOST_KEYS" ]]
+          umask 077
+          sshdir=$(mktemp -d)
+          trap 'rm -rf -- "$sshdir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$sshdir/key"
+          printf '%s\n' "$HOST_KEYS" > "$sshdir/known_hosts"
+          unset SSH_KEY HOST_KEYS
+          ssh -T -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$sshdir/known_hosts" -i "$sshdir/key" -p "$OVH_PORT" "$OVH_USER@$OVH_HOST" 'sh -s' <<'CHECK' | tee -a "$GITHUB_STEP_SUMMARY"
+          #!/bin/sh
+          # Read-only Linux host snapshot. No Docker changes, env dumps or uploads.
+          set -eu
+          fail() { echo "STOP: $1" >&2; exit 2; }
+          command -v docker >/dev/null || fail "Docker fehlt"
+          docker compose version >/dev/null || fail "Compose fehlt"
+          docker info >/dev/null 2>&1 || fail "Docker ist nicht erreichbar"
+          root=$(docker info --format '{{.DockerRootDir}}')
+          test -d "$root" || fail "Docker-Datenpfad nicht lokal"
+          cpu=$(nproc)
+          mem=$(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo)
+          disk=$(df -Pk "$root" | awk 'END{print int($4/1024)}')
+          load=$(awk '{print $2}' /proc/loadavg)
+          printf 'CPU=%s MemAvailableMiB=%s DockerFreeMiB=%s Load5=%s\n' "$cpu" "$mem" "$disk" "$load"
+          [ "$cpu" -ge 2 ] || fail "CPU"
+          [ "$mem" -ge 2048 ] || fail "RAM"
+          [ "$disk" -ge 10240 ] || fail "Speicher"
+          awk -v l="$load" -v n="$cpu" 'BEGIN{exit !(l<n*0.75)}' || fail "Last"
+          ports=$(ss -H -ltn 'sport = :3100') || fail "Portstatus fehlt"
+          [ -z "$ports" ] || fail "Port 3100 belegt"
+          echo "Pilotwerte erreicht. Unter Reel-Last wiederholen und LifeOS separat prüfen."
+          set -eu
+          umask 077
+          dir="$HOME/.local/share/lifeos-paperclip-pilot"
+          mkdir -p "$dir"
+          cd "$dir"
+          exec 9>.pilot-lock
+          flock -n 9 || exit 1
+          if docker container inspect lifeos-paperclip-pilot-paperclip-1 >/dev/null 2>&1; then
+            echo 'Pilotcontainer existiert bereits. Zustand prüfen.'
+            exit 1
+          fi
+          if [ ! -e pilot.env ]; then
+            if docker volume inspect lifeos-paperclip-pilot_state >/dev/null 2>&1; then
+              echo 'Bestehendes Volume benötigt seine ursprünglichen Secrets.'
+              exit 1
+            fi
+            tmp=$(mktemp ./pilot.env.XXXXXX)
+            trap 'rm -f -- "$tmp"' EXIT
+            session=$(openssl rand -hex 32)
+            approvals=$(openssl rand -hex 32)
+            printf 'BETTER_AUTH_SECRET=%s\nPAPERCLIP_TOOL_ACTION_SIGNING_SECRET=%s\n' "$session" "$approvals" > "$tmp"
+            unset session approvals
+            mv "$tmp" pilot.env
+          fi
+          export PAPERCLIP_DIGEST='sha256:44a97d91f39f463c365e251a331a5a0f31e69c098ecebaeda621f3494bb52470'
+          cat > compose.yaml.tmp <<'COMPOSE'
+          name: lifeos-paperclip-pilot
+          services:
+            paperclip:
+              image: ghcr.io/paperclipai/paperclip@${PAPERCLIP_DIGEST:?set verified sha256 digest}
+              restart: "no"
+              stop_grace_period: 90s
+              cpus: 0.75
+              mem_limit: 1280m
+              memswap_limit: 1280m
+              ports:
+                - "127.0.0.1:3100:3100"
+              environment:
+                HOST: 0.0.0.0
+                PAPERCLIP_HOME: /paperclip
+                PAPERCLIP_PUBLIC_URL: http://localhost:3100
+                PAPERCLIP_DEPLOYMENT_MODE: authenticated
+                HEARTBEAT_SCHEDULER_ENABLED: "false"
+                BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?missing session secret}
+                PAPERCLIP_TOOL_ACTION_SIGNING_SECRET: ${PAPERCLIP_TOOL_ACTION_SIGNING_SECRET:?missing approval secret}
+              volumes:
+                - state:/paperclip
+              logging:
+                driver: json-file
+                options:
+                  max-size: "10m"
+                  max-file: "3"
+          volumes:
+            state:
+          COMPOSE
+          mv compose.yaml.tmp compose.yaml
+          pilot() { docker compose --env-file pilot.env -f compose.yaml "$@"; }
+          health_ok() {
+            curl -fsS --max-time 10 https://vps-01d88277.vps.ovh.net/api/health | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("ok") is True and d.get("reelProcessing",{}).get("worker")=="ok" else 1)'
+          }
+          health_ok
+          pilot config --quiet
+          pilot pull
+          available=$(df -Pk "$root" | awk 'END{print int($4/1024)}')
+          [ "$available" -ge 4096 ] || exit 1
+          started=1
+          rollback() { if [ "$started" = 1 ]; then pilot down || true; fi; }
+          trap rollback EXIT
+          pilot up -d
+          instance_ok() { curl -fsS --max-time 5 http://127.0.0.1:3100/api/health | python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get("status")=="ok" else 1)'; }
+          i=0
+          until instance_ok 2>/dev/null; do
+            i=$((i+1))
+            [ "$i" -lt 30 ] || exit 1
+            sleep 5
+          done
+          i=0
+          while [ "$i" -lt 15 ]; do
+            sleep 60
+            instance_ok
+            health_ok
+            awk '/^MemAvailable:/{exit !($2 >= 768*1024)}' /proc/meminfo
+            i=$((i+1))
+          done
+          started=0
+          echo 'Paperclip und LifeOS 15 Minuten geprüft. Admin-Einrichtung steht aus.'
+          CHECK
