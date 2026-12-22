@@ -6,12 +6,37 @@ set -- $containers
 [ "$#" -eq 1 ] || { echo "R2_CHECK=backup_container_ambiguous_or_missing"; exit 1; }
 image=$(docker inspect -f '{{.Config.Image}}' "$1")
 case "$image" in lifeos-backup:*) ;; *) echo R2_CHECK=unexpected_image; exit 1;; esac
-docker exec -i "$1" sh -s <<'PROBE'
+backup=$1
+project=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$backup")
+set -- $(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=api)
+account=''
+if [ "$#" -eq 1 ]; then
+  # The API also supports constructing the standard endpoint from its account ID.
+  account=$(docker exec "$1" sh -c 'printf %s "${R2_ACCOUNT_ID:-}"')
+fi
+case "$account" in *[!0-9a-fA-F]*) account='';; esac
+docker exec -i -e "PROBE_ACCOUNT=$account" "$backup" sh -s <<'PROBE'
 set -eu
 umask 077
-for value in "${R2_ENDPOINT:-}" "${R2_BUCKET:-}" "${AWS_ACCESS_KEY_ID:-}" "${AWS_SECRET_ACCESS_KEY:-}"; do
-  [ -n "$value" ] || { echo R2_CHECK=backup_credentials_missing; exit 2; }
+if [ -z "${R2_ENDPOINT:-}" ] && [ "${#PROBE_ACCOUNT}" -eq 32 ]; then
+  R2_ENDPOINT="https://$PROBE_ACCOUNT.r2.cloudflarestorage.com"
+  echo R2_ENDPOINT_SOURCE=api_account_id
+fi
+missing=0
+for field in R2_ENDPOINT R2_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+  if ! printenv "$field" | grep -q .; then
+    if [ "$field" = R2_ENDPOINT ] && [ -n "${R2_ENDPOINT:-}" ]; then continue; fi
+    echo "R2_MISSING=$field"; missing=1
+  fi
 done
+if [ "$missing" != 0 ]; then
+  root=${LOCAL_BACKUP_ROOT:-/backups}
+  if [ -d "$root/database/daily" ]; then
+    count=$(find "$root/database/daily" -maxdepth 1 -name 'lifeos-*.dump' -type f | wc -l)
+    echo "R2_LOCAL_DAILY_COUNT=$count"
+  fi
+  echo R2_CHECK=backup_configuration_incomplete; exit 2
+fi
 case "$R2_ENDPOINT" in https://*.r2.cloudflarestorage.com|https://*.r2.cloudflarestorage.com/) ;; *) echo R2_CHECK=unknown_endpoint; exit 2;; esac
 tmp=$(mktemp -d)
 id=$(cat /proc/sys/kernel/random/uuid)
