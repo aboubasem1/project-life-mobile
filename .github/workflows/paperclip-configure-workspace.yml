@@ -1,0 +1,102 @@
+name: paperclip-configure-workspace
+on:
+  push:
+    branches: [feat/lifeos-memory-ovh-check]
+    paths: [.github/workflows/paperclip-configure-workspace.yml]
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 16
+    steps:
+      - name: paperclip-configure-workspace
+        shell: bash
+        env:
+          OVH_HOST: ${{ vars.OVH_HOST }}
+          OVH_USER: ${{ vars.OVH_USER }}
+          OVH_PORT: ${{ vars.OVH_SSH_PORT || '22' }}
+          SSH_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
+          HOST_KEYS: ${{ secrets.OVH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$OVH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          [[ "$OVH_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
+          [[ "$OVH_PORT" =~ ^[0-9]{1,5}$ ]]
+          [[ -n "$SSH_KEY" && -n "$HOST_KEYS" ]]
+          umask 077
+          sshdir=$(mktemp -d)
+          trap 'rm -rf -- "$sshdir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$sshdir/key"
+          printf '%s\n' "$HOST_KEYS" > "$sshdir/known_hosts"
+          unset SSH_KEY HOST_KEYS
+          ssh -T -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$sshdir/known_hosts" -i "$sshdir/key" -p "$OVH_PORT" "$OVH_USER@$OVH_HOST" 'sh -s' <<'CHECK' | tee -a "$GITHUB_STEP_SUMMARY"
+          set -eu
+          cd "$HOME/.local/share/lifeos-paperclip-pilot"
+          python3 - <<'PY'
+          import json, os, sys, time
+          from urllib import request, parse, error
+          from pathlib import Path
+          challenge_file = Path("board-onboarding.json")
+          c = json.loads(challenge_file.read_text())
+          base = "http://127.0.0.1:3100/api"
+          token = None
+          def api(path, payload=None):
+              headers = {"Accept":"application/json","Content-Type":"application/json"}
+              if token: headers["Authorization"] = "Bearer " + token
+              data = json.dumps(payload).encode() if payload is not None else None
+              try:
+                  with request.urlopen(request.Request(base+path, data, headers),timeout=15) as response:
+                      raw = response.read()
+                      return json.loads(raw) if raw else {}
+              except error.HTTPError as ex:
+                  print("HTTP", ex.code, path.split("?")[0], flush=True)
+                  raise RuntimeError("Paperclip API "+str(ex.code)) from None
+          for attempt in range(84):
+              status = api(c["pollPath"]+"?token="+parse.quote(c["token"],safe=""))["status"]
+              if status == "approved": break
+              if status in ("expired","cancelled"):
+                  print("APPROVAL="+status,flush=True)
+                  sys.exit(2)
+              time.sleep(8)
+          else: sys.exit("Waiting for board approval")
+          token = c["boardApiToken"]
+          def rows(value, key):
+              if isinstance(value,list): return value
+              for field in [key,"items","data","results"]:
+                  if isinstance(value.get(field),list): return value[field]
+              raise ValueError("Unexpected list: "+key)
+          def ensure(path,key,field,payload):
+              matches=[x for x in rows(api(path),key) if x.get(field)==payload[field]]
+              if len(matches)>1: raise ValueError("Ambiguous: "+payload[field])
+              return matches[0] if matches else api(path,payload)
+          try:
+              assert api("/cli-auth/me").get("userId") or api("/cli-auth/me").get("user")
+              company = ensure("/companies","companies","name",{"name":"LifeOS","description":"Privater Arbeitsbereich für Betrieb, Wissen und Produktentwicklung.","aiBillingPolicy":"subscription_only"})
+              cid=company["id"]
+              root="/companies/"+cid
+              projects=[
+                ("OVH und Paperclip","Betrieb und private Erreichbarkeit prüfen.","Pilotbetrieb dokumentieren","Den Zustand von Paperclip und LifeOS sowie die letzte Sicherung mit Datum dokumentieren."),
+                ("Reels und Wissen","Gespeicherte Reels in prüfbares Wissen überführen.","Ein Test-Reel vollständig verarbeiten","Ein unkritisches Video über LifeOS importieren. Transkript, Quellen und den veröffentlichten Wissenseintrag prüfen."),
+                ("CoolPod","Kühlleistung und mechanische Passung am Prototyp messen.","Ersten vergleichbaren Kühltest planen","Außenmaß, PCM-Masse und Starttemperatur dokumentieren. Innentemperatur über die Zeit bei gleicher Umgebung messen.")]
+              for title,desc,task,body in projects:
+                  project=ensure(root+"/projects","projects","name",{"name":title,"description":desc})
+                  matches=[i for i in rows(api(root+"/issues?projectId="+project["id"]),"issues") if i.get("projectId")==project["id"] and i.get("title")==task]
+                  if not matches: api(root+"/issues",{"projectId":project["id"],"title":task,"description":body,"status":"backlog","priority":"medium"})
+                  print("PROJECT_READY="+title,flush=True)
+              name="LifeOS Statusprüfung"
+              agents=rows(api(root+"/agents"),"agents")
+              agent=next((x for x in agents if x.get("name")==name),None)
+              if not agent:
+                  program="Promise.all(['http://127.0.0.1:3100/api/health','https://vps-01d88277.vps.ovh.net/api/health'].map(async u=>{const r=await fetch(u,{signal:AbortSignal.timeout(10000)});const d=await r.json();if(!r.ok||d.status!=='ok')throw Error('Health check failed');console.log(new URL(u).host+' ok')})).catch(e=>{console.error(e.message);process.exitCode=1})"
+                  spec={"name":name,"role":"general","title":"Betriebsprüfung","adapterType":"process","adapterConfig":{"command":"node","args":["-e",program]},"runtimeConfig":{"heartbeat":{"enabled":False}},"capabilities":"Prüft die beiden Health-Endpunkte bei manuellem Start."}
+                  hire=api(root+"/agent-hires",spec)
+                  agent=hire.get("agent") or hire
+              print("AGENT_STATUS="+str(agent.get("status","approval_requested")),flush=True)
+              print("SETUP=complete",flush=True)
+          finally:
+              api("/cli-auth/revoke-current",{})
+              challenge_file.unlink(missing_ok=True)
+          PY
+          CHECK
