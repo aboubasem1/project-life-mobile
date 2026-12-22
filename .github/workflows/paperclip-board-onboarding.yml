@@ -1,0 +1,68 @@
+name: paperclip-board-onboarding
+on:
+  push:
+    branches: [feat/lifeos-memory-ovh-check]
+    paths: [.github/workflows/paperclip-board-onboarding.yml]
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 16
+    steps:
+      - name: paperclip-board-onboarding
+        shell: bash
+        env:
+          OVH_HOST: ${{ vars.OVH_HOST }}
+          OVH_USER: ${{ vars.OVH_USER }}
+          OVH_PORT: ${{ vars.OVH_SSH_PORT || '22' }}
+          SSH_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
+          HOST_KEYS: ${{ secrets.OVH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$OVH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          [[ "$OVH_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
+          [[ "$OVH_PORT" =~ ^[0-9]{1,5}$ ]]
+          [[ -n "$SSH_KEY" && -n "$HOST_KEYS" ]]
+          umask 077
+          sshdir=$(mktemp -d)
+          trap 'rm -rf -- "$sshdir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$sshdir/key"
+          printf '%s\n' "$HOST_KEYS" > "$sshdir/known_hosts"
+          unset SSH_KEY HOST_KEYS
+          ssh -T -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$sshdir/known_hosts" -i "$sshdir/key" -p "$OVH_PORT" "$OVH_USER@$OVH_HOST" 'sh -s' <<'CHECK' | tee -a "$GITHUB_STEP_SUMMARY"
+          set -eu
+          umask 077
+          cd "$HOME/.local/share/lifeos-paperclip-pilot"
+          python3 - <<'PY'
+          import urllib.request as u,json,os
+          def api(path,payload=None):
+              data=None if payload is None else json.dumps(payload).encode()
+              return json.load(u.urlopen(u.Request('http://127.0.0.1:3100/api/'+path,data,{'Content-Type':'application/json'}),timeout=10))
+          health=api('health')
+          print('BOOTSTRAP='+str(health.get('bootstrapStatus')))
+          if health.get('bootstrapStatus')!='ready': raise SystemExit(2)
+          c=api('cli-auth/challenges',dict(command='LifeOS: Arbeitsbereich, Projekte und Pilotaufgaben einrichten',clientName='OVH LifeOS Setup',requestedAccess='instance_admin_required',requestedCompanyId=None))
+          assert c['approvalPath'].startswith('/cli-auth/') and c['pollPath'].startswith('/cli-auth/')
+          with open('board-onboarding.tmp','w') as f: json.dump(c,f)
+          os.replace('board-onboarding.tmp','board-onboarding.json')
+          PY
+          pub=$(mktemp)
+          trap 'rm -f -- "$pub"' EXIT
+          cat > "$pub" <<'PEM'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAxTmpuFJ0Mlbo2ZrAKd2d
+          oplvgsVt9gN4o3w3OWm9HrkCK3/Q+77qujeg3Xhr2rCbJrJL596gTGu9uQFv9TA2
+          1BzQHMN43BDagkpDs1rvEAsjPGwuj91Y4ataXrH16mXW1JjV+KNlTHwniVY/luat
+          tfRupzTvMmV0Y/TgvKqATYdKABFhIbLbJYrm5QdqppWyLnvwahUqdk5dpTZ5thc6
+          9qWp2fySJmrGxQe2auUyO6/I26A+AzfNdBMvLGOBk1t7ShtVVRq9xTAfnFMBPlH8
+          Q0ofMRj9/PdfMpvoceGyAtTAxTaktrmJZC+Ajp7kUB5QLlQchzcBry7kIwDnl4Ok
+          4kDdVoI20/qG9OJzZ94T9M8/c7lRsnrgw/3VKsF1eRYnwyqUOMzr17kiZp5EVTmE
+          MsHLVIQ0WO9wsyvqfw/DSqCXwvBxyEeIq2ADw/tujxGTsIUvncQ5BCJpQmyVcN5v
+          aVrRA25OpPnVAYGSap5JdznLM5ytcEZASEP6LcDwn0AFAgMBAAE=
+          -----END PUBLIC KEY-----
+          PEM
+          cipher=$(python3 -c 'import json,sys;sys.stdout.write(json.load(open("board-onboarding.json"))["approvalPath"])' | openssl pkeyutl -encrypt -pubin -inkey "$pub" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 | base64 -w0)
+          echo "APPROVAL=$cipher"
+          CHECK
