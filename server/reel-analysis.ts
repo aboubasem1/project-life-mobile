@@ -1,5 +1,8 @@
+import { reserveBudget, settleReservation, releaseReservation } from './ai-budget.js'
 import {
   BudgetPausedError,
+  RetryableChatError,
+  type BudgetedCallContext,
   deepinfraChatCompletion,
   deepinfraConfig,
   estimateImageTokens,
@@ -68,45 +71,67 @@ function stringList(value: unknown, maxItems = 12): string[] {
   return [...new Set(value.map(item => text(item, 80)).filter(Boolean))].slice(0, maxItems)
 }
 
+type ReelMessages = Array<{ role: 'system' | 'user' | 'assistant'; content: string | Array<Record<string, unknown>> }>
+
 async function openAiJson(input: {
-  system: string
-  user: unknown
-  model?: string
-  timeoutMs?: number
-  maxTokens?: number
-}, fetchImpl: typeof fetch): Promise<unknown> {
-  const apiKey = env('OPENAI_API_KEY') || env('LLM_API_KEY')
-  if (!apiKey) throw new SyncHttpError(503, 'Analyse ist ohne OPENAI_API_KEY nicht verfügbar.')
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), input.timeoutMs ?? 60_000)
-  try {
-    const response = await fetchImpl(env('LLM_API_URL') || 'https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: input.model || env('REEL_ANALYSIS_MODEL') || env('LLM_MODEL') || 'gpt-4o-mini',
-        temperature: 0,
-        max_tokens: input.maxTokens ?? 1200,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: input.system },
-          { role: 'user', content: JSON.stringify(input.user) },
-        ],
-      }),
-      signal: controller.signal,
-    })
-    if (!response.ok) throw new SyncHttpError(502, 'Inhaltsanalyse ist gerade nicht erreichbar.')
-    const payload = await response.json() as { choices?: Array<{ message?: { content?: string } }> }
-    const content = payload.choices?.[0]?.message?.content
-    if (!content) throw new SyncHttpError(502, 'Inhaltsanalyse lieferte kein Ergebnis.')
-    return JSON.parse(content) as unknown
-  } catch (error) {
-    if (error instanceof SyncHttpError) throw error
-    if (error instanceof Error && error.name === 'AbortError') throw new SyncHttpError(504, 'Inhaltsanalyse hat zu lange gedauert.')
-    throw new SyncHttpError(502, 'Inhaltsanalyse lieferte ein ungültiges Ergebnis.')
-  } finally {
-    clearTimeout(timer)
+  messages: ReelMessages
+  ctx: BudgetedCallContext
+  maxTokens: number
+}, fetchImpl: typeof fetch) {
+  const model = env('REEL_ANALYSIS_MODEL') || env('LLM_MODEL') || 'gpt-4o-mini'
+  const url = env('LLM_API_URL') || 'https://api.openai.com/v1/chat/completions'
+  const standard = url === 'https://api.openai.com/v1/chat/completions' && /^gpt-4o-mini(?:-2024-07-18)?$/.test(model)
+  const inputPrice = Number(env('REEL_FALLBACK_INPUT_USD_PER_MTOK') || (standard ? '0.15' : ''))
+  const outputPrice = Number(env('REEL_FALLBACK_OUTPUT_USD_PER_MTOK') || (standard ? '0.60' : ''))
+  if (![inputPrice, outputPrice].every(p => Number.isFinite(p) && p > 0)) {
+    throw new SyncHttpError(503, 'Für das Ersatzmodell fehlen die Ein- und Ausgabepreise pro Million Tokens.')
   }
+  // UTF-8 bytes bound text token counts conservatively. Only low-detail images are sent.
+  let inputTokens = 64
+  for (const message of input.messages) {
+    inputTokens += 16
+    if (typeof message.content === 'string') inputTokens += Buffer.byteLength(message.content)
+    else for (const part of message.content) {
+      if (part.type === 'text' && typeof part.text === 'string') inputTokens += Buffer.byteLength(part.text)
+      else if (standard && part.type === 'image_url' && record(part.image_url).detail === 'low') inputTokens += 4096
+      else throw new SyncHttpError(503, 'Bildkosten für diese Modellkonfiguration sind unbekannt.')
+    }
+  }
+  const estimate = (prompt: number, completion: number) => (prompt * inputPrice + completion * outputPrice) / 1e6
+  const reservation = await reserveBudget({ ...input.ctx, provider: 'openai', model, inputTokens,
+    outputTokens: input.maxTokens, estimatedUsd: estimate(inputTokens, input.maxTokens) })
+  let response: Response
+  try {
+    response = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env('OPENAI_API_KEY') || env('LLM_API_KEY')}` },
+      body: JSON.stringify({ model, temperature: 0, max_tokens: input.maxTokens,
+        response_format: { type: 'json_object' }, messages: input.messages }),
+      signal: AbortSignal.timeout(60000),
+    })
+  } catch {
+    await settleReservation({ reservationId: reservation.id, uncertain: true })
+    throw new SyncHttpError(502, 'Verbindung zum Ersatzmodell unterbrochen.')
+  }
+  if (!response.ok) {
+    if ([400, 401, 403, 404, 422, 429].includes(response.status)) await releaseReservation(reservation.id)
+    else await settleReservation({ reservationId: reservation.id, uncertain: true })
+    throw new SyncHttpError(502, 'Das Ersatzmodell konnte die Anfrage nicht abschließen.')
+  }
+  const payload = await response.json().then(record).catch(() => ({} as Record<string, unknown>))
+  const usage = record(payload.usage)
+  const prompt = usage.prompt_tokens
+  const completion = usage.completion_tokens
+  if (typeof prompt === 'number' && Number.isSafeInteger(prompt) && prompt >= 0 &&
+      typeof completion === 'number' && Number.isSafeInteger(completion) && completion >= 0) {
+    await settleReservation({ reservationId: reservation.id, actualUsd: estimate(prompt, completion),
+      inputTokens: prompt, outputTokens: completion, requestId: typeof payload.id === 'string' ? payload.id : null })
+  } else await settleReservation({ reservationId: reservation.id, uncertain: true })
+  const choice = Array.isArray(payload.choices) ? record(payload.choices[0]) : {}
+  const content = record(choice.message).content
+  if (typeof content !== 'string') throw new SyncHttpError(502, 'Das Ersatzmodell lieferte keinen Inhalt.')
+  try { return { raw: record(JSON.parse(content)), provider: 'openai', model } }
+  catch { throw new SyncHttpError(502, 'Das Ersatzmodell lieferte ungültiges JSON.') }
 }
 
 async function analysisJson(input: {
@@ -142,25 +167,20 @@ async function analysisJson(input: {
       })
       return { raw: record(JSON.parse(result.content)), provider: result.provider, model: result.model }
     } catch (error) {
-      if (error instanceof BudgetPausedError) throw error
-      if (error instanceof SyncHttpError && error.status === 503 && /falsch konfiguriert/i.test(error.message)) throw error
-      if (!openaiFallbackConfigured()) throw error
-      // Fall through to OpenAI only when DeepInfra is transiently unavailable.
+      if (!(error instanceof RetryableChatError) || !openaiFallbackConfigured()) throw error
     }
   }
   if (!openaiFallbackConfigured()) {
     throw new SyncHttpError(503, 'Kein Textmodell konfiguriert (DeepInfra oder OpenAI).')
   }
-  const raw = record(await openAiJson({
-    system: input.system,
-    user: input.user,
+  return openAiJson({
+    messages: input.messages || [
+      { role: 'system', content: input.system },
+      { role: 'user', content: JSON.stringify(input.user) },
+    ],
+    ctx,
     maxTokens: input.maxTokens,
-  }, input.fetchImpl))
-  return {
-    raw,
-    provider: 'openai',
-    model: env('REEL_ANALYSIS_MODEL') || env('LLM_MODEL') || 'gpt-4o-mini',
-  }
+  }, input.fetchImpl)
 }
 
 export type TranscriptTranslation = {
