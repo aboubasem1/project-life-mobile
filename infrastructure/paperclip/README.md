@@ -1,0 +1,11 @@
+# Paperclip auf OVH testen
+
+Entwurf für einen einzelnen privaten Test auf demselben Linux-Host wie LifeOS. Kein automatischer Start. Die Grenzen sind lokale Versuchsparameter, keine garantierten Herstelleranforderungen.
+
+1. Im Ordner infrastructure/paperclip auf dem OVH-Host `sh check.sh` im Leerlauf und während einer typischen Reel-Verarbeitung ausführen. Bei STOP pausieren. Die Prüfung erwartet 2 CPUs, 2048 MiB verfügbaren RAM, 10 GiB freien Docker-Speicher, moderate Last und einen freien Port 3100. Bei mehreren Docker-Dateisystemen auch den Image-Speicher prüfen. Vor dem Test den LifeOS-Status und den Sicherungsstand prüfen.
+2. Erst nach Freigabe das offizielle Image ghcr.io/paperclipai/paperclip für die Hostarchitektur auswählen. Den geprüften Digest inklusive sha256: als PAPERCLIP_DIGEST exportieren. Zwei verschiedene dauerhafte Zufallswerte für BETTER_AUTH_SECRET und PAPERCLIP_TOOL_ACTION_SIGNING_SECRET im Secret Manager hinterlegen und in die Sitzung laden. Jeweils 32 zufällige Bytes als Hex. Keine Schlüssel in Git oder Chat.
+3. `docker compose -f compose.yaml config --quiet` und danach `docker compose -f compose.yaml up -d`. Eigenes Volume und Netz, eingebettete Datenbank, kein Zugriff über LifeOS-Volumes oder Docker-Socket. Kein Modellschlüssel im Pilot. Port nur auf dem Host. Über einen SSH-Tunnel mit lokaler Weiterleitung von 3100 auf 127.0.0.1:3100 verbinden. Unter http://localhost:3100 den ersten Admin anlegen und die Instanz beanspruchen. Prüfen, dass ein privates Browserfenster ohne Anmeldung keinen Zugriff auf Projektdaten hat.
+4. Über 15 Minuten mit `docker stats --no-stream`, `free -m` und LifeOS /api/health beobachten. Bei LifeOS-Fehler, OOM, Neustart oder unter 768 MiB MemAvailable abbrechen. `docker compose -f compose.yaml down` entfernt den Testcontainer und erhält die Daten. Erst nach stabilem Test einen externen Agenten mit kleinem Kostenlimit separat planen. Kein automatischer Anschluss an LifeOS.
+5. Vor einem Dauerbetrieb Wiederherstellung des Volumes und der Secrets testen. Keine öffentlichen Ports oder Änderungen am LifeOS-Proxy erforderlich.
+
+Quellen: https://docs.paperclip.ing/reference/deploy/docker/ und https://docs.paperclip.ing/reference/deploy/deployment-modes/
