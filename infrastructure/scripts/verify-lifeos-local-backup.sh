@@ -4,8 +4,12 @@ set -euo pipefail
 umask 077
 stage=preflight
 clone=''
+pending_probe=0
 finish() {
   result=$?
+  if ((pending_probe)); then
+    attachment remove "$probe_key" || { echo ATTACHMENT=cleanup_failed; result=1; }
+  fi
   if [[ -n "$clone" ]]; then
     docker rm -fv "$clone" >/dev/null 2>&1 || { echo RESTORE=cleanup_failed; exit 1; }
   fi
@@ -184,8 +188,60 @@ stage=fixture
 docker exec "$clone" createdb -U postgres -T template0 drill_source
 docker exec "$clone" createdb -U postgres -T template0 drill_target
 docker exec "$clone" psql -X -U postgres -d drill_source -v ON_ERROR_STOP=1 -c "CREATE TABLE probe(id int PRIMARY KEY); INSERT INTO probe VALUES (17),(23);" >/dev/null
+# Only operate on this run's generated test key. No user object can be selected.
+probe_id=$(cat /proc/sys/kernel/random/uuid)
+[[ "$probe_id" =~ ^[0-9a-f-]{36}$ ]]
+probe_key="backups/database/checks/$probe_id.attachment"
+attachment() {
+  timeout 75 docker exec "$api" node -e '
+const {createHash}=require("node:crypto")
+let phase="configuration"
+async function run(){
+  const env=k=>(process.env[k]||"").trim()
+  const endpoint=env("R2_ENDPOINT") || "https://"+env("R2_ACCOUNT_ID")+".r2.cloudflarestorage.com"
+  if (!/^https:\/\/[a-f0-9]{32}(\.eu|\.fedramp)?\.r2\.cloudflarestorage\.com\/?$/i.test(endpoint)) throw Error()
+  const credentials={accessKeyId:env("R2_ACCESS_KEY_ID"),secretAccessKey:env("R2_SECRET_ACCESS_KEY")}
+  if (!credentials.accessKeyId || !credentials.secretAccessKey) throw Error()
+  phase="sdk"
+  const {S3Client,GetObjectCommand,HeadObjectCommand,PutObjectCommand,DeleteObjectCommand}=require("@aws-sdk/client-s3")
+  const client=new S3Client({region:env("R2_REGION")||"auto",endpoint,credentials})
+
+  const Bucket=env("R2_BUCKET")
+  if(!Bucket) throw Error()
+  const send=cmd=>client.send(cmd,{abortSignal:AbortSignal.timeout(15000)})
+
+  const [action,Key,bytes,digest]=process.argv.slice(1)
+  if(!/^backups\/database\/checks\/[0-9a-f-]{36}\.attachment$/.test(Key))throw Error()
+  try {
+    if(action==="put"){
+      const Body=Buffer.from("LifeOS recovery fixture "+Key)
+      await send(new PutObjectCommand({Bucket,Key,Body,IfNoneMatch:"*"}))
+    }else if(action==="check"){
+      const obj=await send(new GetObjectCommand({Bucket,Key}))
+      if(obj.ContentLength!==Number(bytes)||obj.ContentLength>256){obj.Body.destroy();throw Error()}
+      const restored=Buffer.from(await obj.Body.transformToByteArray())
+      if(restored.length!==Number(bytes)||createHash("sha256").update(restored).digest("hex")!==digest)throw Error()
+    }else if(action==="remove"){
+      await send(new DeleteObjectCommand({Bucket,Key}))
+      try {await send(new HeadObjectCommand({Bucket,Key}));throw Error()}
+      catch(e){if(e.$metadata?.httpStatusCode!==404)throw e}
+    }else throw Error()
+  } finally {client.destroy()}
+}
+run().catch(()=>{process.exitCode=1})
+' "$@" >/dev/null 2>&1
+}
+stage=attachment_upload
+attachment put "$probe_key"
+pending_probe=1
+stage=attachment_metadata
+docker exec -i "$clone" psql -X -U postgres -d drill_source -v ON_ERROR_STOP=1 -v key="$probe_key" >/dev/null 2>&1 <<'SQL'
+CREATE TABLE attachment_probe(storage_key text PRIMARY KEY, size_bytes bigint, checksum_sha256 text);
+INSERT INTO attachment_probe SELECT :'key',octet_length(body),encode(sha256(body),'hex')
+FROM (SELECT convert_to('LifeOS recovery fixture ' || :'key','UTF8') AS body) f;
+SQL
 stage=encrypted_r2_drill
-docker exec "$clone" pg_dump -U postgres -Fc --no-owner --no-acl -t public.probe drill_source |
+docker exec "$clone" pg_dump -U postgres -Fc --no-owner --no-acl -t public.probe -t public.attachment_probe drill_source |
   timeout 100 docker exec -i "$api" node -e '
 const {randomUUID,randomBytes,createCipheriv,createDecipheriv}=require("node:crypto")
 let phase="configuration"
@@ -248,3 +304,14 @@ stage=fixture_check
 rows=$(docker exec "$clone" psql -XAt -U postgres -d drill_target -v ON_ERROR_STOP=1 -c 'SELECT array_agg(id ORDER BY id) FROM public.probe')
 [[ "$rows" == '{17,23}' ]]
 echo R2_DRILL=synthetic_encrypted_restore_verified cleanup=confirmed
+
+stage=attachment_lookup
+meta=$(docker exec "$clone" psql -XAt -U postgres -d drill_target -v ON_ERROR_STOP=1 -c 'SELECT storage_key,size_bytes,checksum_sha256 FROM public.attachment_probe' 2>/dev/null)
+IFS='|' read -r restored_key length checksum <<< "$meta"
+[[ "$restored_key" == "$probe_key" && "$length" =~ ^[0-9]{1,3}$ && "$checksum" =~ ^[a-f0-9]{64}$ ]]
+stage=attachment_read
+attachment check "$restored_key" "$length" "$checksum"
+stage=attachment_cleanup
+attachment remove "$probe_key"
+pending_probe=0
+echo ATTACHMENT=synthetic_restored_reference_verified size=matched sha256=matched cleanup=confirmed
