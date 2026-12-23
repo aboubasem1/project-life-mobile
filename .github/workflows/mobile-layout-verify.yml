@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 10
           persist-credentials: false
       - name: Measure mobile spacing and overlay hit targets
         run: |
@@ -25,6 +25,7 @@ jobs:
           with sync_playwright() as pw:
            b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
            p=b.new_page(reduced_motion='reduce')
+           failed=False
            for name in ['original','fixed']:
             for w,h in [(320,568),(375,667),(390,844),(430,932),(844,390),(1280,800)]:
              p.set_viewport_size(dict(width=w,height=h))
@@ -35,10 +36,14 @@ jobs:
              p.add_style_tag(content=css)
              result=p.evaluate("""()=>{let q=s=>document.querySelector('.'+s), r=s=>q(s).getBoundingClientRect(),labels=[...document.querySelectorAll('.mobile-nav__item>span:last-child')].map(e=>e.getBoundingClientRect().top);return [r('brand').left-r('heute-pill').left,Math.max(...labels)-Math.min(...labels),q('app-main').scrollWidth-innerWidth,r('heute-overview-toggle').height,!!document.elementFromPoint(innerWidth/2,innerHeight-49).closest('.change-preview-backdrop'),r('change-preview').top]}""")
              print("layout",name,w,result)
+             print('layout debug',p.evaluate("""()=>['body','.mobile-header','.brand','.app-main','.heute-pill','.change-preview-backdrop'].map(s=>{let e=document.querySelector(s),c=getComputedStyle(e);return [s,e.getBoundingClientRect().left,c.paddingLeft,c.position,c.zIndex,c.marginLeft]})"""))
              if name=='fixed' and w<=860:
-              assert result[:4]==[0,0,0,44] and result[4] and result[5]>=0
+              failed |= not (result[:4]==[0,0,0,44] and result[4] and result[5]>=0)
+           assert not failed
           PY
-      - uses: actions/setup-node@v4
+      - if: always()
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci && npm --prefix projectdashboardv1 ci && npm --prefix projectdashboardv1 run build
+      - if: always()
+        run: npm ci && npm --prefix projectdashboardv1 ci && npm --prefix projectdashboardv1 run build
