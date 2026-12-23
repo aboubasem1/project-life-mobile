@@ -1,0 +1,101 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LifeOS · Solana Radar</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:970px;background:#0d1216;color:#edf4f6;padding:24px 5% 60px;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}
+header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{letter-spacing:2px;font:600 12px monospace}small,p,summary,#status{color:#a7bac5;font-size:13px}
+h1{font-size:clamp(30px,6vw,48px);letter-spacing:-.05em;margin:28px 0 0}p{margin:5px 0 18px}
+button,input{font:inherit;font-size:14px;color:inherit;background:#202b34;border:1px solid #354450;padding:11px 14px;border-radius:12px;cursor:pointer;min-width:0}
+button:disabled{opacity:.55}button.active,#run{background:#a1f2cf;color:#09241c;border-color:transparent;font-weight:650}
+#stats{margin:22px 0 12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+article{background:#162128;border-radius:14px;padding:14px;min-width:0}strong{display:block;font-size:clamp(16px,3vw,26px)}
+a,.up,header span{color:#a1f2cf}.down{color:#ffad98}nav{justify-content:flex-start;margin:22px 0 12px}nav button{padding:9px 12px}
+#status{margin-top:12px}section{border-bottom:1px solid #27333b;padding:15px 0}details{margin-top:12px;overflow-wrap:anywhere}summary{cursor:pointer}progress{width:100%;accent-color:#a1f2cf;height:7px}
+input{width:100%;cursor:text}b{overflow-wrap:anywhere}.tag{font:12px monospace;letter-spacing:1px;color:#a1f2cf}
+@media(max-width:520px){body{padding:18px 4%}article{padding:10px 8px}article small{font-size:11px}button{padding:10px}#stats{gap:5px}strong{font-size:15px}}
+</style>
+<header>LIFEOS / LAB <span>● SIMULATION</span></header>
+<h1>Solana Radar</h1>
+<p>Neue Profile auf DEX Screener · Virtuelles Guthaben in USD</p>
+<div class="line"><button id="run">Simulation starten</button><button id="refresh">Aktualisieren</button><button id="save">Export</button></div>
+<div role="status" id="status"></div><div id="stats"></div>
+<div class="line"><small id="count"></small><small id="wins"></small></div><progress id="progress" max="500" value="0"></progress>
+<details><summary>Regeln, Kosten und Datenlücken</summary>
+<p>Start mit 1.000 USD. Maximal fünf Positionen zu je 10 USD, einmal je Token. Einstieg bei positiver 5-Minuten-Änderung bis 15 %, mindestens 25.000 USD Liquidität, 10.000 USD Stundenvolumen, einem Verkauf in 5 Minuten und Poolalter ab einer Stunde. Höheres Volumen zuerst.</p>
+<p>Ausstieg beim nächsten erfassten Nettowert ab +30 %, bis −20 % oder nach einer Stunde. Pauschal 1 % Kosten pro Seite. Unter 1.000 USD Liquidität oder ohne Kurs wird die Position mit null bewertet und nach einer Stunde ohne Erholung abgeschrieben. Pausen stoppen Orders, die Uhr läuft weiter.</p>
+<p>Nur die neuesten Profile und erfassten Pools. Daten können verzögert sein. Keine Prüfung auf Betrug, tatsächliche Ausführbarkeit oder Inhaberstruktur. Browserkonto nur lokal, automatische Abrufe alle 60 Sekunden im aktiven Tab. Export als JSON.</p></details>
+<details><summary>Serverjournal ansehen</summary><p>Lokale JSON-Datei als schreibgeschützte Ansicht laden. Zum Browserkonto zurückkehren durch Neuladen.</p><input type="file" id="journal" accept=".json"><div id="wallets"></div></details>
+<nav><button class="active">Markt</button><button>Offen</button><button>Journal</button></nav>
+<input id="query" placeholder="Symbol oder Token-Adresse suchen" aria-label="Suche">
+<main></main>
+<script type="module">
+import {fresh,scan,tick} from './radar.mjs'
+const $=q=>document.querySelector(q),key='lifeos.paper.1'
+let readonly=false,s=fresh(),tab=0,busy=false,msg='',storage=true
+try{s=JSON.parse(localStorage.getItem(key))||s}catch{storage=false}
+const usd=v=>v.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})
+const short=v=>Intl.NumberFormat('de-DE',{notation:'compact',maximumFractionDigits:1}).format(v)
+const date=v=>new Date(v).toLocaleString('de-DE')
+function add(parent,tag,text,cls=''){
+ const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e
+}
+function draw(){
+ $('#run').textContent=readonly?'Archiv':s.running?'Pausieren':'Simulation starten'
+ $('#run').disabled=readonly||s.log.length>=500||busy
+ $('#refresh').disabled=busy||readonly
+ $('#status').textContent=[busy?'Abruf läuft…':msg,s.last?'Stand '+date(s.last):'Noch keine Daten',s.last&&Date.now()-s.last>120000?'Veraltet':'',storage?'':'Speicherung nicht möglich'].filter(Boolean).join(' · ')
+ const total=s.cash+s.open.reduce((a,t)=>a+t.value,0)
+ $('#stats').replaceChildren()
+ for(const [name,value] of [['Depot · $',usd(total)],['Netto · $',usd(total-1000)],['Im Filter',s.rows.filter(r=>!r.flags.length&&r.delta>0).length+' / '+s.rows.length]]){
+  const cell=add($('#stats'),'article','');add(cell,'small',name);add(cell,'strong',value)
+ }
+ $('#count').textContent=s.log.length+' / 500 beendet · '+s.open.length+' offen'
+ $('#wins').textContent=s.log.length?usd(100*s.log.filter(x=>x.pnl>0).length/s.log.length)+' % positiv':'Noch keine Quote'
+ $('#progress').value=s.log.length
+ const main=$('main');main.replaceChildren()
+ const q=$('#query').value.toLowerCase()
+ for(const r of [s.rows,s.open,s.log][tab].filter(x=>(x.symbol+' '+x.id).toLowerCase().includes(q))){
+  const item=add(main,'section',''),line=add(item,'div','','line')
+  add(line,'b',r.symbol)
+  const change=tab===0?r.delta:100*(r.value/10-1)
+  add(line,'b',Number.isFinite(change)?usd(change)+' %'+(tab?' netto':' · 5 min'):'–',change>=0?'up':'down')
+  if(!tab){
+   add(item,'small','Liquidität $'+short(r.liq)+' · Volumen 1 h $'+short(r.vol))
+   add(item,'div',r.flags.join(' · ')||(r.delta>0?'Filter erfüllt':'Kein positiver Impuls'),r.flags.length?'down':'up')
+  }else{
+   add(item,'div',(r.reason||(r.missing?'Kurs fehlt':'Offen'))+' · $'+usd(r.value))
+   add(item,'small',date(r.start)+(r.end?' → '+date(r.end):''))
+  }
+  const d=add(item,'details','');add(d,'summary',(tab?'Einstieg ':'Kurs ')+'$'+r.price+' · '+r.id.slice(0,6)+'…')
+  add(d,'p',r.id);const a=add(d,'a','Pool auf DEX Screener ↗');a.href='https://dexscreener.com/solana/'+encodeURIComponent(r.pool);a.target='_blank';a.rel='noopener noreferrer'
+ }
+ if(!main.children.length)add(main,'p',q?'Kein Treffer.':['Keine Marktdaten verfügbar.','Keine offenen Positionen.','Noch keine abgeschlossenen Trades.'][tab])
+}
+function persist(){try{localStorage.setItem(key,JSON.stringify(s))}catch{storage=false}}
+async function refresh(){
+ if(busy||readonly)return
+ busy=true;draw()
+ try{const rows=await scan(s);if(readonly)return;tick(s,rows);persist();msg=s.running?'Aktiv':'Beobachtung'}
+ catch{msg='Abruf fehlgeschlagen. Letzter Stand bleibt erhalten'}
+ finally{busy=false;draw()}
+}
+$('#run').onclick=()=>{s.running=!s.running;persist();msg=s.running?'Aktiv':'Pausiert';if(s.running)refresh();else draw()}
+$('#refresh').onclick=refresh
+$('#save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='Solana-Radar.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{$('nav .active').className='';b.className='active';tab=i;draw()})
+$('#query').oninput=draw
+window.onstorage=e=>{if(!readonly&&e.key===key&&e.newValue){s=JSON.parse(e.newValue);draw()}}
+$('#journal').onchange=async e=>{
+ try{
+  const file=e.target.files[0]
+  if(file.size>5000000)throw Error()
+  const data=JSON.parse(await file.text())
+  if(!Number.isFinite(data.cash)||!Number.isFinite(data.last)||![data.rows,data.open,data.log].every(a=>Array.isArray(a)&&a.every(r=>typeof r.symbol==='string'&&typeof r.id==='string'&&Array.isArray(r.flags)&&Number.isFinite(r.liq)&&Number.isFinite(r.vol)&&Number.isFinite(r.price))))throw Error()
+  const wallets=Object.entries(data.wallets||{}).filter(([,v])=>Array.isArray(v))
+  $('#wallets').replaceChildren()
+  for(const [w,list] of wallets)add($('#wallets'),'p',w+' · '+list.length+' Signaturen · '+(list[0]?.blockTime?date(list[0].blockTime*1000):'–'))
+  readonly=true;s=data;msg='Archiv · schreibgeschützt';draw()
+ }catch{alert('Bitte eine gültige Radar-Datei auswählen.')}
+}
+draw();refresh();setInterval(()=>{if(!document.hidden)refresh()},60000)
+</script></html>
