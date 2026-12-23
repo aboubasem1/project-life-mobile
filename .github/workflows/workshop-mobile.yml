@@ -21,6 +21,7 @@ jobs:
       - run: npm run typecheck
       - run: |
           python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps webkit
           echo 'export { Workshop }' >> src/App.tsx
           echo '<meta name="viewport" content="width=device-width"><div id="root"></div><script type="module" src="/audit.jsx"></script>' > audit.html
           cat > audit.jsx <<'JS'
@@ -44,7 +45,7 @@ jobs:
           python - <<'PY'
           from playwright.sync_api import sync_playwright
           with sync_playwright() as pw:
-           b=pw.chromium.launch(channel='chrome')
+           b=pw.webkit.launch()
            p=b.new_page()
            p.set_default_timeout(10000)
            p.on('pageerror',lambda e: print(str(e)[:160]))
@@ -54,7 +55,7 @@ jobs:
            print('app entry ok')
            for w,h in [(320,568),(375,667),(390,725),(402,714),(430,850)]:
             p.close()
-            p=b.new_page(viewport=dict(width=w,height=h))
+            p=b.new_page(viewport=dict(width=w,height=h),is_mobile=True,has_touch=True,device_scale_factor=3)
             p.set_default_timeout(10000)
             p.goto('http://127.0.0.1:5187/audit.html#werkstatt=https://demo.test.chatgpt.site')
             assert p.input_value('#studio-url')=='https://demo.test.chatgpt.site'
@@ -72,11 +73,21 @@ jobs:
              for xp,preview in [('',False),('+20 XP',False),('Level 10 · +20 XP',True)]:
               p.evaluate('([i,x,p])=>window.show(i,x,p)',[i,xp,preview])
               p.wait_for_function("xp=>document.querySelector('.mg-xp')?.textContent===xp",arg=xp)
+              p.wait_for_timeout(300)
               result=p.evaluate("""()=>{
                 const r=s=>document.querySelector(s).getBoundingClientRect()
                 const a=r('.morning-gate__skip'), x=r('.mg-xp'), t=r('.morning-gate__top-actions'), n=r('.mg-nav')
                 return [Math.abs(a.x+a.width/2-innerWidth/2)<=1,a.height>=44,n.bottom<=innerHeight+1,x.right<=t.left+1,x.bottom<=r('.morning-gate__card').top+1]
               }""")
               assert all(result),(w,i,xp,result)
+            p.goto('http://127.0.0.1:5187/coolpod-messkarte.html#cold')
+            assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            p.click('#startClock')
+            for j,v in enumerate(['4','4','5','6','6','8','7','11','9','14,5']):
+             p.locator('#readings input').nth(j).fill(v)
+            p.reload()
+            assert p.is_disabled('#startClock')
+            assert '5,50 °C kälter' in p.inner_text('#summary')
+            print(w,'thermal draft ok')
             print(w,'workshop and 21 gate states ok')
           PY
