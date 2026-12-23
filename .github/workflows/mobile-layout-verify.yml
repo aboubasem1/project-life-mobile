@@ -1,0 +1,44 @@
+name: Mobile layout verification
+on:
+  push:
+    branches: [test/lifeos-mobile-1223]
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Measure mobile spacing and overlay hit targets
+        run: |
+          pip install -q playwright
+          git show 1b6675a^:projectdashboardv1/src/launch.css > original.css
+          cp projectdashboardv1/src/launch.css fixed.css
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import re
+          html="""<!doctype html><html lang=de><body><div class="life-app life-app--heute"><div class=app-stage><header class=mobile-header><div class="brand brand--mobile"><div class=brand__mark></div><strong>Life OS</strong></div><div class=mobile-header__actions><button class=icon-button></button><button class=icon-button></button></div></header><main class=app-main><div class="view-stack heute-page"><header class=heute-head><div class=heute-head__top><span class=heute-head__date>Donnerstag, 24. September 2026</span><button class=heute-overview-toggle><svg width=15 height=15></svg>Tagesübersicht</button></div><h2>Now.</h2></header><section class=heute-now><div class=heute-now__list><div class=heute-pill><button class=heute-pill__copy><strong>Heute</strong></button><button class=heute-pill__check></button></div></div><div class=heute-next><button class=heute-next__row><span><strong>"""+"Test"*24+"""</strong></span><svg width=18 height=18></svg></button></div></section></div></main><nav class=mobile-nav>"""+''.join('<button class=mobile-nav__item>'+('<span class=mobile-nav__capture-icon></span>' if i==1 else '<svg width=20 height=20></svg>')+'<span>'+label+'</span></button>' for i,label in enumerate(['Heute','Jo AI','Mehr']))+"""</nav><div class=change-preview-backdrop><div class=change-preview><div style="height:1200px"></div><button>OK</button></div></div></div></div></body></html>"""
+          with sync_playwright() as pw:
+           b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+           p=b.new_page(reduced_motion='reduce')
+           for name in ['original','fixed']:
+            for w,h in [(320,568),(375,667),(390,844),(430,932),(844,390),(1280,800)]:
+             p.set_viewport_size(dict(width=w,height=h))
+             css=open(name+'.css').read()
+             for side,v in zip(['top','bottom','left','right'],[0,21,47,47] if w==844 else [59,34,0,0] if w in (390,430) else [0]*4):
+              css=re.sub(r'env\(safe-area-inset-'+side+'[^)]*\)',str(v)+'px',css)
+             p.set_content(html)
+             p.add_style_tag(content=css)
+             result=p.evaluate("""()=>{let q=s=>document.querySelector('.'+s), r=s=>q(s).getBoundingClientRect(),labels=[...document.querySelectorAll('.mobile-nav__item>span:last-child')].map(e=>e.getBoundingClientRect().top);return [r('brand').left-r('heute-pill').left,Math.max(...labels)-Math.min(...labels),q('app-main').scrollWidth-innerWidth,r('heute-overview-toggle').height,!!document.elementFromPoint(innerWidth/2,innerHeight-49).closest('.change-preview-backdrop'),r('change-preview').top]}""")
+             print("layout",name,w,result)
+             if name=='fixed' and w<=860:
+              assert result[:4]==[0,0,0,44] and result[4] and result[5]>=0
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm --prefix projectdashboardv1 ci && npm --prefix projectdashboardv1 run build
