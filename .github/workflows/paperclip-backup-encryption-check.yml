@@ -1,0 +1,49 @@
+name: paperclip-backup-encryption-check
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/lifeos-memory-ovh-check]
+    paths: [.github/workflows/paperclip-backup-encryption-check.yml]
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 8
+    steps:
+      - name: Install age
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install age
+      - name: Restore synthetic bundle and reject incorrect identity and damaged ciphertext
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          cd "$work"
+          mkdir source restored
+          for part in db-owner image db.tar.gz deployment.tar.gz files.tar.gz; do
+            printf 'synthetic fixture for %s\n' "$part" > "source/$part"
+          done
+          (cd source && sha256sum db-owner image *.gz > SHA256SUMS)
+          age-keygen -o identity 2>/dev/null
+          age-keygen -o other 2>/dev/null
+          tar -C source -cf - . | age -r "$(age-keygen -y identity)" -o bundle.age
+          age -d -i identity bundle.age | tar -C restored -xf -
+          (cd restored && sha256sum -c SHA256SUMS)
+          diff -qr source restored
+          if age -d -i other bundle.age >/dev/null 2>&1; then exit 1; fi
+          head -c -1 bundle.age > truncated.age
+          if age -d -i identity truncated.age >/dev/null 2>&1; then exit 1; fi
+      - name: Check configured public recovery recipient with synthetic input
+        if: ${{ vars.PAPERCLIP_BACKUP_AGE_RECIPIENT != '' }}
+        shell: bash
+        env:
+          RECIPIENT: ${{ vars.PAPERCLIP_BACKUP_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          [[ "$RECIPIENT" =~ ^age1[0-9a-z]{58}$ ]]
+          printf 'synthetic recipient check\n' | age -r "$RECIPIENT" >/dev/null 2>/dev/null
