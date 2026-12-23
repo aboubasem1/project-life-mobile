@@ -16,6 +16,7 @@ import {
   Bell,
   BookOpen,
   Brain,
+  Printer,
   CalendarPlus,
   Check,
   ChevronDown,
@@ -1509,7 +1510,81 @@ function EmptyState({
   )
 }
 
+const studioKey = 'lifeos.workshop.studio.v1'
+
+function validStudio(raw: string) {
+  const value = raw.trim().toLowerCase()
+  return /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)?\.chatgpt\.site\/?$/.test(value) ? value.replace(/\/$/, '') : ''
+}
+
+function Workshop({ close }: { close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [studio, setStudio] = useState(() => {
+    try { return validStudio(localStorage.getItem(studioKey) ?? '') } catch { return '' }
+  })
+  const [draft, setDraft] = useState(() => {
+    const hash = window.location.hash
+    return hash.startsWith('#werkstatt=') ? validStudio(hash.slice(11)) || studio : studio
+  })
+  const [editing, setEditing] = useState(!studio || draft !== studio)
+  const [notice, setNotice] = useState('')
+  useEffect(() => {
+    const el = dialog.current!
+    el.showModal()
+    return () => el.close()
+  }, [])
+  function save(event: FormEvent) {
+    event.preventDefault()
+    const value = validStudio(draft)
+    if (!value) return setNotice('Bitte die vollständige HTTPS-Adresse des Druckstudios auf chatgpt.site eingeben.')
+    try {
+      localStorage.setItem(studioKey, value)
+      setNotice('Adresse auf diesem Gerät gespeichert.')
+    } catch { setNotice('Die Adresse gilt nur bis zum Schließen dieses Fensters.') }
+    setStudio(value)
+    setEditing(false)
+  }
+  return (
+    <dialog ref={dialog} aria-labelledby="workshop-title" onCancel={close}
+      style={{ width:'min(92vw, 460px)', maxHeight:'88dvh', margin:'auto', padding:20, border:0, borderRadius:22, color:'inherit', background:'var(--surface, Canvas)', overflowY:'auto' }}>
+      <div className="modal-header">
+        <h2 id="workshop-title">Werkstatt</h2>
+        <IconButton label="Schließen" onClick={close}><X size={18} /></IconButton>
+      </div>
+      <div style={{ display:'grid', gap:12, gridTemplateColumns:'minmax(0,1fr)' }}>
+        <strong>Werkform · Druckstudio</strong>
+        <p>Aufträge und Dateien bleiben im geschützten Studio. Die Verknüpfung gilt für diesen Browser.</p>
+        {editing ? (
+          <form onSubmit={save} style={{ display:'grid', gap:10, minWidth:0 }}>
+            <label htmlFor="studio-url">Studio-Adresse prüfen</label>
+            <input id="studio-url" type="url" required autoComplete="off" value={draft} style={{ width:'100%', minWidth:0, fontSize:16, minHeight:44 }}
+              onChange={event => setDraft(event.target.value)} />
+            <button type="submit" className="primary-button">Adresse speichern</button>
+            {studio && <button type="button" className="text-button" onClick={() => {setDraft(studio); setEditing(false); setNotice('')}}>Abbrechen</button>}
+          </form>
+        ) : (
+          <>
+            <a className="primary-button" target="_blank" rel="noopener noreferrer" href={studio}>Druckstudio öffnen</a>
+            <button type="button" className="text-button" onClick={() => {setEditing(true); setNotice('')}}>Adresse ändern</button>
+          </>
+        )}
+        {notice && <p role="status">{notice}</p>}
+        <strong>CoolPod 55</strong>
+        <a className="secondary-button" href="/coolpod-messkarte.html" target="_blank" rel="noopener noreferrer">Passprobe</a>
+        <a className="secondary-button" href="/coolpod-messkarte.html#cold" target="_blank" rel="noopener noreferrer">Kühlvergleich</a>
+      </div>
+    </dialog>
+  )
+}
+
 function App() {
+  const [workshopOpen, setWorkshopOpen] = useState(() => window.location.hash.startsWith('#werkstatt='))
+  useEffect(() => {
+    const openWorkshop = () => { if (window.location.hash.startsWith('#werkstatt=')) setWorkshopOpen(true) }
+    window.addEventListener('hashchange', openWorkshop)
+    return () => window.removeEventListener('hashchange', openWorkshop)
+  }, [])
+
   const { entries, syncStatus, isOnline, saveEntry, reloadAll, syncNow } = useEntries()
   const [role, setRole] = useState<DeviceRole>(() => readDeviceRole())
   const [view, setView] = useState<View>(() => resolveLaunchView(readDeviceRole(), window.location.hash))
@@ -3113,6 +3188,9 @@ function App() {
               </button>
             )
           })}
+          <button type="button" className="nav-item" onClick={() => setWorkshopOpen(true)}>
+            <Printer size={18} /><span>Werkstatt</span>
+          </button>
         </nav>
 
         <div className="sidebar-spacer" />
@@ -3788,6 +3866,9 @@ function App() {
                 </IconButton>
               </div>
               <div className="phone-more-list">
+                <button type="button" className="secondary-button secondary-button--full" onClick={() => {setPhoneMoreOpen(false); setWorkshopOpen(true)}}>
+                  <Printer size={16} />Werkstatt
+                </button>
                 {surfacesByPlacement('phone', 'secondary').map(surface => {
                   const Icon = SURFACE_ICONS[surface.id]
                   const target = viewForSurface(surface.id)
@@ -3817,6 +3898,7 @@ function App() {
         )}
       </div>
 
+      {workshopOpen && <Workshop close={() => setWorkshopOpen(false)} />}
       {taskEditor && (
         <TaskEditor
           initialValue={taskEditor.value}
