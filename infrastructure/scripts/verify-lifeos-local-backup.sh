@@ -177,3 +177,74 @@ async function check() {
 }
 check().catch(()=>{console.log("R2_CHECK=failed phase="+phase); process.exitCode=1})
 ' 2>/dev/null
+
+# Exercise R2 with a synthetic archive only. Both databases use the
+# disposable, network-isolated cluster. Never export the restored database.
+stage=fixture
+docker exec "$clone" createdb -U postgres -T template0 drill_source
+docker exec "$clone" createdb -U postgres -T template0 drill_target
+docker exec "$clone" psql -X -U postgres -d drill_source -v ON_ERROR_STOP=1 -c "CREATE TABLE probe(id int PRIMARY KEY); INSERT INTO probe VALUES (17),(23);" >/dev/null
+stage=encrypted_r2_drill
+docker exec "$clone" pg_dump -U postgres -Fc --no-owner --no-acl -t public.probe drill_source |
+  timeout 100 docker exec -i "$api" node -e '
+const {randomUUID,randomBytes,createCipheriv,createDecipheriv}=require("node:crypto")
+let phase="configuration"
+async function roundtrip() {
+  const env=k=>(process.env[k]||"").trim()
+  const endpoint=env("R2_ENDPOINT") || "https://"+env("R2_ACCOUNT_ID")+".r2.cloudflarestorage.com"
+  if (!/^https:\/\/[a-f0-9]{32}(\.eu|\.fedramp)?\.r2\.cloudflarestorage\.com\/?$/i.test(endpoint)) throw Error()
+  const credentials={accessKeyId:env("R2_ACCESS_KEY_ID"),secretAccessKey:env("R2_SECRET_ACCESS_KEY")}
+  if (!credentials.accessKeyId || !credentials.secretAccessKey) throw Error()
+  phase="sdk"
+  const {S3Client,GetObjectCommand,HeadObjectCommand,PutObjectCommand,DeleteObjectCommand}=require("@aws-sdk/client-s3")
+  const client=new S3Client({region:env("R2_REGION")||"auto",endpoint,credentials})
+
+  const Bucket=env("R2_BUCKET")
+  if(!Bucket) throw Error()
+  const Key="backups/database/checks/"+randomUUID()+".test"
+  const send=cmd=>client.send(cmd,{abortSignal:AbortSignal.timeout(15000)})
+  const secret=randomBytes(32)
+  let pending=false
+  try {
+    phase="fixture"
+    const plain=require("node:fs").readFileSync(0)
+    if(plain.length>1048576 || plain.subarray(0,5).toString()!=="PGDMP") throw Error()
+    const iv=randomBytes(12)
+    const enc=createCipheriv("aes-256-gcm",secret,iv)
+    const body=Buffer.concat([iv,enc.update(plain),enc.final(),enc.getAuthTag()])
+    phase="upload"
+    await send(new PutObjectCommand({Bucket,Key,Body:body,IfNoneMatch:"*"}))
+    pending=true
+    phase="download"
+    const res=await send(new GetObjectCommand({Bucket,Key}))
+    if(res.ContentLength!==body.length){res.Body.destroy();throw Error()}
+    const data=Buffer.from(await res.Body.transformToByteArray())
+    phase="decrypt"
+    const dec=createDecipheriv("aes-256-gcm",secret,data.subarray(0,12))
+    dec.setAuthTag(data.subarray(-16))
+    const restored=Buffer.concat([dec.update(data.subarray(12,-16)),dec.final()])
+    if(!restored.equals(plain)) throw Error()
+    phase="cleanup"
+    await send(new DeleteObjectCommand({Bucket,Key}))
+    try {
+      await send(new HeadObjectCommand({Bucket,Key}))
+      throw Error()
+    } catch(err) {
+      if(err.$metadata?.httpStatusCode!==404) throw err
+    }
+    pending=false
+    process.stdout.write(restored)
+  } finally {
+    secret.fill(0)
+    try {
+      if(pending) await send(new DeleteObjectCommand({Bucket,Key}))
+    } finally {client.destroy()}
+  }
+}
+roundtrip().catch(()=>{console.error("R2_DRILL=failed phase="+phase);process.exitCode=1})
+' |
+  docker exec -i "$clone" pg_restore -U postgres -d drill_target --single-transaction --exit-on-error --no-owner --no-acl >/dev/null 2>&1
+stage=fixture_check
+rows=$(docker exec "$clone" psql -XAt -U postgres -d drill_target -v ON_ERROR_STOP=1 -c 'SELECT array_agg(id ORDER BY id) FROM public.probe')
+[[ "$rows" == '{17,23}' ]]
+echo R2_DRILL=synthetic_encrypted_restore_verified cleanup=confirmed
