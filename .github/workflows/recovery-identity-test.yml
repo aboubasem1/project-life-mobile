@@ -1,0 +1,35 @@
+name: Offline recovery identity test
+on:
+  push:
+    branches: [feat/lifeos-memory-ovh-check]
+    paths:
+      - infrastructure/scripts/check-recovery-identity.sh
+      - .github/workflows/recovery-identity-test.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y age
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf -- "$dir"' EXIT
+          for n in a b; do
+            age-keygen -o "$dir/$n" 2>/dev/null
+            age-keygen -y "$dir/$n" > "$dir/$n.pub"
+          done
+          check() { bash infrastructure/scripts/check-recovery-identity.sh "$@" > "$dir/out" 2>&1; }
+          check "$dir/a" "$dir/a.pub"
+          grep -qx RECOVERY_IDENTITY=verified "$dir/out"
+          if check "$dir/b" "$dir/a.pub"; then exit 1; fi
+          grep -qx 'Recipient mismatch' "$dir/out"
+          if check "$dir/a" "$dir/b"; then exit 1; fi
+          grep -qx 'Invalid recipient file' "$dir/out"
+          if check "$dir/a" "$dir/a"; then exit 1; fi
+          echo '4 recovery identity cases ok'
