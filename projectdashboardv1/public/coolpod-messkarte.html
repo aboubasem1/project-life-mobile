@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Life OS · CoolPod 55 · Passprobe V0.4</title>
+<title>Life OS · CoolPod 55 · Passprobe und Kühltest V0.4</title>
 <style>
 :root { --bg: #f4f2ec; --text: #171a1b; --ice: #cfecf3; --surface: #ffffff; --sage: #788f82; }
 * { box-sizing:border-box }
@@ -39,12 +39,22 @@ button,.load { line-height:1.3; font-family:inherit; font-size:14px; font-weight
   main { width:100%; max-width:135mm; padding:0 }
   section { border:1px solid #aaa; break-inside:avoid }
 }
+#cold{scroll-margin:12px}
+.jump{color:inherit;text-align:center;padding:12px;background:var(--ice);border-radius:12px;font-weight:600}
+#coldFile{position:absolute;width:1px;height:1px;opacity:0;min-height:0;padding:0}
+#coldSave{color:white;background:var(--text)}
+#readings{display:grid;grid-template-columns:42px minmax(0,1fr) minmax(0,1fr) 59px;gap:8px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums}
+#readings output{text-align:right}
+#summary{padding:12px;border-radius:12px;background:var(--ice)}
+#coldStatus{font-size:13px}
+@media print{.jump,.controls,#coldStatus{display:none}#cold{break-before:page}}
 </style>
 </head>
 <body>
 <main>
 <header data-layer="Marke"><div class="brand"><div class="brand__mark"><span></span></div>Life OS</div><span data-editable="version">Werkstatt · V0.4</span></header>
-<div class="title" data-layer="Projekt"><div><h1 data-editable="project">CoolPod 55</h1><p data-editable="subtitle">Passprobe nach dem Aushärten</p></div><div class="rings" aria-hidden="true"></div></div>
+<div class="title" data-layer="Projekt"><div><h1 data-editable="project">CoolPod 55</h1><p data-editable="subtitle">Passprobe und Kühltest</p></div><div class="rings" aria-hidden="true"></div></div>
+<a class="jump" href="#cold">Zum Kühlvergleich</a>
 <section data-layer="Innenbecher">
 <h2 data-editable="cup">03 · Innenbecher außen</h2>
 <p data-editable="cup-target">Unter dem oberen Bund messen. Soll Ø 32,00 mm.</p>
@@ -63,7 +73,7 @@ button,.load { line-height:1.3; font-family:inherit; font-size:14px; font-weight
 <p data-editable="instruction">Bei null oder weniger erneut messen. Nur ohne Kraft zusammenstecken und auf Klemmen prüfen.</p>
 </section>
 <section id="tools">
-<h2>Messreihe sichern</h2>
+<h2>Passprobe sichern</h2>
 <p id="status" role="status">Für einen Gerätewechsel Datei sichern und auf dem anderen Gerät öffnen.</p>
 <div class="fields">
 <button id="save">Datei sichern</button>
@@ -72,12 +82,34 @@ button,.load { line-height:1.3; font-family:inherit; font-size:14px; font-weight
 <button id="reset">Neue Messung</button>
 </div>
 </section>
-<footer>Messwerte bleiben in diesem Browser. Beim Löschen der Websitedaten geht der Entwurf verloren. Die Sicherungsdatei enthält nur die vier Eingaben und die Kartenversion.</footer>
+<footer>Messwerte bleiben in diesem Browser. Beim Löschen der Websitedaten geht der Entwurf verloren. Die Sicherungsdatei der Passprobe enthält nur die vier Eingaben und die Kartenversion.</footer>
+<section id="cold">
+<h2>Kühlvergleich · 2 Stunden</h2>
+<p>Zwei gleiche, geschlossene Behälter mit gleich viel Wasser auf dieselbe Starttemperatur bringen. Einen in den CoolPod stellen, den anderen daneben. Beide im Schatten lassen und möglichst ohne Öffnen messen.</p>
+<div class="fields">
+<label>Raum · °C<input inputmode="decimal"></label>
+<label>PCM · g<input inputmode="decimal"></label>
+<label>Wasser je Probe · g<input inputmode="decimal"></label>
+<label>PCM vorgekühlt · h<input inputmode="decimal"></label>
+</div>
+<button class="controls" id="startClock">Stoppuhr starten</button>
+<p id="elapsed">Zeitpunkte ab Testbeginn. Bitte zusätzlich einen Wecker stellen.</p>
+<div id="readings"><b>Min.</b><b>Pod °C</b><b>Frei °C</b><b style="text-align:right">Δ °C</b></div>
+<p id="summary" aria-live="polite"></p>
+<p>Δ = freie Probe minus CoolPod. Ein positiver Wert bedeutet, dass die Probe im CoolPod kälter ist.</p>
+<p id="coldStatus" role="status">Dieser Test wird getrennt von der Passprobe gespeichert.</p>
+<div class="fields controls">
+<button id="coldSave">Test sichern</button>
+<label class="load">Test öffnen<input id="coldFile" type="file" accept=".json,application/json"></label>
+<button id="coldPrint">PDF / Drucken</button>
+<button id="coldReset">Neuer Kühltest</button>
+</div>
+</section>
 </main>
 <script>
 'use strict'
 const byId=id=>document.getElementById(id)
-const fields=[...document.querySelectorAll('input[inputmode=decimal]')]
+const fields=[...document.querySelectorAll('section[data-layer] input[inputmode=decimal]')]
 const result=document.querySelector('input[readonly]')
 const schema='coolpod55-v04-fit-mm'
 const values=()=>fields.map(f=>f.value)
@@ -151,6 +183,109 @@ byId('file').onchange=async e=>{
 }
 byId('reset').onclick=()=>{if(replaceAllowed())apply(['','','',''])}
 byId('print').onclick=()=>window.print()
+
+;(()=>{
+ const key='coolpod55-v04-temperature-v1'
+ const minutes=[0,15,30,60,120]
+ const rows=byId('readings')
+ for(const m of minutes){
+   const label=document.createElement('b')
+   label.textContent=m
+   rows.append(label)
+   for(const name of ['CoolPod','Freie Probe']){
+     const input=document.createElement('input')
+     input.inputMode='decimal'
+     input.setAttribute('aria-label',name+' nach '+m+' Minuten in °C')
+     rows.append(input)
+   }
+   rows.append(document.createElement('output'))
+ }
+ const inputs=[...document.querySelectorAll('#cold input:not([type=file])')]
+ const outputs=[...rows.querySelectorAll('output')]
+ let start=null
+ const val=()=>inputs.map(f=>f.value)
+ const status=s=>byId('coldStatus').textContent=s
+ function parse(v,i){
+   if(v==='')return null
+   if(!/^-?\d{1,4}([.,]\d{1,2})?$/.test(v))return NaN
+   const n=Math.round(Number(v.replace(',','.'))*100)
+   if(i===1||i===2)return n>0?n:NaN
+   if(i===3)return n>=0?n:NaN
+   return n>=-5000&&n<=10000?n:NaN
+ }
+ const format=n=>(n/100).toFixed(2).replace('.',',')
+ function draw(){
+   const data=val().map(parse)
+   inputs.forEach((f,i)=>f.setAttribute('aria-invalid',String(Number.isNaN(data[i]))))
+   let count=0
+   const diff=minutes.map((m,i)=>{
+     const a=data[4+i*2], b=data[5+i*2]
+     const d=Number.isFinite(a)&&Number.isFinite(b)?b-a:null
+     if(d!==null)count++
+     outputs[i].textContent=d===null?'–':format(d)
+     return d
+   })
+   let msg=count+' von 5 Messpaaren erfasst.'
+   if(data.some(Number.isNaN))msg='Eingabe prüfen. Maximal zwei Nachkommastellen, positive Massen und Temperaturen von −50 bis 100 °C.'
+   else if(diff[0]!==null && diff[0]!==0)msg+=' Starttemperaturen weichen ab. Für einen direkten Vergleich mit gleichen Werten neu starten.'
+   else if(count===5)msg+=' Nach 120 Minuten war die Probe im Pod '+(diff[4]===0?'gleich warm.':format(Math.abs(diff[4]))+' °C '+(diff[4]>0?'kälter.':'wärmer.'))
+   if(count===5 && data.slice(0,4).includes(null))msg+=' Versuchsbedingungen ergänzen.'
+   byId('summary').textContent=msg
+   return !data.some(Number.isNaN)
+ }
+ function clock(){
+   byId('startClock').disabled=start!==null
+   byId('startClock').textContent=start===null?'Stoppuhr starten':'Stoppuhr läuft'
+   if(start===null){byId('elapsed').textContent='Zeitpunkte ab Testbeginn. Bitte zusätzlich einen Wecker stellen.';return}
+   const seconds=Math.floor((Date.now()-start)/1000)
+   const next=minutes.find(m=>m*60>seconds)
+   byId('elapsed').textContent=seconds<0?'Gerätezeit prüfen.':Math.floor(seconds/60)+' min '+seconds%60+' s · '+(next?'Nächster Messpunkt bei '+next+' min.':'120 Minuten erreicht.')
+ }
+ const serialize=()=>JSON.stringify({schema:key,start,values:val()})
+ function persist(){
+   clock()
+   if(!draw())return status('Ungültige Eingabe. Letzter gültiger Stand bleibt erhalten.')
+   try{
+     if(start!==null||val().some(Boolean))localStorage.setItem(key,serialize())
+     else localStorage.removeItem(key)
+     status('Lokal gespeichert. Für den Gerätewechsel „Test sichern“ wählen.')
+   }catch{status('Speichern im Browser nicht möglich. Test als Datei sichern.')}
+ }
+ function decodeTest(raw){
+   const d=JSON.parse(raw)
+   if(d?.schema!==key||!Array.isArray(d.values)||d.values.length!==inputs.length||
+     !d.values.every((v,i)=>typeof v==='string'&&v.length<=8&&!Number.isNaN(parse(v,i)))||
+     !(d.start===null||(Number.isSafeInteger(d.start)&&d.start>0&&d.start<=Date.now()))||
+     (d.start===null&&!d.values.some(Boolean)))throw Error()
+   return d
+ }
+ const allow=()=>!(start!==null||val().some(Boolean))||confirm('Kühltest und Stoppuhr ersetzen? Vorher bei Bedarf „Test sichern“ wählen.')
+ function applyTest(d){inputs.forEach((f,i)=>f.value=d.values[i]);start=d.start;persist()}
+ inputs.forEach(f=>{f.maxLength=8;f.oninput=persist})
+ byId('startClock').onclick=()=>{if(start===null&&draw()){start=Date.now();persist()}}
+ byId('coldReset').onclick=()=>{if(allow())applyTest({values:inputs.map(()=>''),start:null})}
+ byId('coldPrint').onclick=()=>window.print()
+ byId('coldSave').onclick=()=>{
+   if(!draw()||(!val().some(Boolean)&&start===null))return status('Bitte zuerst gültige Werte eintragen.')
+   const link=document.createElement('a')
+   link.href=URL.createObjectURL(new Blob([serialize()],{type:'application/json'}))
+   link.download='CoolPod55-Kuehltest-'+Date.now()+'.json'
+   document.body.append(link);link.click();link.remove()
+   setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+ }
+ byId('coldFile').onchange=async e=>{
+   const file=e.target.files[0];e.target.value=''
+   if(!file)return
+   try{
+     if(file.size>4096)throw Error()
+     const d=decodeTest(await file.text())
+     if(allow())applyTest(d)
+   }catch{status('Ungültige Testdatei. Bisherige Werte bleiben erhalten.')}
+ }
+ draw();clock();setInterval(clock,1000)
+ try{const saved=localStorage.getItem(key);if(saved)applyTest(decodeTest(saved))}
+ catch{status('Gespeicherter Test nicht verfügbar. Sicherungsdatei öffnen.')}
+})()
 </script>
 </body>
 </html>
