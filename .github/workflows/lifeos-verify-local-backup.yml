@@ -1,0 +1,37 @@
+name: lifeos-verify-local-backup
+on:
+  push:
+    branches: [feat/lifeos-memory-ovh-check]
+    paths:
+      - .github/workflows/lifeos-verify-local-backup.yml
+      - infrastructure/scripts/verify-lifeos-local-backup.sh
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: lifeos-verify-local-backup
+        shell: bash
+        env:
+          OVH_HOST: ${{ vars.OVH_HOST }}
+          OVH_USER: ${{ vars.OVH_USER }}
+          OVH_PORT: ${{ vars.OVH_SSH_PORT || '22' }}
+          SSH_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
+          HOST_KEYS: ${{ secrets.OVH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$OVH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          [[ "$OVH_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
+          [[ "$OVH_PORT" =~ ^[0-9]{1,5}$ ]]
+          [[ -n "$SSH_KEY" && -n "$HOST_KEYS" ]]
+          umask 077
+          sshdir=$(mktemp -d)
+          trap 'rm -rf -- "$sshdir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$sshdir/key"
+          printf '%s\n' "$HOST_KEYS" > "$sshdir/known_hosts"
+          unset SSH_KEY HOST_KEYS
+          ssh -T -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$sshdir/known_hosts" -i "$sshdir/key" -p "$OVH_PORT" "$OVH_USER@$OVH_HOST" 'bash -s' < infrastructure/scripts/verify-lifeos-local-backup.sh | tee -a "$GITHUB_STEP_SUMMARY"
