@@ -256,6 +256,7 @@ export type MorningDailyItem = {
 }
 
 export function MorningGate({
+  xpMessage,
   step,
   finale,
   stepIndex,
@@ -330,6 +331,7 @@ export function MorningGate({
   step: MorningRitualStepId
   finale: boolean
   stepIndex: number
+  xpMessage?: string
   stepCount: number
   steps: Array<{ id: MorningRitualStepId; label: string }>
   doneSteps: MorningRitualStepId[]
@@ -1170,7 +1172,10 @@ export function MorningGate({
         <header className="morning-gate__top">
           <div>
             <span className="morning-gate__kicker">{finale ? 'Abschluss' : meta.label}</span>
-            <p>{finale ? 'Morgen festgehalten' : `Schritt ${Math.min(stepCount, stepIndex + 1)} von ${stepCount}`}</p>
+            <p>
+              {finale ? 'Morgen festgehalten' : `Schritt ${Math.min(stepCount, stepIndex + 1)} von ${stepCount}`}
+              <span className="mg-xp" role="status">{xpMessage}</span>
+            </p>
           </div>
           <div className="morning-gate__top-actions">
             <button type="button" className="icon-button" onClick={innerBack} disabled={!canBack && !(step === 'headRecovery' && question && CHECKIN_QUESTION_IDS.indexOf(question) > 0) && !(step === 'medsShake' && sectionIndex > 0)} aria-label="Zurück">
