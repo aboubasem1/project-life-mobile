@@ -32,7 +32,7 @@ jobs:
           import {DEFAULT_MORNING_RITUAL as config,DEFAULT_MORNING_GATE_STEPS as ids} from './src/lib/morningGate'
           const root=createRoot(document.getElementById('root'))
           window.show=(i,xpMessage,preview)=>root.render(<MorningGate key={i} {...{
-            step:ids[i],stepIndex:i,stepCount:ids.length,config,xpMessage,steps:ids.map(id=>({id,label:id})),
+            name:'',mood:'',sleepQuality:'',sleepDuration:'',step:ids[i],stepIndex:i,stepCount:ids.length,config,xpMessage,steps:ids.map(id=>({id,label:id})),
             doneSteps:[],skippedSteps:[],medications:[],supplements:[],dailies:[],gratitudeLines:[],gratitudeCursor:0,
             commitment:{text:'Test'},goals:[],weight:{points:[]},coldSeconds:30,checkinSkipped:[],anchors:[],selfcareChecked:[],
             winnerLine:'Test',onClosePreview:preview?()=>{}:undefined
@@ -48,6 +48,10 @@ jobs:
            p=b.new_page()
            p.set_default_timeout(10000)
            p.on('pageerror',lambda e: print(str(e)[:160]))
+           p.set_viewport_size(dict(width=402,height=714))
+           p.goto('http://127.0.0.1:5187/#werkstatt=https://demo.test.chatgpt.site')
+           assert p.input_value('#studio-url')=='https://demo.test.chatgpt.site'
+           print('app entry ok')
            for w,h in [(320,568),(375,667),(390,725),(402,714),(430,850)]:
             p.set_viewport_size(dict(width=w,height=h))
             p.goto('http://127.0.0.1:5187/audit.html#werkstatt=https://demo.test.chatgpt.site')
