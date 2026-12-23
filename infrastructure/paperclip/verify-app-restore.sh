@@ -1,0 +1,69 @@
+#!/bin/bash
+# Keep the entire private bundle on the operator's host.
+set -euo pipefail
+umask 077
+app=lifeos-paperclip-pilot-paperclip-1
+root="$HOME/.local/share/lifeos-paperclip-pilot"
+store="$root/backups"
+mkdir -p "$store"
+exec 9>"$store/.restore-test.lock"
+flock -n 9
+[[ $(df -Pm "$store" | awk 'END{print $4}') -ge 2048 ]]
+awk '/MemAvailable:/{if ($2>=1536*1024) ok=1} END{exit !ok}' /proc/meminfo
+work=$(mktemp -d "$store/.recovery.XXXXXXXX")
+tag=${work##*.}
+clone=paperclip-recovery-$tag
+volume=$clone-state
+has_volume=false
+cleanup() {
+  docker rm -fv "$clone" >/dev/null 2>&1 || true
+  if "$has_volume"; then docker volume rm "$volume" >/dev/null; fi
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+bundle="$work/bundle"
+mkdir "$bundle"
+image=$(docker inspect -f '{{.Config.Image}}' "$app")
+[[ "$image" =~ ^ghcr.io/paperclipai/paperclip@sha256:[a-f0-9]{64}$ ]]
+printf '%s\n' "$image" > "$bundle/image"
+db=/paperclip/instances/default/db
+[[ $(docker exec "$app" cat "$db/PG_VERSION") = 18 ]]
+port=$(docker exec "$app" sed -n '4p' "$db/postmaster.pid")
+[[ "$port" =~ ^[0-9]+$ ]]
+client=$(docker image inspect postgres:18-alpine -f '{{index .RepoDigests 0}}')
+# A physical online backup includes the checkpoint and WAL needed for the clone.
+docker run --rm --network "container:$app" --memory=192m --cpus=0.5 -e PGPASSWORD=paperclip "$client" pg_basebackup -h 127.0.0.1 -p "$port" -U paperclip -D - -Ft -X fetch -z -c spread > "$bundle/db.tar.gz"
+docker exec "$app" tar -C /paperclip --exclude=./instances/default/db --exclude=./instances/default/logs --exclude=./instances/default/backups -czf - . > "$bundle/files.tar.gz"
+for item in compose.yaml tailnet.yaml pilot.env tailnet-proxy/Caddyfile; do
+  [[ -f "$root/$item" && ! -L "$root/$item" ]]
+done
+tar -C "$root" -czf "$bundle/deployment.tar.gz" compose.yaml tailnet.yaml pilot.env tailnet-proxy/Caddyfile
+(cd "$bundle" && sha256sum image *.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS >/dev/null)
+mkdir "$work/config"
+tar -C "$work/config" -xzf "$bundle/deployment.tar.gz"
+export PAPERCLIP_DIGEST="${image##*@}"
+(cd "$work/config" && docker compose --env-file pilot.env -f compose.yaml -f tailnet.yaml config --quiet)
+docker volume create "$volume" >/dev/null
+has_volume=true
+docker run --rm -i --network none --mount "source=$volume,target=/recovery" --entrypoint sh "$image" -ec 'cd /recovery; tar -xzf -' < "$bundle/files.tar.gz"
+# Plain filesystem restore keeps the source UID/GID of the data directory.
+ownership=$(docker exec "$app" stat -c '%u:%g' "$db")
+[[ "$ownership" =~ ^[0-9]+:[0-9]+$ ]]
+printf '%s\n' "$ownership" > "$bundle/db-owner"
+docker run --rm -i --network none --mount "source=$volume,target=/recovery" --entrypoint sh "$image" -ec 'dir=/recovery/instances/default/db; mkdir -p "$dir"; tar -C "$dir" -xzf -; chown -R "$1" "$dir"; chmod 700 "$dir"' sh "$ownership" < "$bundle/db.tar.gz"
+docker run -d --name "$clone" --network none --memory 1280m --memory-swap 1280m --cpus 0.75 --mount "source=$volume,target=/paperclip" --env-file "$work/config/pilot.env" -e HOST=0.0.0.0 -e PAPERCLIP_HOME=/paperclip -e PAPERCLIP_DEPLOYMENT_MODE=authenticated -e PAPERCLIP_PUBLIC_URL=http://localhost:3100 -e HEARTBEAT_SCHEDULER_ENABLED=false "$image" >/dev/null
+ready=0
+for i in $(seq 1 60); do
+  if docker exec "$clone" node -e "fetch('http://127.0.0.1:3100/api/health').then(r=>r.json()).then(d=>process.exit(d.status==='ok'&&d.bootstrapStatus==='ready'?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1; then ready=1; break; fi
+  sleep 2
+done
+[[ "$ready" = 1 ]] || { echo 'RESTORE=clone_health_failed'; exit 1; }
+cloneport=$(docker exec "$clone" sed -n '4p' "$db/postmaster.pid")
+readback=$(docker run --rm --network "container:$clone" -e PGPASSWORD=paperclip "$client" psql -XAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p "$cloneport" -U paperclip -d paperclip -c "select count(distinct p.name) from projects p join companies c on c.id=p.company_id where c.name='LifeOS' and p.name in ('OVH und Paperclip','Reels und Wissen','CoolPod')")
+[[ "$readback" = 3 ]]
+curl -fsS --max-time 10 http://127.0.0.1:3100/api/health | python3 -c 'import json,sys; assert json.load(sys.stdin)["status"]=="ok"'
+(cd "$bundle" && sha256sum db-owner image *.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS >/dev/null)
+dest="$store/$(date -u +%Y%m%dT%H%M%SZ)-bundle"
+[[ ! -e "$dest" ]]
+mv -T "$bundle" "$dest"
+echo RESTORE=isolated_application_ready projects=3 production=healthy
