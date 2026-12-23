@@ -40,5 +40,14 @@
     "source": "infrastructure/paperclip/README.md",
     "next": "Für den echten Abzug auch Dateispeicher und Wiederanlaufkonfiguration erfassen, die unabhängige Verwahrung des Wiederherstellungsschlüssels prüfen und einen isolierten Restore vom externen Objekt durchführen.",
     "run": "https://github.com/aboubasem1/project-life-mobile/actions/runs/51201742310"
+  },
+  {
+    "scope": "ovh",
+    "date": "2026-12-23",
+    "kind": "observation",
+    "summary": "Lokales Paperclip-Wiederherstellungspaket auf OVH verifiziert. Ein isolierter Container startete mit restauriertem PostgreSQL-18-Cluster, Anwendungsdateien und den gesicherten Sitzungs-Secrets. Health ok, Admin eingerichtet, drei erwartete Projekte vorhanden. Live-Health nach dem Test ok.",
+    "source": "infrastructure/paperclip/README.md",
+    "next": "Für einen vollständigen OVH-Ausfall das lokal verifizierte Paket mit separat verwahrtem Wiederherstellungsschlüssel privat auf R2 sichern und aus dem heruntergeladenen Paket testen. Tailscale-Gerät nach Hostverlust neu anmelden.",
+    "run": "https://github.com/aboubasem1/project-life-mobile/actions/runs/51223381515"
   }
 ]
