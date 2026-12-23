@@ -1,0 +1,54 @@
+name: CoolPod fit recovery
+on:
+  push:
+    branches: [test/coolpod55-fit-recovery]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python -m pip install playwright==1.51.0
+          python -m http.server 8832 --bind 127.0.0.1 --directory projectdashboardv1/public &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pw:
+           b=pw.chromium.launch(channel='chrome')
+           def page(w):
+            p=b.new_page(viewport={'width':w,'height':810})
+            p.goto('http://127.0.0.1:8832/coolpod-messkarte.html')
+            assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            return p
+           for w in [320,375,390,402,430]:
+            p=page(w)
+            f=p.locator('input[inputmode=decimal]')
+            r=p.locator('input[readonly]')
+            for i,v in enumerate(['31.97','32,00','32,45','32.40']):f.nth(i).fill(v)
+            assert r.input_value()=='0,40'
+            p.reload()
+            assert r.input_value()=='0,40'
+            f.nth(1).fill('32,41')
+            assert r.input_value()=='-0,01'
+            f.nth(1).fill('32,40')
+            assert r.input_value()=='0,00'
+            f.nth(1).fill('32,401')
+            assert r.input_value()==''
+            p.reload()
+            assert r.input_value()=='0,00'
+            print(w,'ok')
+           with p.expect_download() as dl:p.click('#save')
+           q=page(320)
+           q.set_input_files('#file',dl.value.path())
+           q.wait_for_function("document.querySelector('[readonly]').value==='0,00'")
+           q.set_input_files('#file',{'name':'bad.json','mimeType':'application/json','buffer':b'{"schema":"coolpod55-v04-fit-mm","mm":["1","bad","2","3"]}'})
+           q.wait_for_selector('text=Ungültige Messdatei',timeout=2000)
+           assert q.locator('[readonly]').input_value()=='0,00'
+           q.once('dialog',lambda d:d.accept())
+           q.click('#reset')
+           q.reload()
+           assert q.locator('[readonly]').input_value()==''
+           print('export, import, reject, reset ok')
+          PY
