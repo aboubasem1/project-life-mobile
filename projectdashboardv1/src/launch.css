@@ -4256,8 +4256,12 @@ button.status-chip.status-chip--good {
 }
 
 @media (max-width: 860px) {
-  html { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
-  body { padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
+  html {
+    --mobile-gutter: max(clamp(12px, 4vw, 18px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    --mobile-header-height: calc(66px + env(safe-area-inset-top, 0px));
+    --mobile-nav-height: calc(64px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-block: var(--mobile-header-height) calc(var(--mobile-nav-height) + 12px);
+  }
   .sidebar,
   .desktop-topbar { display: none; }
   .app-stage { margin-left: 0; }
@@ -4269,10 +4273,10 @@ button.status-chip.status-chip--good {
     z-index: 200;
     display: flex;
     min-height: 66px;
-    height: calc(66px + env(safe-area-inset-top));
+    height: var(--mobile-header-height);
     align-items: center;
     justify-content: space-between;
-    padding: max(8px, env(safe-area-inset-top)) 18px 0;
+    padding: env(safe-area-inset-top, 0px) var(--mobile-gutter) 0;
     border-bottom: 0;
     background: var(--bg);
     backdrop-filter: none;
@@ -4297,9 +4301,9 @@ button.status-chip.status-chip--good {
     min-width: 0;
     overflow-x: clip;
     padding:
-      calc(66px + env(safe-area-inset-top, 0px) + 12px)
-      16px
-      calc(128px + env(safe-area-inset-bottom, 0px));
+      calc(var(--mobile-header-height) + 12px)
+      var(--mobile-gutter)
+      calc(var(--mobile-nav-height) + 24px);
   }
   .view-stack { gap: 16px; min-width: 0; }
   .page-intro h2 { font-size: clamp(26px, 8vw, 32px); }
@@ -4310,9 +4314,9 @@ button.status-chip.status-chip--good {
     inset: auto 0 0 0;
     z-index: 100;
     display: grid;
-    height: calc(64px + env(safe-area-inset-bottom));
+    height: var(--mobile-nav-height);
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding: 6px 10px max(8px, env(safe-area-inset-bottom));
+    padding: 6px var(--mobile-gutter) calc(8px + env(safe-area-inset-bottom, 0px));
     border: 0;
     border-radius: 0;
     background: var(--bg);
@@ -4325,6 +4329,7 @@ button.status-chip.status-chip--good {
     align-items: center;
     justify-content: center;
     gap: 2px;
+    padding: 0;
     min-width: 0;
     border: 0;
     border-radius: 16px;
@@ -4632,7 +4637,6 @@ button.status-chip.status-chip--good {
 
 
 @media (max-width: 560px) {
-  .app-main { padding-inline: 12px; overflow-x: clip; }
   input,
   select,
   textarea {
@@ -6194,14 +6198,25 @@ button.status-chip.status-chip--good {
 }
 
 @media (max-width: 860px) {
-  .life-app--heute .app-main {
-    padding-bottom: calc(160px + env(safe-area-inset-bottom, 0px));
+  .heute-page { gap: 16px; padding-bottom: 0; }
+  .heute-head { padding-inline: 0; }
+  .heute-head__top { gap: 8px; }
+  .heute-head__date { min-width: 0; text-wrap: balance; }
+  .heute-overview-toggle { flex: none; padding-inline: 8px; }
+  .heute-overview-toggle,
+  .heute-range__btn,
+  .heute-pill__copy { min-height: 44px; }
+  .heute-pill__copy { padding: 0; justify-content: center; }
+  .heute-now, .heute-next, .heute-now__list, .heute-overview {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
   }
+  .heute-next__row svg { flex: none; }
 }
 
 @media (max-width: 430px) and (max-height: 740px) {
   .life-app--heute .app-main {
-    padding-top: calc(66px + env(safe-area-inset-top, 0px) + 6px);
+    padding-top: calc(var(--mobile-header-height) + 6px);
   }
 
   .heute-page {
@@ -9040,7 +9055,7 @@ button.status-chip.status-chip--good {
   width: 40px;
   height: 40px;
   place-items: center;
-  margin-top: -12px;
+  margin-top: -20px;
   border-radius: 50%;
   background: var(--ice);
   color: #171a1b;
@@ -9595,6 +9610,20 @@ button.status-chip.status-chip--good {
   background: var(--bg-deep);
   font-size: 0.72rem;
   line-height: 1.35;
+}
+
+@media (max-width: 860px) {
+  .change-preview-backdrop {
+    z-index: 540;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    padding-inline: var(--mobile-gutter);
+    padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  }
+  .change-preview {
+    max-height: 100%;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+  }
 }
 
 @keyframes change-preview-fade {
