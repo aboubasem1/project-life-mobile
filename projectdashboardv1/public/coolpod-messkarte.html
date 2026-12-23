@@ -26,7 +26,14 @@ input { min-width:0; width:100%; min-height:44px; border:1px solid #171a1b26; bo
 input:focus { outline:2px solid var(--sage) }
 .result { background:var(--ice) }
 footer { font-size:12px; color:#505553; padding:0 2px }
+button,.load { line-height:1.3; font-family:inherit; font-size:14px; font-weight:600; min-height:44px; padding:9px; color:inherit; background:var(--bg); border:0; border-radius:12px; display:grid; place-items:center; text-align:center; cursor:pointer }
+#save { color:white; background:var(--text) }
+#file { position:absolute; width:1px; min-height:0; height:1px; opacity:0; padding:0 }
+.load:focus-within { outline:2px solid var(--sage) }
+[aria-invalid=true] { border-color:#a63626 }
+#status { font-size:13px }
 @media print {
+  #tools { display:none }
   @page { size:A4; margin:14mm }
   body { print-color-adjust:exact; -webkit-print-color-adjust:exact }
   main { width:100%; max-width:135mm; padding:0 }
@@ -51,10 +58,99 @@ footer { font-size:12px; color:#505553; padding:0 2px }
 <section class="result" data-layer="Auswertung">
 <h2 data-editable="gap">Durchmesserspiel · Soll 0,40 mm</h2>
 <p data-editable="formula">Kleinster Innenwert des Rings minus größter Außenwert des Bechers.</p>
-<label>Ergebnis in mm<input inputmode="text" aria-label="Durchmesserspiel in mm"></label>
+<label>Ergebnis in mm<input readonly inputmode="text" aria-label="Durchmesserspiel in mm"></label>
+<p id="feedback" aria-live="polite"></p>
 <p data-editable="instruction">Bei null oder weniger erneut messen. Nur ohne Kraft zusammenstecken und auf Klemmen prüfen.</p>
 </section>
-<footer data-layer="Hinweis" data-editable="storage">Zum Aufbewahren ausgefüllt als PDF drucken. Die Eingaben bleiben nur auf der geöffneten Seite.</footer>
+<section id="tools">
+<h2>Messreihe sichern</h2>
+<p id="status" role="status">Für einen Gerätewechsel Datei sichern und auf dem anderen Gerät öffnen.</p>
+<div class="fields">
+<button id="save">Datei sichern</button>
+<label class="load">Datei öffnen<input id="file" type="file" accept=".json,application/json"></label>
+<button id="print">PDF / Drucken</button>
+<button id="reset">Neue Messung</button>
+</div>
+</section>
+<footer>Messwerte bleiben in diesem Browser. Beim Löschen der Websitedaten geht der Entwurf verloren. Die Sicherungsdatei enthält nur die vier Eingaben und die Kartenversion.</footer>
 </main>
+<script>
+'use strict'
+const byId=id=>document.getElementById(id)
+const fields=[...document.querySelectorAll('input[inputmode=decimal]')]
+const result=document.querySelector('input[readonly]')
+const schema='coolpod55-v04-fit-mm'
+const values=()=>fields.map(f=>f.value)
+const message=text=>byId('status').textContent=text
+function hundredths(value){
+  const match=/^(\d{1,3})(?:[,.](\d{1,2}))?$/.exec(value.trim())
+  if(!match) return null
+  const n=Number(match[1])*100+Number((match[2]||'').padEnd(2,'0'))
+  return n>0?n:null
+}
+function calculate(){
+  const numbers=values().map(hundredths)
+  let invalid=false
+  fields.forEach((f,i)=>{
+    const error=f.value!=='' && numbers[i]===null
+    f.setAttribute('aria-invalid',String(error))
+    invalid ||= error
+  })
+  result.value=''
+  let info=invalid?'Bitte positive Millimeterwerte mit höchstens zwei Nachkommastellen eingeben.':'Alle vier Werte eintragen.'
+  if(!numbers.includes(null)){
+    const [a,b,c,d]=numbers
+    const gap=Math.min(c,d)-Math.max(a,b)
+    result.value=(gap/100).toFixed(2).replace('.',',')
+    info=gap<=0?'Kein positives Spiel. Teile getrennt lassen und nachmessen.':gap===40?'Sollwert erreicht. Sitz vorsichtig prüfen.':'Positives Spiel. Sitz und Beweglichkeit von Hand prüfen.'
+  }
+  byId('feedback').textContent=info
+  return !invalid
+}
+function encode(){return JSON.stringify({schema,mm:values()})}
+function decode(raw){
+  const data=JSON.parse(raw)
+  if(data?.schema!==schema || !Array.isArray(data.mm) || data.mm.length!==4 ||
+    !data.mm.every(v=>typeof v==='string' && v.length<=12 && !/[\r\n]/.test(v) && (!v || hundredths(v)!==null))) throw Error()
+  return data.mm
+}
+function persist(){
+  if(!calculate()){message('Eingabe prüfen. Der letzte gültige Entwurf bleibt gespeichert.');return}
+  try{
+    if(values().some(Boolean)) localStorage.setItem(schema,encode())
+    else localStorage.removeItem(schema)
+    message(values().some(Boolean)?'Entwurf lokal gespeichert. Für den Gerätewechsel Datei sichern.':'Neue Messung bereit.')
+  }catch{message('Browserspeicher nicht verfügbar. Bitte Datei sichern.')}
+}
+function apply(mm){fields.forEach((f,i)=>f.value=mm[i]);persist()}
+function replaceAllowed(){return !values().some(Boolean)||confirm('Aktuelle Eingaben ersetzen? Vorher bei Bedarf als Datei sichern.')}
+fields.forEach(f=>{f.maxLength=12;f.addEventListener('input',persist)})
+calculate()
+try{
+  const saved=localStorage.getItem(schema)
+  if(saved){apply(decode(saved));message('Lokaler Entwurf wiederhergestellt.')}
+}catch{message('Entwurf nicht verfügbar. Sicherungsdatei öffnen oder neu messen.')}
+byId('save').onclick=()=>{
+  if(!calculate()||!values().some(Boolean))return message('Mindestens einen gültigen Messwert eingeben und Fehler korrigieren.')
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([encode()],{type:'application/json'}))
+  link.download='CoolPod55-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json'
+  document.body.append(link);link.click();link.remove()
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+}
+byId('file').onchange=async e=>{
+  const file=e.target.files[0]
+  e.target.value=''
+  if(!file)return
+  try{
+    if(file.size>4096)throw Error()
+    const mm=decode(await file.text())
+    if(!mm.some(Boolean))throw Error()
+    if(replaceAllowed())apply(mm)
+  }catch{message('Ungültige Messdatei. Bisherige Werte bleiben erhalten.')}
+}
+byId('reset').onclick=()=>{if(replaceAllowed())apply(['','','',''])}
+byId('print').onclick=()=>window.print()
+</script>
 </body>
 </html>
