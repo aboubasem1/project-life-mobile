@@ -1,0 +1,52 @@
+name: LifeOS database restore drill
+on:
+  push:
+    branches: [test/lifeos-postgres-restore-20261223]
+    paths: [.github/workflows/lifeos-db-restore-drill.yml, infrastructure/scripts/backup-database.sh]
+permissions:
+  contents: read
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore locally retained PostgreSQL 17 dump into an empty database
+        shell: bash
+        run: |
+          set -euo pipefail
+          db=lifeos-restore-fixture
+          trap 'docker rm -fv "$db" >/dev/null 2>&1 || true' EXIT
+          docker run -d --name "$db" --network none -e POSTGRES_PASSWORD=fixture -e POSTGRES_DB=source_db postgres:17-alpine >/dev/null
+          for i in {1..60}; do
+            if docker exec "$db" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
+            sleep 1
+          done
+          docker cp infrastructure/scripts/backup-database.sh "$db:/tmp/backup.sh"
+          docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d source_db <<'SQL'
+          CREATE TABLE sample_entry(id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, payload jsonb NOT NULL);
+          CREATE TABLE sample_attachment(entry_id integer REFERENCES sample_entry, object_key text NOT NULL);
+          INSERT INTO sample_entry(payload) VALUES ('{"title":"Prüfstück","mm":32.40}');
+          INSERT INTO sample_attachment VALUES (1,'synthetic/object');
+          SQL
+          docker exec -e PGHOST=127.0.0.1 -e PGUSER=postgres -e PGPASSWORD=fixture -e PGDATABASE=source_db -e LOCAL_BACKUP_ROOT=/tmp/drill "$db" sh /tmp/backup.sh
+          docker exec "$db" createdb -U postgres recovered
+          docker exec "$db" sh -ec 'set -- /tmp/drill/database/daily/*.dump; test "$#" -eq 1; pg_restore --exit-on-error --single-transaction --no-owner --no-acl -U postgres -d recovered "$1"'
+          docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d recovered <<'SQL'
+          DO $$
+          DECLARE next_id integer;
+          BEGIN
+            IF (SELECT count(*) FROM sample_entry e JOIN sample_attachment a ON e.id=a.entry_id WHERE e.payload='{"mm":32.40,"title":"Prüfstück"}'::jsonb AND a.object_key='synthetic/object') <> 1 THEN
+              RAISE EXCEPTION 'restored data mismatch';
+            END IF;
+            INSERT INTO sample_entry(payload) VALUES ('{}') RETURNING id INTO next_id;
+            IF next_id <> 2 THEN RAISE EXCEPTION 'identity sequence mismatch'; END IF;
+            BEGIN
+              INSERT INTO sample_attachment VALUES (999,'missing-parent');
+              RAISE EXCEPTION 'missing foreign key enforcement';
+            EXCEPTION WHEN foreign_key_violation THEN NULL;
+            END;
+          END $$;
+          SQL
