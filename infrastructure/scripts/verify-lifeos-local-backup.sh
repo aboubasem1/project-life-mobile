@@ -87,6 +87,17 @@ if [[ -z "$sample" ]]; then
   [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
   sample=$(printf '["backups/database/daily/%s",%s,"%s"]' "$dump" "$bytes" "$digest")
 fi
+stage=backup_route
+docker exec "$backup" sh -ec '
+  missing=0
+  for field in R2_ENDPOINT R2_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+    if ! printenv "$field" | grep -q .; then
+      echo "BACKUP_MISSING=$field"
+      missing=1
+    fi
+  done
+  if [ "$missing" = 1 ]; then echo BACKUP_ROUTE=local; else echo BACKUP_ROUTE=r2; fi
+'
 stage=api_read
 api=$(service api)
 [[ "$api" =~ ^[0-9a-f]{12}$ ]]
@@ -103,9 +114,39 @@ async function check() {
   const credentials={accessKeyId:env("R2_ACCESS_KEY_ID"),secretAccessKey:env("R2_SECRET_ACCESS_KEY")}
   if (!credentials.accessKeyId || !credentials.secretAccessKey) throw Error()
   phase="sdk"
-  const {S3Client,GetObjectCommand,HeadObjectCommand}=require("@aws-sdk/client-s3")
+  const {S3Client,GetObjectCommand,HeadObjectCommand,ListObjectsV2Command}=require("@aws-sdk/client-s3")
   const client=new S3Client({region:env("R2_REGION")||"auto",endpoint,credentials})
   try {
+    phase="inventory"
+    const Bucket=env("R2_BUCKET")||"lifeos-production"
+    const counts={daily:0,weekly:0,monthly:0}
+    let newest=null,token
+    for(let page=0;page<10;page++){
+      const list=await client.send(new ListObjectsV2Command({
+        Bucket,Prefix:"backups/database/",ContinuationToken:token,MaxKeys:1000
+      }))
+      for(const item of list.Contents||[]){
+        const m=/^backups\/database\/(daily|weekly|monthly)\/lifeos-(\d{4}-\d\d-\d\dT\d\d)-(\d\d)-(\d\d)Z\.dump$/.exec(item.Key)
+        if(!m || !(item.Size>5)) continue
+        const timestamp=Date.parse(m[2]+":"+m[3]+":"+m[4]+"Z")
+        if(!Number.isFinite(timestamp) || timestamp>Date.now()) continue
+        counts[m[1]]++
+        if(!newest || timestamp>newest.timestamp) newest={key:item.Key,timestamp}
+      }
+      if(!list.IsTruncated) break
+      token=list.NextContinuationToken
+      if(!token || page===9) throw Error()
+    }
+    console.log("R2_INVENTORY=daily:"+counts.daily+" weekly:"+counts.weekly+" monthly:"+counts.monthly)
+    if(newest){
+      phase="archive_header"
+      const header=await client.send(new GetObjectCommand({Bucket,Key:newest.key,Range:"bytes=0-4"}))
+      if(header.ContentLength!==5){header.Body.destroy();throw Error()}
+      if(await header.Body.transformToString()!=="PGDMP") throw Error()
+      console.log("R2_NEWEST=pg_header_ok age_hours="+Math.floor((Date.now()-newest.timestamp)/3600000))
+    } else {
+      console.log("R2_NEWEST=no_matching_archive")
+    }
     if(dump) {
       phase="head_dump"
       try {
@@ -134,5 +175,5 @@ async function check() {
     console.log((dump?"R2_DUMP":"R2_SAMPLE")+"=read_ok size=matched sha256="+(expected?"matched":"unavailable"))
   } finally {client.destroy()}
 }
-check().catch(()=>{console.log("R2_SAMPLE=failed phase="+phase); process.exitCode=1})
+check().catch(()=>{console.log("R2_CHECK=failed phase="+phase); process.exitCode=1})
 ' 2>/dev/null
