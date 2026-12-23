@@ -111,7 +111,8 @@ if [[ "$mode" = restore ]]; then
   exit 0
 fi
 curl -fsS --max-time 10 http://127.0.0.1:3100/api/health | python3 -c 'import json,sys; assert json.load(sys.stdin)["status"]=="ok"'
-(cd "$bundle" && sha256sum db-owner image *.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS >/dev/null)
+# Keep the manifest of the package that passed the isolated restore.
+(cd "$bundle" && sha256sum --check --status SHA256SUMS)
 dest="$store/$(date -u +%Y%m%dT%H%M%SZ)-bundle"
 [[ ! -e "$dest" ]]
 mv -T "$bundle" "$dest"
