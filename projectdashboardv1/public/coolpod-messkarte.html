@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="de" data-design-width="390" data-design-height="844">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Life OS · CoolPod 55 · Passprobe V0.4</title>
+<style>
+:root { --bg: #f4f2ec; --text: #171a1b; --ice: #cfecf3; --surface: #ffffff; --sage: #788f82; }
+* { box-sizing:border-box }
+body { margin:0; color:var(--text); background:var(--bg); font:14px/1.35 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif }
+main { width:min(100%,390px); margin:auto; padding:calc(18px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom)); display:grid; gap:12px }
+header, .brand, .title { display:flex; align-items:center; justify-content:space-between; gap:10px }
+header, .label { font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase }
+.brand__mark { position:relative; display:grid; width:32px; height:32px; place-items:center; border-radius:11px;
+background:radial-gradient(circle at 30% 30%, #f8c1b5 0 12%, transparent 13%),linear-gradient(140deg,#dd8f79,#c2abc9 54%,#829d90) }
+.brand__mark span { width:12px; height:12px; border-radius:50%; background:#ffffffbb; box-shadow:9px 7px #ffffff50 }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(29px,9vw,36px); letter-spacing:-.055em; font-weight:600 }
+h2 { font-size:17px; letter-spacing:-.025em; font-weight:620 }
+.title { padding:6px 0 }
+.rings { width:68px; aspect-ratio:1; flex:none; border-radius:50%; background:radial-gradient(circle,white 0 36%,var(--text) 37% 40%,var(--ice) 41% 49%,var(--bg) 50% 51%,var(--sage) 52% 56%,var(--bg) 57% 59%,var(--text) 60% 70%,transparent 71%) }
+section { padding:16px; background:var(--surface); border-radius:18px; display:grid; gap:9px }
+.fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+label { font-size:12px; font-weight:600; display:grid; gap:4px; min-width:0 }
+input { min-width:0; width:100%; min-height:44px; border:1px solid #171a1b26; border-radius:10px; background:transparent; color:inherit; font:inherit; font-size:17px; padding:8px; font-variant-numeric:tabular-nums }
+input:focus { outline:2px solid var(--sage) }
+.result { background:var(--ice) }
+footer { font-size:12px; color:#505553; padding:0 2px }
+@media print {
+  @page { size:A4; margin:14mm }
+  body { print-color-adjust:exact; -webkit-print-color-adjust:exact }
+  main { width:100%; max-width:135mm; padding:0 }
+  section { border:1px solid #aaa; break-inside:avoid }
+}
+</style>
+</head>
+<body>
+<main>
+<header data-layer="Marke"><div class="brand"><div class="brand__mark"><span></span></div>Life OS</div><span data-editable="version">Werkstatt · V0.4</span></header>
+<div class="title" data-layer="Projekt"><div><h1 data-editable="project">CoolPod 55</h1><p data-editable="subtitle">Passprobe nach dem Aushärten</p></div><div class="rings" aria-hidden="true"></div></div>
+<section data-layer="Innenbecher">
+<h2 data-editable="cup">03 · Innenbecher außen</h2>
+<p data-editable="cup-target">Unter dem oberen Bund messen. Soll Ø 32,00 mm.</p>
+<div class="fields"><label>0° · mm<input inputmode="decimal" aria-label="Becher außen 0 Grad in mm"></label><label>90° · mm<input inputmode="decimal" aria-label="Becher außen 90 Grad in mm"></label></div>
+</section>
+<section data-layer="PCM-Ring">
+<h2 data-editable="ring">04 · PCM-Ring innen</h2>
+<p data-editable="ring-target">Auf derselben Höhe messen. Soll Ø 32,40 mm.</p>
+<div class="fields"><label>0° · mm<input inputmode="decimal" aria-label="Ring innen 0 Grad in mm"></label><label>90° · mm<input inputmode="decimal" aria-label="Ring innen 90 Grad in mm"></label></div>
+</section>
+<section class="result" data-layer="Auswertung">
+<h2 data-editable="gap">Durchmesserspiel · Soll 0,40 mm</h2>
+<p data-editable="formula">Kleinster Innenwert des Rings minus größter Außenwert des Bechers.</p>
+<label>Ergebnis in mm<input inputmode="text" aria-label="Durchmesserspiel in mm"></label>
+<p data-editable="instruction">Bei null oder weniger erneut messen. Nur ohne Kraft zusammenstecken und auf Klemmen prüfen.</p>
+</section>
+<footer data-layer="Hinweis" data-editable="storage">Zum Aufbewahren ausgefüllt als PDF drucken. Die Eingaben bleiben nur auf der geöffneten Seite.</footer>
+</main>
+</body>
+</html>
