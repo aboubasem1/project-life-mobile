@@ -2,7 +2,9 @@ name: paperclip-app-restore
 on:
   push:
     branches: [feat/lifeos-memory-ovh-check]
-    paths: [.github/workflows/paperclip-app-restore.yml]
+    paths:
+      - .github/workflows/paperclip-app-restore.yml
+      - infrastructure/paperclip/verify-app-restore.sh
 permissions:
   contents: read
 jobs:
