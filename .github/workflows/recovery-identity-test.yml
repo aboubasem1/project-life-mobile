@@ -3,6 +3,7 @@ on:
   push:
     branches: [feat/lifeos-memory-ovh-check]
     paths:
+      - infrastructure/scripts/seal-recovery.sh
       - infrastructure/scripts/check-recovery-identity.sh
       - .github/workflows/recovery-identity-test.yml
 permissions:
@@ -33,3 +34,29 @@ jobs:
           grep -qx 'Invalid recipient file' "$dir/out"
           if check "$dir/a" "$dir/a"; then exit 1; fi
           echo '4 recovery identity cases ok'
+
+          seal() { bash infrastructure/scripts/seal-recovery.sh "$@"; }
+          mkdir "$dir/src" "$dir/restored"
+          (
+            cd "$dir/src"
+            for f in db-owner image db.tar.gz deployment.tar.gz files.tar.gz extra; do echo "$f" > "$f"; done
+            sha256sum db-owner image db.tar.gz deployment.tar.gz files.tar.gz > SHA256SUMS
+          )
+          seal paperclip "$dir/src" "$dir/a.pub" "$dir/package.age"
+          age -d -i "$dir/a" "$dir/package.age" | tar -xf - -C "$dir/restored"
+          (cd "$dir/restored"; sha256sum --check --status SHA256SUMS; test ! -e extra)
+          if seal paperclip "$dir/src" "$dir/a.pub" "$dir/package.age"; then exit 1; fi
+          echo bad >> "$dir/src/image"
+          if seal paperclip "$dir/src" "$dir/a.pub" "$dir/bad.age"; then exit 1; fi
+          test ! -e "$dir/bad.age"
+          echo 'PAPERCLIP_PACKAGE_TEST=passed'
+          sudo systemctl start postgresql
+          sudo -u postgres psql -c 'CREATE TABLE check_fixture AS SELECT 23 AS id'
+          sudo -u postgres pg_dump -Fc -t check_fixture postgres > "$dir/check.dump"
+          seal lifeos "$dir/check.dump" "$dir/a.pub" "$dir/db.age"
+          age -d -i "$dir/a" "$dir/db.age" | cmp - "$dir/check.dump"
+          sudo -u postgres createdb recovery_fixture
+          age -d -i "$dir/a" "$dir/db.age" | sudo -u postgres pg_restore --exit-on-error -d recovery_fixture
+          test "$(sudo -u postgres psql -XAt -d recovery_fixture -c 'SELECT id FROM check_fixture')" = 23
+          if age -d -i "$dir/b" "$dir/db.age" >/dev/null 2>&1; then exit 1; fi
+          echo 'LIFEOS_DATABASE_TEST=passed'
