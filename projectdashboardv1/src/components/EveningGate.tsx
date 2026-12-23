@@ -67,6 +67,7 @@ function GateCard({
 }
 
 export function EveningGate({
+  xpMessage,
   initialState,
   date,
   onPersist,
@@ -83,6 +84,7 @@ export function EveningGate({
   onOpenPrivateNotes: (text: string, onSaved: () => void) => void
   onFinish: (state: EveningGateState) => void
   onClose: () => void
+  xpMessage?: string
   inactive?: boolean
 }) {
   const [draft, setDraft] = useState(() => createEveningGateState(initialState))
@@ -455,7 +457,10 @@ export function EveningGate({
         <header className="morning-gate__top">
           <div>
             <span className="morning-gate__kicker">Evening Gate {completed ? `${EVENING_GATE_STEP_IDS.length}/${EVENING_GATE_STEP_IDS.length}` : `${stepIndex + 1}/${EVENING_GATE_STEP_IDS.length}`}</span>
-            <p>{completed ? 'Tag bewusst abgeschlossen' : `Schritt ${stepIndex + 1} von ${EVENING_GATE_STEP_IDS.length} · ${step ? STEP_LABELS[step] : ''}`}</p>
+            <p>
+              {completed ? 'Tag bewusst abgeschlossen' : `Schritt ${stepIndex + 1} von ${EVENING_GATE_STEP_IDS.length} · ${step ? STEP_LABELS[step] : ''}`}
+              <span className="mg-xp" role="status">{xpMessage}</span>
+            </p>
           </div>
           <div className="morning-gate__top-actions">
             <button type="button" className="icon-button" onClick={onClose} aria-label="Abendroutine schließen">

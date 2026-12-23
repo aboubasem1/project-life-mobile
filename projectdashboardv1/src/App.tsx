@@ -393,6 +393,7 @@ type FocusSession = {
 }
 
 type ToastState = {
+  isXP?: boolean
   message: string
   actionLabel?: string
   onAction?: () => void
@@ -2129,11 +2130,11 @@ function App() {
         return
       }
       if (after.level > before.level) {
-        showToast(`Level ${after.level} · +${gained} XP`)
+        setToast({ message: `Level ${after.level} · +${gained} XP`, isXP: true })
         return
       }
       if (gained > 0) {
-        showToast(`+${gained} XP`)
+        setToast({ message: `+${gained} XP`, isXP: true })
         return
       }
       if (options?.offerUndo && event && Object.keys(previous).length > 0) {
@@ -4151,7 +4152,7 @@ function App() {
         />
       )}
 
-      {toast && (
+      {toast && !(toast.isXP && (showMorningGate || eveningGateOpen)) && (
         <div className="toast" role="status" aria-live="polite">
           <span>{toast.message}</span>
           {toast.actionLabel && toast.onAction && (
@@ -4170,6 +4171,7 @@ function App() {
 
       {showMorningGate && (ritualStep || gateFinale) && (
         <MorningGate
+          xpMessage={toast?.isXP ? toast.message : undefined}
           key={gateFinale ? 'finale' : (ritualStep ?? 'gate')}
           step={ritualStep ?? 'letsGo'}
           finale={gateFinale}
@@ -4678,6 +4680,7 @@ function App() {
 
       {eveningGateOpen && (
         <EveningGate
+          xpMessage={toast?.isXP ? toast.message : undefined}
           initialState={entry.eveningGate}
           date={entry.date}
           inactive={privateNotesOpen}
