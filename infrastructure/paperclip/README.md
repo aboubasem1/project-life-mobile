@@ -9,3 +9,17 @@ Entwurf für einen einzelnen privaten Test auf demselben Linux-Host wie LifeOS. 
 5. Vor einem Dauerbetrieb Wiederherstellung des Volumes und der Secrets testen. Keine öffentlichen Ports oder Änderungen am LifeOS-Proxy erforderlich.
 
 Quellen: https://docs.paperclip.ing/reference/deploy/docker/ und https://docs.paperclip.ing/reference/deploy/deployment-modes/
+
+## Vorhandenes Sicherungspaket prüfen
+
+Mit einem vertrauenswürdigen Paketverzeichnis lässt sich die Rücksicherung unabhängig vom Produktionscontainer starten. Auf einem Linux-Host mit Bash, Python 3, Docker und Compose aus dem Repository ausführen:
+
+```sh
+bash infrastructure/paperclip/verify-app-restore.sh --from-bundle "$BUNDLE_DIR"
+```
+
+BUNDLE_DIR auf das tatsächlich wiederhergestellte Verzeichnis setzen. Das Paket enthält private Betriebsdaten und Secrets. Zugriff auf den Betreiber beschränken. Erforderlich sind die im Paket referenzierte Paperclip-Image-Version für dieselbe Architektur, das PostgreSQL-18-Client-Image und ausreichend freier Speicher. Fehlende Images müssen aus der Registry verfügbar sein. Prüfsummen erkennen Übertragungsfehler. Für die Herkunft eines externen Pakets ist zusätzlich eine vertrauenswürdige Quelle erforderlich.
+
+Der Test validiert fünf Paketbestandteile, prüft die Compose-Konfiguration und startet eine temporäre Instanz mit eigenem Volume und deaktiviertem Netzwerk. Erfolg verlangt einen gesunden Dienst, einen eingerichteten Admin und drei erwartete Projekte. Nach dem Test werden Testcontainer und Testvolume entfernt. Dies ist eine Wiederherstellungsprobe. Die Umschaltung des privaten Benutzerzugangs ist ein eigener Betriebsschritt.
+
+Am 23.12.2026 mit einem bereits gespeicherten Paket auf OVH erfolgreich geprüft. [Prüflauf](https://github.com/aboubasem1/project-life-mobile/actions/runs/51231958401)
