@@ -57,3 +57,55 @@ echo "RESTORE=verified snapshots_present=$snapshots ready_objects_present=$objec
 stage=production_database
 docker exec "$db" sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null
 echo PRODUCTION_DATABASE=accepting_connections
+
+# Read one bounded attachment using the application's own R2 configuration.
+stage=sample_selection
+sample=$(docker exec -i "$clone" psql -XAt -U postgres -v ON_ERROR_STOP=1 2>/dev/null <<'SQL'
+SELECT json_build_array(storage_key, size_bytes, checksum_sha256)
+FROM lifeos_objects o
+WHERE status='ready' AND size_bytes BETWEEN 1 AND 16777216
+  AND category IN ('profile','meals','labs','documents','captures','media','exports')
+  AND split_part(storage_key,'/',1)=category AND storage_key NOT ILIKE '%reel%'
+  AND original_name NOT ILIKE '%reel%' AND content_type NOT ILIKE 'video/%'
+  AND NOT EXISTS (SELECT FROM lifeos_reels r WHERE r.object_id=o.id)
+ORDER BY (checksum_sha256 IS NOT NULL) DESC, size_bytes, id LIMIT 1;
+SQL
+)
+if [[ -z "$sample" ]]; then echo R2_SAMPLE=no_eligible_attachment; exit 2; fi
+stage=api_read
+api=$(service api)
+[[ "$api" =~ ^[0-9a-f]{12}$ ]]
+printf '%s\n' "$sample" | timeout 60 docker exec -i "$api" node -e '
+const {createHash}=require("node:crypto")
+let phase="configuration"
+async function check() {
+  const [Key,size,expected]=JSON.parse(require("node:fs").readFileSync(0,"utf8"))
+  if (!/^[a-z]+\/[a-zA-Z0-9_-]+\/[0-9/-]+\/[a-f0-9-]+$/.test(Key)) throw Error()
+  const env=k=>(process.env[k]||"").trim()
+  const endpoint=env("R2_ENDPOINT") || "https://"+env("R2_ACCOUNT_ID")+".r2.cloudflarestorage.com"
+  if (!/^https:\/\/[a-f0-9]{32}(\.eu|\.fedramp)?\.r2\.cloudflarestorage\.com\/?$/i.test(endpoint)) throw Error()
+  const credentials={accessKeyId:env("R2_ACCESS_KEY_ID"),secretAccessKey:env("R2_SECRET_ACCESS_KEY")}
+  if (!credentials.accessKeyId || !credentials.secretAccessKey) throw Error()
+  phase="sdk"
+  const {S3Client,GetObjectCommand}=require("@aws-sdk/client-s3")
+  const client=new S3Client({region:env("R2_REGION")||"auto",endpoint,credentials})
+  try {
+    phase="get"
+    const response=await client.send(new GetObjectCommand({Bucket:env("R2_BUCKET")||"lifeos-production",Key}),{abortSignal:AbortSignal.timeout(45000)})
+    phase="length"
+    if(response.ContentLength!==size) { response.Body.destroy(); throw Error() }
+    const hash=createHash("sha256")
+    let bytes=0
+    for await(const chunk of response.Body) {
+      bytes+=chunk.length
+      if(bytes>size) throw Error()
+      hash.update(chunk)
+    }
+    if(bytes!==size) throw Error()
+    phase="checksum"
+    if(expected && hash.digest("hex")!==expected.toLowerCase()) throw Error()
+    console.log("R2_SAMPLE=read_ok size=matched sha256="+(expected?"matched":"unavailable"))
+  } finally {client.destroy()}
+}
+check().catch(()=>{console.log("R2_SAMPLE=failed phase="+phase); process.exitCode=1})
+' 2>/dev/null
