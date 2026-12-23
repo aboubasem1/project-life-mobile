@@ -71,7 +71,22 @@ WHERE status='ready' AND size_bytes BETWEEN 1 AND 16777216
 ORDER BY (checksum_sha256 IS NOT NULL) DESC, size_bytes, id LIMIT 1;
 SQL
 )
-if [[ -z "$sample" ]]; then echo R2_SAMPLE=no_eligible_attachment; exit 2; fi
+stage=snapshot_shape
+shape=$(docker exec -i "$clone" psql -XAt -U postgres -v ON_ERROR_STOP=1 2>/dev/null <<'SQL'
+SELECT bool_and(COALESCE(jsonb_typeof(snapshot->'revision')='number' AND snapshot ? 'updatedAt',false)),
+       bool_or(COALESCE(jsonb_typeof(snapshot->'lifeOs')='object',false))
+FROM lifeos_sync_rooms WHERE snapshot IS NOT NULL;
+SQL
+)
+[[ "$shape" == 't|t' ]]
+echo RESTORE=snapshot_revision_and_timestamp_present lifeos_payload=present
+if [[ -z "$sample" ]]; then
+  echo R2_SAMPLE=no_eligible_attachment
+  stage=dump_digest
+  digest=$(docker exec "$backup" sh -ec 'cd "${LOCAL_BACKUP_ROOT:-/backups}/database/daily"; sha256sum "$1"' sh "$dump" | cut -d' ' -f1)
+  [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+  sample=$(printf '["backups/database/daily/%s",%s,"%s"]' "$dump" "$bytes" "$digest")
+fi
 stage=api_read
 api=$(service api)
 [[ "$api" =~ ^[0-9a-f]{12}$ ]]
@@ -80,16 +95,28 @@ const {createHash}=require("node:crypto")
 let phase="configuration"
 async function check() {
   const [Key,size,expected]=JSON.parse(require("node:fs").readFileSync(0,"utf8"))
-  if (!/^[a-z]+\/[a-zA-Z0-9_-]+\/[0-9/-]+\/[a-f0-9-]+$/.test(Key)) throw Error()
+  const dump=/^backups\/database\/daily\/lifeos-[0-9TZ-]+\.dump$/.test(Key)
+  if (!dump && !/^[a-z]+\/[a-zA-Z0-9_-]+\/[0-9/-]+\/[a-f0-9-]+$/.test(Key)) throw Error()
   const env=k=>(process.env[k]||"").trim()
   const endpoint=env("R2_ENDPOINT") || "https://"+env("R2_ACCOUNT_ID")+".r2.cloudflarestorage.com"
   if (!/^https:\/\/[a-f0-9]{32}(\.eu|\.fedramp)?\.r2\.cloudflarestorage\.com\/?$/i.test(endpoint)) throw Error()
   const credentials={accessKeyId:env("R2_ACCESS_KEY_ID"),secretAccessKey:env("R2_SECRET_ACCESS_KEY")}
   if (!credentials.accessKeyId || !credentials.secretAccessKey) throw Error()
   phase="sdk"
-  const {S3Client,GetObjectCommand}=require("@aws-sdk/client-s3")
+  const {S3Client,GetObjectCommand,HeadObjectCommand}=require("@aws-sdk/client-s3")
   const client=new S3Client({region:env("R2_REGION")||"auto",endpoint,credentials})
   try {
+    if(dump) {
+      phase="head_dump"
+      try {
+        const head=await client.send(new HeadObjectCommand({Bucket:env("R2_BUCKET")||"lifeos-production",Key}))
+        if(head.ContentLength!==size || size>268435456) throw Error()
+      } catch(error) {
+        if(error.$metadata?.httpStatusCode!==404) throw error
+        console.log("R2_DUMP=exact_copy_missing")
+        return
+      }
+    }
     phase="get"
     const response=await client.send(new GetObjectCommand({Bucket:env("R2_BUCKET")||"lifeos-production",Key}),{abortSignal:AbortSignal.timeout(45000)})
     phase="length"
@@ -104,7 +131,7 @@ async function check() {
     if(bytes!==size) throw Error()
     phase="checksum"
     if(expected && hash.digest("hex")!==expected.toLowerCase()) throw Error()
-    console.log("R2_SAMPLE=read_ok size=matched sha256="+(expected?"matched":"unavailable"))
+    console.log((dump?"R2_DUMP":"R2_SAMPLE")+"=read_ok size=matched sha256="+(expected?"matched":"unavailable"))
   } finally {client.destroy()}
 }
 check().catch(()=>{console.log("R2_SAMPLE=failed phase="+phase); process.exitCode=1})
