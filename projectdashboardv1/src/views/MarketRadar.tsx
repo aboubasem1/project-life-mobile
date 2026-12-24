@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { cents, decodeOffers, radarKey, rankOffers, units, validOffer, type Offer } from '../lib/marketRadar'
+import { compareOrders, demandUnit, cents, decodeOffers, radarKey, rankOffers, units, validOffer, type Offer } from '../lib/marketRadar'
 
 const money = new Intl.NumberFormat('de-DE', { style:'currency', currency:'EUR', maximumFractionDigits:4 })
 const field = { width:'100%', minWidth:0, minHeight:44, fontSize:16, boxSizing:'border-box' as const }
@@ -8,6 +8,30 @@ const grid = { display:'grid', gap:10, gridTemplateColumns:'minmax(0,1fr)' }
 function read() {
   const raw = localStorage.getItem(radarKey)
   return { raw, offers:decodeOffers(raw) }
+}
+
+function OrderComparison({ group }: { group: ReturnType<typeof rankOffers>[number] }) {
+  const [input, setInput] = useState('')
+  const unit = demandUnit(group)
+  const orders = compareOrders(group, input)
+  const whole = unit === 'Stück' || unit === 'Blatt'
+  return <div style={grid}>
+    <label>Bedarf ({unit})
+      <input style={field} inputMode={whole ? 'numeric' : 'decimal'} placeholder="Menge eingeben"
+        value={input} onChange={event => setInput(event.target.value)} />
+    </label>
+    {input && !orders && <p role="alert">Bitte eine positive {whole ? 'ganze Zahl' : 'Menge mit bis zu drei Nachkommastellen'} bis 1.000.000 eingeben. Bei sehr hohen Kosten die Menge reduzieren.</p>}
+    {orders && <div aria-live="polite" style={grid}>
+      <p>Gesamtpreis je Angebot · ganze Packungen, Versand einmalig</p>
+      <ol style={{ ...grid, margin:0, paddingInlineStart:24 }}>
+        {orders.map(({ offer, packs, total, surplus }) => <li key={offer.id}>
+          <b>{offer.shop} · {money.format(total / 100)}</b>
+          <div>{packs.toLocaleString('de-DE')} × {offer.quantity.toLocaleString('de-DE')} {offer.unit} · {surplus.toLocaleString('de-DE')} {unit} übrig</div>
+        </li>)}
+      </ol>
+      <button type="button" className="secondary-button" onClick={() => setInput('')}>Bedarf zurücksetzen</button>
+    </div>}
+  </div>
 }
 
 export function MarketRadar() {
@@ -69,7 +93,9 @@ export function MarketRadar() {
         </form>
         <span role="status">{notice}</span>
         {rankOffers(state.offers).map(group => <section key={JSON.stringify([group.product,group.unit])} style={grid}>
-          <strong>{group.product} · pro {group.unit}</strong>
+          <strong>{group.product}</strong>
+          <OrderComparison group={group} />
+          <span>Preis pro {group.unit} bei einer Packung</span>
           {group.entries.map(({offer,rate}) => <div key={offer.id} style={{ borderTop:'1px solid var(--border, #8885)', paddingTop:8 }}>
             <strong>{offer.shop} · {money.format(rate)}/{group.unit}</strong>
             <p>{offer.quantity.toLocaleString('de-DE')} {offer.unit} · {money.format((offer.price+offer.shipping)/100)} inkl. Versand · {new Date(offer.date).toLocaleDateString('de-DE')}</p>
