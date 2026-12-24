@@ -94,7 +94,39 @@ def check_radar(page):
     assert page.evaluate("JSON.parse(localStorage['lifeos.workshop.offers.v1'])[0].shop === 'Nord'")
 
 
-def check(browser, root, width, height, document=None):
+def check_search(page):
+    page.evaluate("""() => {
+        const now = new Date().toISOString()
+        const knowledge = Array.from({length:45}, (_,i) => ({
+            id:'doc-'+i, title:'Resin '+i, content:i===44?'KI für 3D-Druck':'Werkstatt',
+            summary:'', topics:[], tags:i===44?['Labor']:[], source:'', type:'thought',
+            createdAt:now, updatedAt:now
+        }))
+        localStorage.setItem('life-os-v1-life', JSON.stringify({knowledge}))
+        location.hash='/knowledge'
+    }""")
+    page.reload()
+    page.get_by_role("button", name="Später fortsetzen").click()
+    query = page.get_by_label("Wissen durchsuchen")
+    count = page.locator(".knowledge-library__count")
+    query.fill("#Labor")
+    expect(count).to_have_text("1 Eintrag")
+    query.fill("Resin")
+    more = page.get_by_role("button", name="Mehr laden (5 übrig)")
+    expect(more).to_be_visible()
+    more.click()
+    expect(page.get_by_text("Resin 44", exact=True).first).to_be_visible()
+    query.fill("#Labor")
+    expect(count).to_have_text("1 Eintrag")
+    query.fill("Resin")
+    expect(count).to_have_text("45 Einträge")
+    expect(more).to_be_visible()
+    query.fill("3D")
+    expect(count).to_have_text("1 Eintrag")
+    expect(page.get_by_text("Resin 44", exact=True).first).to_be_visible()
+
+
+def check(browser, root, width, height, document=None, search=False):
     context = browser.new_context(viewport={"width": width, "height": height},
                                   has_touch=True, service_workers="block",
                                   timezone_id="Europe/Berlin", locale="de-DE")
@@ -118,6 +150,12 @@ def check(browser, root, width, height, document=None):
     context.route("**/*", serve)
     page.clock.set_fixed_time("2026-12-24T07:00:00Z")
     page.goto(ORIGIN, wait_until="domcontentloaded")
+    if search:
+        check_search(page)
+        assert not errors and not writes, (errors, writes)
+        context.close()
+        print(f"PASS knowledge {width}x{height}")
+        return
     page.get_by_role("button", name="Später fortsetzen").click()
     if not document:
         page.evaluate("location.hash = 'werkstatt='")
@@ -169,6 +207,7 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(executable_path=args.chromium)
         for size in [(320, 568), (390, 844), (768, 1024)]:
             check(browser, root, *size)
+            check(browser, root, *size, search=True)
         if args.mixed_pdf:
             check(browser, root, 390, 844, mixed_pdf(browser))
             print("PASS mixed PDF to Inbox")

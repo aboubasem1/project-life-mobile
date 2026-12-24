@@ -126,6 +126,35 @@ export function rankKnowledge(items: KnowledgeDoc[], query: string, limit = 20):
   return ranked.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)).slice(0, limit)
 }
 
+// Library pagination happens after filtering. Jo retains its bounded shortlist.
+export function searchLibrary<T extends KnowledgeDoc>(items: T[], query: string): T[] {
+  const terms = query.trim().split(/\s+/)
+  const tags = terms.filter(term => term.startsWith('#')).map(term => term.slice(1).toLowerCase())
+  const words = terms.filter(term => !term.startsWith('#')).join(' ')
+  const candidates = tags.length ? items.filter(item => {
+    const labels = item.tags.map(tag => tag.trim().replace(/^#/, '').toLowerCase())
+    return tags.every(tag => tag.length > 0 && labels.includes(tag))
+  }) : items
+  if (!words) return candidates
+
+  const short = new Set(normalizeToken(words).split(' ').filter(token => token.length === 2 && !STOP.has(token)))
+  const scores = new Map(rankKnowledge(candidates, words, candidates.length).map(hit => [hit.id, hit.score]))
+  const tokens = new Set(tokensOf(words))
+  return candidates.flatMap(item => {
+    let score = scores.get(item.id) ?? 0
+    for (const token of tokensOf(item.tags.join(' '))) if (tokens.has(token)) score += 4
+    if (short.size) {
+      const title = new Set(normalizeToken(item.title).split(' '))
+      const all = new Set(normalizeToken(documentText(item) + ' ' + item.tags.join(' ')).split(' '))
+      for (const term of short) {
+        if (title.has(term)) score += 5
+        else if (all.has(term)) score += 1
+      }
+    }
+    return score > 0 ? [{ item, score }] : []
+  }).sort((a,b) => b.score - a.score).map(hit => hit.item)
+}
+
 export function semanticFallback(left: string, right: string): number {
   return tokenSimilarity(left, right)
 }
