@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { writeFile, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, readFile, readdir, symlink, writeFile, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -38,6 +38,34 @@ try {
     assert(!rejected.stderr.includes('private-synthetic-path'))
     assert(!rejected.stderr.includes(dir))
   }
+  const vault = join(dir,'synthetic-vault')
+  await mkdir(vault)
+  const transfer = (...args) => spawnSync(process.execPath,[
+    '--experimental-strip-types',fileURLToPath(new URL('./memory-obsidian.mjs',import.meta.url)),...args
+  ],{encoding:'utf8',timeout:4000})
+  assert.equal(transfer(vault,path).status,0)
+  const alias = join(dir,'alias.md')
+  await symlink(neighbor,alias)
+  for(const invalid of [alias,damaged,malformed,missing]){
+    const failure = transfer('--apply',vault,path,invalid)
+    assert.equal(failure.status,1)
+    assert(!failure.stderr.includes(dir) && !failure.stderr.includes('SYNTHETIC'))
+  }
+  assert.deepEqual(await readdir(vault),[])
+  const copied = transfer('--apply',vault,path,path)
+  assert.equal(copied.status,0)
+  assert.deepEqual(await readdir(vault),[name])
+  const destination = join(vault,name)
+  assert.deepEqual(await readMemory(await readFile(destination,'utf8')),note)
+  await writeFile(destination,'Synthetic local edit')
+  assert.match(transfer('--apply',vault,path).stdout,/0 neu · 1 belegt/)
+  assert.equal(await readFile(destination,'utf8'),'Synthetic local edit')
+  const revision = await exportMemory({...note,summary:'Updated synthetic note'})
+  const revised = join(dir,'revision.md')
+  await writeFile(revised,revision.text)
+  assert.equal(transfer('--apply',vault,revised).status,0)
+  assert.deepEqual((await readdir(vault)).sort(),[name,revision.name].sort())
+  assert.equal(await readFile(destination,'utf8'),'Synthetic local edit')
   const run = start(path)
   assert.equal(run.status,0,run.stderr)
   assert(!run.stdout.includes('SYNTHETIC-NEIGHBOR'))
