@@ -18,9 +18,69 @@ import {
   type KnowledgeSurface,
   type KnowledgeTabId,
 } from '../../lib/routing'
+import { exportMemory, readMemory, maxMemoryBytes } from '../../lib/lifeos/memory'
 import { LifeOsEmpty, LifeOsPage } from './lifeosUi'
 import { KnowledgeDetailView } from './KnowledgeDetailView'
 import { ReelImportPanel } from './ReelImportPanel'
+
+function MemoryPanel({ items, restore }: { items: KnowledgeItem[]; restore: (item: KnowledgeItem) => void }) {
+  const [id, select] = useState('')
+  const [candidate, preview] = useState<KnowledgeItem>()
+  const [message, report] = useState('')
+  const [busy, setBusy] = useState(false)
+  const choices = items.filter(item => matchesSource(item,'other'))
+  const selected = choices.find(item => item.id === id)
+
+  async function save(item: KnowledgeItem) {
+    setBusy(true)
+    try {
+      const file = await exportMemory(item)
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(new Blob([file.text], { type: 'text/markdown;charset=utf-8' }))
+      link.download = file.name
+      document.body.append(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+      report('Download angefordert. Für Obsidian die Datei in deinen privaten Vault legen.')
+    } catch { report('Export fehlgeschlagen. Prüfe Format und Größe des Eintrags.') }
+    finally { setBusy(false) }
+  }
+
+  async function inspect(file: File) {
+    preview(undefined)
+    setBusy(true)
+    try {
+      if (file.size > maxMemoryBytes) throw new Error()
+      const item = await readMemory(await file.text())
+      preview(item)
+      report('Prüfsumme stimmt. Nur eigene Dateien übernehmen.')
+    } catch { report('Datei geändert, ungültig oder größer als 4 MiB. Keine Daten übernommen.') }
+    finally { setBusy(false) }
+  }
+
+  return <details className="card" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+    <summary style={{ cursor: 'pointer', paddingBlock: 12 }}>Memory · Obsidian & Wiederherstellung</summary>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
+      <p>Wähle einen gefilterten Eintrag ohne Video. Die Markdown-Datei enthält den vollständigen Eintrag im Klartext, ohne Anhänge und Verknüpfungen. Original unverändert aufbewahren.</p>
+      <select aria-label="Eintrag für Obsidian" style={{ width:'100%', minHeight:44, fontSize:16 }} value={selected?.id ?? ''} onChange={e => {select(e.target.value); report('')}}>
+        <option value="">Eintrag auswählen</option>
+        {choices.map(item => <option key={item.id} value={item.id}>{item.title} · {formatDate(item.updatedAt)}</option>)}
+      </select>
+      <button type="button" className="secondary-button" disabled={!selected || busy} onClick={() => selected && void save(selected)}>Markdown sichern</button>
+      <label>Eigene Sicherung prüfen
+        <input style={{display:'block',width:'100%',marginTop:8}} type="file" accept=".md" disabled={busy}
+          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void inspect(file) }} />
+      </label>
+      <div role="status">{busy ? 'Bitte warten…' : message}</div>
+      {candidate && <>
+        <strong>{candidate.title} · {formatDate(candidate.updatedAt)}</strong>
+        <p>Die Kopie wird wie ein neuer Eintrag synchronisiert.</p>
+        <button type="button" className="secondary-button" disabled={busy} onClick={() => {preview(undefined); restore(candidate)}}>Als Kopie wiederherstellen</button>
+      </>}
+    </div>
+  </details>
+}
 
 type SortMode = 'newest' | 'oldest' | 'title' | 'relevance'
 type SourceFilter = 'all' | 'reel' | 'other'
@@ -326,6 +386,12 @@ export function KnowledgeView({
       }
     >
       <div className="knowledge-library">
+        <MemoryPanel items={filtered} restore={item => {
+          const id = onCreate()
+          const now = new Date().toISOString()
+          onChange(id, { ...item, id, createdAt: now, updatedAt: now })
+          openDetail(id)
+        }} />
         <label className="text-field knowledge-library__search">
           <span className="sr-only">Wissen durchsuchen</span>
           <Search size={16} aria-hidden />

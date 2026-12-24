@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict'
+import { writeFile, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { readMemory, exportMemory } from '../projectdashboardv1/src/lib/lifeos/memory.ts'
+const date = new Date().toISOString()
+const note = {id:'../test',title:'Kühltest',summary:'Versuch',notes:'![test](https://example.invalid)',content:'ä\n```\n'+ 'x'.repeat(5000)+'Messung',source:'',type:'thought',topics:['Labor'],tags:[],createdAt:date,updatedAt:date}
+const {text,name} = await exportMemory(note)
+assert(!name.includes('/') && !text.split('## LifeOS v1')[0].includes('!['))
+assert.deepEqual(await readMemory(text),note)
+assert.deepEqual(await readMemory(text.replaceAll('\n','\r\n')),note)
+assert.notEqual((await exportMemory({...note,summary:'neu'})).name,name)
+for (const bad of [text.slice(0,-8),text.replace('Versuch','Fehler'),text+'x','x'.repeat(4194305)]) await assert.rejects(readMemory(bad))
+for (const patch of [{type:'video'},{tags:['import:reel']},{sourceUrl:'javascript:void(0)'},{extra:'secret'}]) await assert.rejects(exportMemory({...note,...patch}))
+const dir = await mkdtemp(join(tmpdir(),'memory-'))
+try {
+  const path = join(dir,name)
+  await writeFile(path,text,{mode:0o600})
+  const input = ['initialize','tools/list','tools/call','tools/call','tools/call','resources/read'].map((method,id)=>JSON.stringify({jsonrpc:'2.0',method,id,params:{name:id===4?'write':'memory_search',arguments:{query:id===3?'absent':'Messung'}}})).join('\n')+'\n'
+  const run = spawnSync(process.execPath,['--experimental-strip-types','tools/memory-mcp.mjs',path],{input,encoding:'utf8'})
+  assert.equal(run.status,0,run.stderr)
+  const out = run.stdout.trim().split('\n').map(l=>JSON.parse(l))
+  assert.equal(out[0].result.protocolVersion,'2025-06-18')
+  assert.equal(out[1].result.tools.length,1)
+  assert(out[2].result.content[0].text.includes('Messung'))
+  assert.equal(out[3].result.content[0].text,'[]')
+  assert(out[4].error && out[5].error)
+} finally { await rm(dir,{recursive:true}) }
+console.log('Memory roundtrip, rejection and MCP stdio checks passed')
