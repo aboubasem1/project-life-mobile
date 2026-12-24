@@ -45,6 +45,10 @@ button,.load { line-height:1.3; font-family:inherit; font-size:14px; font-weight
 #coldSave{color:white;background:var(--text)}
 #readings{display:grid;grid-template-columns:42px minmax(0,1fr) minmax(0,1fr) 59px;gap:8px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums}
 #readings output{text-align:right}
+@media screen and (max-width:380px){
+  #readings{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 54px;gap:4px}
+  #readings input{padding-inline:3px;font-size:16px}
+}
 #summary{padding:12px;border-radius:12px;background:var(--ice)}
 #coldStatus{font-size:13px}
 @media print{.jump,.controls,#coldStatus{display:none}#cold{break-before:page}}
@@ -86,6 +90,7 @@ button,.load { line-height:1.3; font-family:inherit; font-size:14px; font-weight
 <section id="cold">
 <h2>Kühlvergleich · 2 Stunden</h2>
 <p>Zwei gleiche, geschlossene Behälter mit gleich viel Wasser auf dieselbe Starttemperatur bringen. Einen in den CoolPod stellen, den anderen daneben. Beide im Schatten lassen und möglichst ohne Öffnen messen.</p>
+<button type="button" class="controls" id="tempKeyboard">Volltastatur für Minusgrade nutzen</button>
 <div class="fields">
 <label>Raum · °C<input inputmode="decimal"></label>
 <label>PCM · g<input inputmode="decimal"></label>
@@ -296,7 +301,23 @@ byId('print').onclick=()=>window.print()
    showTest(d)
    status(hasData?'Kühltest lokal gespeichert.':'Neuer Kühltest bereit.')
  }
- inputs.forEach(f=>{f.maxLength=8;f.oninput=persist})
+ const temperatureField=i=>i===0||i>=4
+ const keyboard=byId('tempKeyboard')
+ let fullKeyboard=false
+ keyboard.onclick=()=>{
+   fullKeyboard=!fullKeyboard
+   inputs.forEach((f,i)=>{
+     if(temperatureField(i))f.inputMode=fullKeyboard?'text':'decimal'
+   })
+   keyboard.textContent=fullKeyboard?'Zurück zum Zahlenfeld':'Volltastatur für Minusgrade nutzen'
+ }
+ inputs.forEach((f,i)=>{
+   f.maxLength=8
+   f.oninput=()=>{
+     if(temperatureField(i)&&f.value.startsWith('−'))f.value='-'+f.value.slice(1)
+     persist()
+   }
+ })
  byId('startClock').onclick=()=>{if(start===null&&draw()){start=Date.now();persist()}}
  byId('coldReset').onclick=()=>{if(allow())applyTest({values:inputs.map(()=>''),start:null})}
  byId('coldPrint').onclick=()=>window.print()

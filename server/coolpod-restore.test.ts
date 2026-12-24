@@ -7,7 +7,7 @@ function card(saved: Record<string,string> = {}, blocked = false) {
   const html = readFileSync(new URL('../projectdashboardv1/public/coolpod-messkarte.html',import.meta.url),'utf8')
   const script = html.split('<script>')[1].split('</script>')[0]
   const noop = () => {}
-  const field = () => ({ value:'', textContent:'', setAttribute:noop, addEventListener:noop })
+  const field = () => ({ inputMode:'decimal',oninput:noop,value:'', textContent:'', setAttribute:noop, addEventListener:noop })
   const fields = (n:number) => Array.from({length:n},field)
   const fit = fields(4), cold = fields(14)
   type Control = ReturnType<typeof field> & { onclick:()=>void; onchange:(event:unknown)=>Promise<void> }
@@ -119,4 +119,33 @@ it('loads existing synthetic drafts without writing and preserves them on failed
     assert.match(getElementById(status).textContent,/unverändert/)
     assert.equal(getElementById('startClock').textContent,'Stoppuhr läuft')
   }
+})
+
+it('supports signed mobile temperatures without changing mass or duration fields', () => {
+  const {cold,getElementById,writes}=card()
+  const keyboard=getElementById('tempKeyboard')
+  keyboard.onclick()
+  assert.deepEqual(cold.map(f=>f.inputMode),cold.map((_,i)=>i===0||i>=4?'text':'decimal'))
+  assert.equal(writes.length,0)
+  for(const i of [0,4,5]){
+    cold[i].value='−3,25'
+    cold[i].oninput()
+    assert.equal(cold[i].value,'-3,25')
+    assert.equal(JSON.parse(writes[writes.length-1]).values[i],'-3,25')
+  }
+  keyboard.onclick()
+  assert(cold.every(f=>f.inputMode==='decimal'))
+  assert.equal(cold[4].value,'-3,25')
+  const count=writes.length
+  for(const [index,value] of [[4,'−50,01'],[1,'-5'],[2,'-4'],[3,'-1']] as const){
+    const original=cold[index].value
+    cold[index].value=value
+    cold[index].oninput()
+    assert.match(getElementById('summary').textContent,/Eingabe prüfen/)
+    assert.equal(writes.length,count)
+    cold[index].value=original
+  }
+  cold[4].value='−50,00'
+  cold[4].oninput()
+  assert.equal(JSON.parse(writes[writes.length-1]).values[4],'-50,00')
 })
