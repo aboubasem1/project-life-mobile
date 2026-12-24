@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { cents, decodeOffers, rankOffers, validOffer, type Offer } from './marketRadar'
+import { compareOrders, demandUnit, cents, decodeOffers, rankOffers, validOffer, type Offer } from './marketRadar'
 
 const sample: Offer = { id:'1', product:'Resin', shop:'A', quantity:500, unit:'g', price:1200, shipping:400, date:'2026-12-24' }
 
@@ -19,4 +19,27 @@ test('rejects invalid quantities, ambiguous money and malformed storage', () => 
   expect(validOffer({...sample, quantity:0.5, unit:'Blatt'})).toBe(false)
   for (const raw of ['{}','[null]',JSON.stringify([sample,sample])]) expect(() => decodeOffers(raw)).toThrow()
   expect(decodeOffers(JSON.stringify([sample]))).toEqual([sample])
+})
+
+test('small order reverses unit ranking and shipping applies once per order', () => {
+  const [group] = rankOffers([sample, { ...sample, id:'2', shop:'B', quantity:1, unit:'kg', price:2699, shipping:0 }])
+  expect(demandUnit(group)).toBe('g')
+  expect(compareOrders(group, '450')?.[0]).toMatchObject({ packs:1, total:1600, surplus:50 })
+  expect(compareOrders(group, '1000')?.map(o => o.total)).toEqual([2699,2800])
+  expect(compareOrders(group, '1500')?.[0]).toMatchObject({ packs:3, total:4000, surplus:0 })
+})
+test('uses exact thousandths and separates units', () => {
+  const [group] = rankOffers([{ ...sample, quantity:0.1, unit:'l' }])
+  expect(demandUnit(group)).toBe('ml')
+  expect(compareOrders(group, '300')?.[0].packs).toBe(3)
+  expect(compareOrders(group, '300,001')?.[0].packs).toBe(4)
+  const [paper] = rankOffers([{ ...sample, quantity:25, unit:'Blatt' }])
+  expect(compareOrders(paper, '60')?.[0]).toMatchObject({ packs:3, surplus:15 })
+  for (const bad of ['0','1,5','1e2','-4','','1000001']) expect(compareOrders(paper,bad)).toBeNull()
+})
+test('resolves equal totals using the lower surplus without changing stored prices', () => {
+  const [group] = rankOffers([{...sample, quantity:750}, {...sample, id:'2'}])
+  expect(compareOrders(group, '450')?.[0].offer.id).toBe('2')
+  expect(group.entries[0].offer.quantity).toBe(750)
+  expect(compareOrders(rankOffers([{...sample, quantity:0.001, price:999999999}])[0], '1000000')).toBeNull()
 })

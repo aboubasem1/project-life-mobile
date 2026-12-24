@@ -45,3 +45,27 @@ export function rankOffers(offers: Offer[]) {
   for (const group of groups.values()) group.entries.sort((a,b) => a.rate - b.rate)
   return [...groups.values()]
 }
+
+type OfferGroup = ReturnType<typeof rankOffers>[number]
+
+export function demandUnit(group: OfferGroup) {
+  return group.unit === 'kg' ? 'g' : group.unit === 'l' ? 'ml' : group.unit
+}
+
+// Compare one offer per order. Integer thousandths avoid rounding up exact multiples.
+export function compareOrders(group: OfferGroup, input: string) {
+  const clean = input.trim().replace(',', '.')
+  const amount = Number(clean)
+  if (!/^\d{1,7}(\.\d{1,3})?$/.test(clean) || amount <= 0 || amount > 1000000 ||
+      (['Blatt', 'Stück'].includes(group.unit) && !Number.isInteger(amount))) return null
+  const required = Math.round(amount * 1000)
+  const orders = group.entries.map(({ offer }) => {
+    const factor = offer.unit === 'kg' || offer.unit === 'l' ? 1000 : 1
+    const size = Math.round(offer.quantity * 1000) * factor
+    const packs = Math.ceil(required / size)
+    const total = packs * offer.price + offer.shipping
+    return { offer, packs, total, surplus: (packs * size - required) / 1000 }
+  })
+  if (orders.some(order => !Number.isSafeInteger(order.total) || order.total > 1e14)) return null
+  return orders.sort((a, b) => a.total - b.total || a.surplus - b.surplus)
+}
