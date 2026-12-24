@@ -733,7 +733,7 @@ export function CaptureSheet({
                 <div role="status" style={{ overflowWrap: 'anywhere' }}>
                   <strong>{review.kind} · Text prüfen</strong>
                   <p className="field-hint">{[...review.amounts, ...review.dates].join(' · ') || 'Keine Beträge oder Fristen erkannt.'}</p>
-                  <p className="field-hint">Nur Text wird gespeichert und ggf. synchronisiert. Tabellen im JSON fehlen. Keine automatische Fristübernahme.</p>
+                  <p className="field-hint">Nur Text wird gespeichert und ggf. synchronisiert. Tabellen stehen als Text am Ende. Keine automatische Fristübernahme.</p>
                   <button type="button" className="small-button" onClick={() => { setRaw(''); setDocumentText(false) }}>Import verwerfen</button>
                 </div>
               )}

@@ -1,6 +1,6 @@
 # Document review and health monitoring
 
-In the default Capture sheet, start with an empty draft. Choose a UTF-8 TXT, Markdown or Docling JSON export. Review and edit the text before saving to Inbox. The importer skips the Capture decision request. Normal LifeOS sync applies after saving. Only text blocks are read from Docling JSON, excluding tables and layout. Prefer Markdown for tables. No PDF upload, OCR service or automated deadline creation is enabled here.
+In the default Capture sheet, start with an empty draft. Choose a UTF-8 TXT, Markdown or Docling JSON export. Review and edit the text before saving to Inbox. The importer skips the Capture decision request. Normal LifeOS sync applies after saving. Docling JSON tables follow the text blocks, sorted by row and column within each table. Spanning cells appear once. Empty column gaps and the original page layout are not preserved. Verify values against the source. No PDF upload, OCR service or automated deadline creation is enabled here.
 
 Limits are 512 KiB and 30,000 characters. Up to four distinct German-format euro amounts and four dates near deadline terms are shown as hints. Verify against the original. The parser does not resolve relative deadlines or decide which balance is owed.
 

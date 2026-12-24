@@ -1,5 +1,29 @@
 export const maxDocumentBytes = 512 * 1024
 
+function tableText(tables: unknown): string[] {
+  if (tables === undefined) return []
+  if (!Array.isArray(tables)) throw Error('Ungültige Tabellen.')
+  return tables.map((table, index) => {
+    const cells: unknown = table?.data?.table_cells
+    if (!Array.isArray(cells)) throw Error('Tabellenzellen fehlen.')
+    // Sparse coordinates avoid allocating a grid based on untrusted dimensions.
+    const rows = new Map<number, Map<number, string>>()
+    for (const cell of cells) {
+      const row = cell?.start_row_offset_idx
+      const column = cell?.start_col_offset_idx
+      if (!Number.isSafeInteger(row) || row < 0 || !Number.isSafeInteger(column) || column < 0 ||
+          typeof cell.text !== 'string') throw Error('Ungültige Tabellenzelle.')
+      const columns = rows.get(row) ?? new Map<number, string>()
+      if (columns.has(column)) throw Error('Doppelte Tabellenzelle.')
+      columns.set(column, cell.text.replace(/\s+/g, ' ').trim())
+      rows.set(row, columns)
+    }
+    const lines = [...rows].sort(([a], [b]) => a - b).map(([, columns]) =>
+      [...columns].sort(([a], [b]) => a - b).map(([, value]) => value).join(' | '))
+    return cells.some(cell => cell.text.trim()) ? ['Tabelle ' + (index + 1), ...lines].join('\n') : ''
+  }).filter(Boolean)
+}
+
 export function readDocumentText(name: string, input: string): string {
   if (!/\.(md|txt|json)$/i.test(name) || input.includes('\0')) throw Error('Format nicht unterstützt.')
   let text = input.replace(/^\uFEFF/, '')
@@ -8,12 +32,13 @@ export function readDocumentText(name: string, input: string): string {
     if (doc?.schema_name !== 'DoclingDocument' || !Array.isArray(doc.texts)) {
       throw Error('Docling-Export erwartet.')
     }
-    text = doc.texts.map((block: unknown) =>
+    const blocks = doc.texts.map((block: unknown) =>
       block && typeof block === 'object' && 'text' in block && typeof block.text === 'string'
-        ? block.text : '').filter(Boolean).join('\n')
+        ? block.text : '').filter(Boolean)
+    text = [...blocks, ...tableText(doc.tables)].join('\n')
   }
   text = text.trim()
-  if (!text || text.length > 30000) throw Error('Text leer oder zu lang.')
+  if (!text || text.includes('\0') || text.length > 30000) throw Error('Text leer oder zu lang.')
   return text
 }
 
