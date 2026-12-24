@@ -1,6 +1,8 @@
 """Offline regression test against a built LifeOS web directory."""
 import argparse
 import json
+from tempfile import TemporaryDirectory
+from document_import import prepare
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -15,7 +17,25 @@ TABLE = {"schema_name": "DoclingDocument", "texts": [],
          "tables": [{"data": {"table_cells": CELLS}}]}
 
 
-def check(browser, root, width, height):
+def mixed_pdf(browser):
+    with TemporaryDirectory() as folder:
+        source = Path(folder) / "mixed.pdf"
+        page = browser.new_page()
+        page.set_content("""<div style="break-after:page">Rechnung 12 EUR</div>
+            <canvas width="720" height="180"></canvas>
+            <script>
+              const ctx = document.querySelector("canvas").getContext("2d")
+              ctx.font = "bold 42px sans-serif"
+              ctx.fillText("Zahlbar bis 02.01.2027", 40, 100)
+            </script>""")
+        page.pdf(path=source, format="A4")
+        page.close()
+        data = prepare(source, Path(folder), "hybrid", "eng").read_bytes()
+        assert b"OCR Seite 2" in data and b"OCR Seite 1" not in data
+        return {"name": "mixed.md", "mimeType": "text/markdown", "buffer": data}
+
+
+def check(browser, root, width, height, document=None):
     context = browser.new_context(viewport={"width": width, "height": height},
                                   has_touch=True, service_workers="block",
                                   timezone_id="Europe/Berlin", locale="de-DE")
@@ -53,7 +73,7 @@ def check(browser, root, width, height):
     picker.set_input_files({"name": "draft.txt", "mimeType": "text/plain", "buffer": b"Draft"})
     page.get_by_role("button", name="Import verwerfen").click()
     expect(editor).to_have_value("")
-    picker.set_input_files({"name": "invoice.json", "mimeType": "application/json",
+    picker.set_input_files(document or {"name": "invoice.json", "mimeType": "application/json",
                             "buffer": json.dumps(TABLE).encode()})
     expect(page.get_by_text("12 EUR · 2027-01-02")).to_be_visible()
     save = page.get_by_role("button", name="In Inbox speichern")
@@ -65,7 +85,8 @@ def check(browser, root, width, height):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     save.click()
     expect(page.get_by_text("Mögliche Fristen · 2027-01-02")).to_be_visible()
-    page.wait_for_function("localStorage['life-os-v1-life']?.includes('Summe | 12 EUR')")
+    marker = "OCR Seite 2" if document else "Summe | 12 EUR"
+    page.wait_for_function("value => localStorage['life-os-v1-life']?.includes(value)", arg=marker)
     assert not errors, errors
     assert not writes, writes
     context.close()
@@ -76,6 +97,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dist", type=Path)
     parser.add_argument("--chromium")
+    parser.add_argument("--mixed-pdf", action="store_true")
     args = parser.parse_args()
     root = args.dist.resolve(strict=True)
     if not (root / "index.html").is_file():
@@ -84,4 +106,7 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(executable_path=args.chromium)
         for size in [(320, 568), (390, 844), (768, 1024)]:
             check(browser, root, *size)
+        if args.mixed_pdf:
+            check(browser, root, 390, 844, mixed_pdf(browser))
+            print("PASS mixed PDF to Inbox")
         browser.close()

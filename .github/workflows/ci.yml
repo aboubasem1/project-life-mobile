@@ -34,7 +34,10 @@ jobs:
           source "$RUNNER_TEMP/mobile-tests/bin/activate"
           pip install playwright==1.62.0
           python -m playwright install chromium --only-shell
-          python tools/mobile_document_check.py projectdashboardv1/dist
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng
+          python tools/test_document_import.py
+          python tools/mobile_document_check.py projectdashboardv1/dist --mixed-pdf
       - run: npm run build:server
       - name: Build production container images
         working-directory: .
