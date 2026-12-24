@@ -78,3 +78,11 @@ export function compareMemory(candidate: KnowledgeItem, library: readonly Knowle
   const existing = original && !changed ? original : library.find(matches)
   return { existingId: existing?.id, changed }
 }
+
+// A matching copy elsewhere in the library does not verify the selected revision.
+export function checkMemoryVersion(candidate: KnowledgeItem, selected: KnowledgeItem) {
+  if (candidate.id !== selected.id) return 'other'
+  if (compareMemory(candidate, [selected]).changed || candidate.createdAt !== selected.createdAt ||
+      candidate.updatedAt !== selected.updatedAt) return 'different'
+  return 'exact'
+}

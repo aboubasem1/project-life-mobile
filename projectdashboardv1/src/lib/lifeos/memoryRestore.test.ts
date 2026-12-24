@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { emptyLifeOsState, loadLifeOsState, restoreMemoryCopy } from './store'
-import { compareMemory, exportMemory, readMemory } from './memory'
+import { checkMemoryVersion, compareMemory, exportMemory, readMemory } from './memory'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -61,5 +61,16 @@ it('does not equate notes by title alone or ignore additional fields', () => {
     const other = { ...note, ...patch, id: 'different' }
     expect(compareMemory(note, [other]).existingId).toBeUndefined()
     expect(compareMemory(other, [note]).existingId).toBeUndefined()
+  }
+})
+
+it('verifies the selected revision separately from content deduplication', async () => {
+  const file = await exportMemory(note)
+  const candidate = await readMemory(file.text.replaceAll('\n', '\r\n'))
+  expect(checkMemoryVersion(candidate, { ...note, tags: [] })).toBe('exact')
+  expect(checkMemoryVersion(candidate, { ...note, id: 'same-content' })).toBe('other')
+  for (const patch of [{ updatedAt: '2026-01-01T00:00:00Z' }, { createdAt: '2024-01-01T00:00:00Z' },
+    { notes: 'changed' }, { content: note.content + '!' }, { tags: ['different'] }]) {
+    expect(checkMemoryVersion(candidate, { ...note, ...patch })).toBe('different')
   }
 })

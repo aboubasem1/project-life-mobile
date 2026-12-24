@@ -18,7 +18,7 @@ import {
   type KnowledgeSurface,
   type KnowledgeTabId,
 } from '../../lib/routing'
-import { compareMemory, exportMemory, readMemory, maxMemoryBytes } from '../../lib/lifeos/memory'
+import { checkMemoryVersion, compareMemory, exportMemory, readMemory, maxMemoryBytes } from '../../lib/lifeos/memory'
 import { restoreMemoryCopy } from '../../lib/lifeos/store'
 import { LifeOsEmpty, LifeOsPage } from './lifeosUi'
 import { KnowledgeDetailView } from './KnowledgeDetailView'
@@ -34,8 +34,10 @@ function MemoryPanel({ items, library, restore }: { items: KnowledgeItem[]; libr
 
   const comparison = useMemo(() => candidate ? compareMemory(candidate, library) : undefined, [candidate, library])
   const existingId = comparison?.existingId
+  const version = useMemo(() => candidate && selected ? checkMemoryVersion(candidate, selected) : undefined, [candidate, selected])
 
   async function save(item: KnowledgeItem) {
+    preview(undefined)
     setBusy(true)
     try {
       const file = await exportMemory(item)
@@ -46,7 +48,7 @@ function MemoryPanel({ items, library, restore }: { items: KnowledgeItem[]; libr
       link.click()
       link.remove()
       window.setTimeout(() => URL.revokeObjectURL(link.href), 60000)
-      report('Download angefordert. Für Obsidian die Datei in deinen privaten Vault legen.')
+      report('Download angefordert. Wähle die gespeicherte Datei unten aus, um sie mit dem Eintrag zu vergleichen.')
     } catch { report('Export fehlgeschlagen. Prüfe Format und Größe des Eintrags.') }
     finally { setBusy(false) }
   }
@@ -67,7 +69,7 @@ function MemoryPanel({ items, library, restore }: { items: KnowledgeItem[]; libr
     <summary style={{ cursor: 'pointer', paddingBlock: 12 }}>Memory · Obsidian & Wiederherstellung</summary>
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
       <p>Wähle einen gefilterten Eintrag ohne Video. Die Markdown-Datei enthält den vollständigen Eintrag im Klartext, ohne Anhänge und Verknüpfungen. Original unverändert aufbewahren.</p>
-      <select aria-label="Eintrag für Obsidian" style={{ width:'100%', minHeight:44, fontSize:16 }} value={selected?.id ?? ''} onChange={e => {select(e.target.value); report('')}}>
+      <select disabled={busy} aria-label="Eintrag für Obsidian" style={{ width:'100%', minHeight:44, fontSize:16 }} value={selected?.id ?? ''} onChange={e => {select(e.target.value); preview(undefined); report('')}}>
         <option value="">Eintrag auswählen</option>
         {choices.map(item => <option key={item.id} value={item.id}>{item.title} · {formatDate(item.updatedAt)}</option>)}
       </select>
@@ -79,11 +81,17 @@ function MemoryPanel({ items, library, restore }: { items: KnowledgeItem[]; libr
       <div role="status">{busy ? 'Bitte warten…' : message}</div>
       {candidate && <>
         <strong>{candidate.title} · {formatDate(candidate.updatedAt)}</strong>
-        {comparison?.changed && <p>Der ursprüngliche Eintrag weicht von dieser Sicherung ab. Er bleibt unverändert.</p>}
+        {version && <p role="status">
+          {version === 'exact' ? 'Sicherung bestätigt. Eintrag, Inhalt und Versionsstand stimmen überein.'
+            : version === 'other' ? 'Die Datei gehört zu einem anderen Eintrag. Der ausgewählte Eintrag ist damit nicht geprüft.'
+              : 'Die Datei gehört zum ausgewählten Eintrag, aber der Stand weicht ab. Das Original bleibt unverändert.'}
+        </p>}
+        {!version && comparison?.changed && <p>Der ursprüngliche Eintrag weicht von dieser Sicherung ab. Er bleibt unverändert.</p>}
         {existingId && <>
           <p>Dieser Inhalt ist bereits vorhanden. Du kannst ihn direkt öffnen.</p>
           <button type="button" className="secondary-button" disabled={busy} onClick={() => restore(existingId)}>Vorhandenen Eintrag öffnen</button>
         </>}
+        <button type="button" className="secondary-button" onClick={() => { preview(undefined); report('Prüfung beendet. Keine Kopie angelegt.') }}>Prüfung beenden</button>
         <p>Eine neue Kopie wird als eigener Eintrag synchronisiert.</p>
         <button type="button" className="secondary-button" disabled={busy} onClick={() => {
           const savedId = restoreMemoryCopy(candidate)
