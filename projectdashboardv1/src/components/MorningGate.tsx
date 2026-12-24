@@ -1204,11 +1204,11 @@ export function MorningGate({
         {!finale && (
           <div className="mg-nav">
             <button type="button" className="text-button morning-gate__skip" onClick={skipCurrent}>
-              Überspringen
+              {multi ? (step === 'headRecovery' ? 'Diese Frage auslassen' : 'Diesen Eintrag auslassen') : 'Schritt auslassen'}
             </button>
             {multi && (
               <button type="button" className="text-button" onClick={() => onSkipStep(step)}>
-                Schritt überspringen
+                {meta.label} auslassen
               </button>
             )}
             <button type="button" className="text-button" onClick={onExit}>

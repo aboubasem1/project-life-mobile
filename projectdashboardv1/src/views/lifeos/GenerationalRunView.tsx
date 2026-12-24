@@ -210,7 +210,6 @@ export function GenerationalRunView({
   return (
     <LifeOsPage eyebrow="Arbeitsbereich" title="Generational Run">
       <div className="run-stack">
-        <BodyEvolutionCard records={evolutionRecords} />
         <section className="card" aria-labelledby="run-priority">
           <h3 id="run-priority">Nächste Priorität</h3>
           <p>{priority.reason}</p>
@@ -492,6 +491,10 @@ export function GenerationalRunView({
             <li>Preisradar: keine Live-Quelle angebunden. Einkaufspreis ist keine Marge.</li>
           </ul>
         </details>
+        <details className="card">
+          <summary>Körperentwicklung</summary>
+          <BodyEvolutionCard records={evolutionRecords} />
+        </details>
       </div>
     </LifeOsPage>
   )
@@ -511,7 +514,7 @@ function TaskForm({ apply }: { apply: Apply }) {
   const [minutes, setMinutes] = useState('25')
   const [energy, setEnergy] = useState<TaskEnergy>('okay')
   const [result, setResult] = useState('')
-  const [kind, setKind] = useState<TaskKind>('revenue')
+  const [kind, setKind] = useState<TaskKind>('general')
   const [due, setDue] = useState('')
   return (
     <form
@@ -535,6 +538,8 @@ function TaskForm({ apply }: { apply: Apply }) {
       <Field label="Aufgabe">
         <input value={title} onChange={event => setTitle(event.target.value)} />
       </Field>
+      <details>
+        <summary>Weitere Angaben</summary>
       <Field label="Nächster Schritt">
         <input value={nextStep} onChange={event => setNextStep(event.target.value)} />
       </Field>
@@ -553,6 +558,7 @@ function TaskForm({ apply }: { apply: Apply }) {
       </Field>
       <Field label="Art">
         <select value={kind} onChange={event => setKind(event.target.value as TaskKind)}>
+          <option value="general">Allgemein</option>
           <option value="revenue">Umsatz</option>
           <option value="support">Unterstützung</option>
           <option value="anchor">Anker</option>
@@ -563,7 +569,8 @@ function TaskForm({ apply }: { apply: Apply }) {
       <Field label="Termin, optional">
         <input type="date" value={due} onChange={event => setDue(event.target.value)} />
       </Field>
-      <button type="submit" className="secondary-button">Aufgabe speichern</button>
+      </details>
+      <button type="submit" disabled={!title.trim()} className="secondary-button">Aufgabe speichern</button>
     </form>
   )
 }

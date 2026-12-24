@@ -709,7 +709,7 @@ export function CaptureSheet({
             {step === 'adjust-details' && 'Details'}
             {step === 'adjust-more' && 'Optionen'}
             {step === 'saved' && 'Gespeichert'}
-            {(step === 'input' || step === 'saving') && 'Jo AI'}
+            {(step === 'input' || step === 'saving') && 'Erfassen'}
           </p>
           <button
             type="button"
@@ -789,7 +789,7 @@ export function CaptureSheet({
                 )}
                 <div>
                   <dt>Ziel</dt>
-                  <dd>{lifeArea ? LIFE_AREA_LABELS[lifeArea] : 'Heute / Inbox'}</dd>
+                  <dd>{lifeArea ? LIFE_AREA_LABELS[lifeArea] : 'Heute / Eingang'}</dd>
                 </div>
               </dl>
               {extraCount > 0 && (
@@ -959,7 +959,7 @@ export function CaptureSheet({
                 className="primary-button capture-sheet__primary"
                 disabled={step === 'processing' || step === 'saving' || (step === 'input' && !raw.trim() && !url.trim() && !fileName)}
               >
-                {step === 'input' ? documentText ? 'In Inbox speichern' : <><Sparkles size={16} /> Weiter</> : primaryLabel}
+                {step === 'input' ? documentText ? 'Im Eingang speichern' : <><Sparkles size={16} /> Weiter</> : primaryLabel}
               </button>
             )}
           </div>

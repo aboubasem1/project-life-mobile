@@ -24,24 +24,14 @@ export type DeviceSurfaceSpec = {
   placement: SurfacePlacement
 }
 
-const DESKTOP_SURFACES: readonly DeviceSurfaceSpec[] = [
-  { id: 'overview', label: 'Übersicht', placement: 'primary' },
-  { id: 'knowledge', label: 'Wissen', placement: 'primary' },
-  { id: 'arrangement', label: 'Anordnung', placement: 'primary' },
-  { id: 'files', label: 'Dateien', placement: 'primary' },
-  { id: 'settings', label: 'Einstellungen', placement: 'primary' },
-  { id: 'tracking', label: 'Heute', placement: 'secondary' },
-  { id: 'run', label: 'Run', placement: 'secondary' },
-]
-
-const PHONE_SURFACES: readonly DeviceSurfaceSpec[] = [
+const SURFACES: readonly DeviceSurfaceSpec[] = [
   { id: 'tracking', label: 'Heute', placement: 'primary' },
-  { id: 'overview', label: 'Übersicht', placement: 'secondary' },
-  { id: 'knowledge', label: 'Wissen', placement: 'secondary' },
-  { id: 'arrangement', label: 'Anordnung', placement: 'secondary' },
-  { id: 'files', label: 'Dateien', placement: 'secondary' },
-  { id: 'settings', label: 'Einstellungen', placement: 'secondary' },
+  { id: 'files', label: 'Eingang', placement: 'primary' },
+  { id: 'arrangement', label: 'Planung', placement: 'primary' },
+  { id: 'knowledge', label: 'Wissen', placement: 'primary' },
+  { id: 'overview', label: 'Rückblick', placement: 'secondary' },
   { id: 'run', label: 'Run', placement: 'secondary' },
+  { id: 'settings', label: 'Einstellungen', placement: 'secondary' },
 ]
 
 export function deviceRoleFromWidth(width: number): DeviceRole {
@@ -56,9 +46,8 @@ export function readDeviceRole(): DeviceRole {
 export function surfacesFor(role: DeviceRole): readonly DeviceSurfaceSpec[] {
   switch (role) {
     case 'desktop':
-      return DESKTOP_SURFACES
     case 'phone':
-      return PHONE_SURFACES
+      return SURFACES
     default: {
       const _exhaustive: never = role
       return _exhaustive
@@ -73,7 +62,6 @@ export function surfacesByPlacement(role: DeviceRole, placement: SurfacePlacemen
 export function homeView(role: DeviceRole): AppView {
   switch (role) {
     case 'desktop':
-      return 'progress'
     case 'phone':
       return 'today'
     default: {
@@ -97,7 +85,7 @@ export function devicePushesSnapshots(role: DeviceRole): boolean {
   }
 }
 
-/** Phone opens on the morning ritual. Desktop opens on the overview. */
+/** Phone opens on the morning ritual. Desktop opens the ritual on request. */
 export function surfaceOpensMorningGate(role: DeviceRole): boolean {
   switch (role) {
     case 'phone':

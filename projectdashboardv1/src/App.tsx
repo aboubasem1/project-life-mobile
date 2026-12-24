@@ -41,7 +41,6 @@ import {
   FolderOpen,
   Home,
   LayoutGrid,
-  Mic,
   Leaf,
   Moon,
   MoreHorizontal,
@@ -1553,6 +1552,10 @@ function Workshop({ close }: { close: () => void }) {
         <IconButton label="Schließen" onClick={close}><X size={18} /></IconButton>
       </div>
       <div style={{ display:'grid', gap:12, gridTemplateColumns:'minmax(0,1fr)' }}>
+        <h3>CoolPod 55</h3>
+        <a className="secondary-button" href="/coolpod-messkarte.html" target="_blank" rel="noopener noreferrer">Passprobe</a>
+        <a className="secondary-button" href="/coolpod-messkarte.html#cold" target="_blank" rel="noopener noreferrer">Kühlvergleich</a>
+        <details open={Boolean(studio)}><summary>Druckstudio</summary>
         <strong>Werkform · Druckstudio</strong>
         <p>Aufträge und Dateien bleiben im geschützten Studio. Die Verknüpfung gilt für diesen Browser.</p>
         {editing ? (
@@ -1570,10 +1573,8 @@ function Workshop({ close }: { close: () => void }) {
           </>
         )}
         {notice && <p role="status">{notice}</p>}
+        </details>
         <MarketRadar />
-        <strong>CoolPod 55</strong>
-        <a className="secondary-button" href="/coolpod-messkarte.html" target="_blank" rel="noopener noreferrer">Passprobe</a>
-        <a className="secondary-button" href="/coolpod-messkarte.html#cold" target="_blank" rel="noopener noreferrer">Kühlvergleich</a>
       </div>
     </dialog>
   )
@@ -1749,6 +1750,18 @@ function App() {
     : reviewStep && ritualSteps.includes(reviewStep)
       ? reviewStep
       : ritualNext
+  const settledSteps = [...completedRitualSteps({ progress: ritualProgress, entry, config: settings.morningRitual }), ...ritualProgress.skipped]
+  const resumeMorning = () => {
+    setGateBypass(false)
+    const nextIndex = ritualSteps.findIndex(id => !settledSteps.includes(id))
+    if (nextIndex < 0) {
+      setGatePreview(false)
+      setGateFinale(true)
+      return
+    }
+    setPreviewIndex(nextIndex)
+    setGatePreview(true)
+  }
   const ritualPhase = ritualNext ? morningRitualPhase(ritualNext) : null
   const showMorningGate = splashPhase === 'done'
     && !gateBypass
@@ -2552,6 +2565,10 @@ function App() {
       setSettingsOpen(true)
       return
     }
+    if (surface === 'arrangement') {
+      navigateLabDataSection('todos')
+      return
+    }
     const next = viewForSurface(surface)
     if (next) navigateTo(next)
   }
@@ -3103,7 +3120,7 @@ function App() {
         case 'capture': {
           if (action.text?.trim()) {
             lifeOs.captureQuick(action.text.trim())
-            showToast('Capture in Inbox')
+            showToast('Im Eingang gespeichert')
           }
           navigateTo('inbox')
           if (!action.text?.trim()) openUniversalCapture()
@@ -3174,9 +3191,9 @@ function App() {
             )
           })}
         </nav>
-        <nav className="sidebar-nav" aria-label="Einträge">
-          <span className="nav-group-label">Einträge</span>
-          {surfacesByPlacement('desktop', 'secondary').map(surface => {
+        <nav className="sidebar-nav" aria-label="Mehr">
+          <span className="nav-group-label">Mehr</span>
+          {surfacesByPlacement('desktop', 'secondary').filter(surface => surface.id !== 'settings').map(surface => {
             const Icon = SURFACE_ICONS[surface.id]
             const target = viewForSurface(surface.id)
             return (
@@ -3202,13 +3219,13 @@ function App() {
         <div className="sidebar-status">
           <div className="sidebar-status__top">
             <span>Heute</span>
-            <strong>{score}%</strong>
+            <strong>{entries.some(item => item.date === today) ? `${score}%` : '—'}</strong>
           </div>
           <div className="mini-progress" aria-hidden="true">
             <span style={{ width: `${score}%` }} />
           </div>
           <p>
-            {completedAnchors} von {anchors.length} {plural(anchors.length, 'Anker', 'Ankern')} erledigt
+            {anchors.length ? `${completedAnchors} von ${anchors.length} Ankern erledigt` : 'Keine Anker geplant'}
           </p>
         </div>
 
@@ -3293,25 +3310,12 @@ function App() {
               ritualEnabled={settings.morningGateEnabled}
               ritualSkipped={gateSkipped}
               ritualSteps={ritualSteps}
-              ritualDoneSteps={completedRitualSteps({
-                progress: ritualProgress,
-                entry,
-                config: settings.morningRitual,
-              })}
+              ritualDoneSteps={settledSteps}
               onOpenRoutineMode={() => setRoutineSelectorOpen(true)}
               syncLabel={storageStatusLabel(syncStatus, isOnline, Boolean(deviceSyncCreds))}
               syncStatus={syncStatus}
               ritualLock={ritualHeuteLock === 'todos' ? 'todos' : null}
-              onReopenMorningGate={() => {
-                const done = completedRitualSteps({
-                  progress: ritualProgress,
-                  entry,
-                  config: settings.morningRitual,
-                })
-                const nextIndex = ritualSteps.findIndex(id => !done.includes(id))
-                setGatePreview(true)
-                setPreviewIndex(nextIndex >= 0 ? nextIndex : Math.max(0, ritualSteps.length - 1))
-              }}
+              onReopenMorningGate={resumeMorning}
               onOpenEveningGate={() => setEveningGateOpen(true)}
               dailyEvents={dailyEvents}
               onUndoDailyEvent={undoDailyEvent}
@@ -3819,27 +3823,16 @@ function App() {
         </main>
 
         <nav className="mobile-nav" aria-label="Mobile Navigation">
-          <button
-            type="button"
-            className={view === 'today' ? 'mobile-nav__item is-active' : 'mobile-nav__item'}
-            aria-current={view === 'today' ? 'page' : undefined}
-            onClick={() => navigateTo('today')}
-          >
-            <Home size={20} />
-            <span>Heute</span>
-          </button>
-          <button
-            type="button"
-            className="mobile-nav__item mobile-nav__capture"
-            aria-label="Mit Jo AI erfassen"
-            onClick={() => openUniversalCapture()}
-          >
-            <span className="mobile-nav__capture-icon" aria-hidden="true">
-              <Mic size={20} />
-              <Sparkles className="mobile-nav__capture-spark" size={10} />
-            </span>
-            <span>Jo AI</span>
-          </button>
+          {surfacesByPlacement('phone', 'primary').map(surface => {
+            const Icon = SURFACE_ICONS[surface.id]
+            const active = viewForSurface(surface.id) === view
+            return (
+              <button type="button" key={surface.id} className={active ? 'mobile-nav__item is-active' : 'mobile-nav__item'}
+                aria-current={active ? 'page' : undefined} onClick={() => openSurface(surface.id)}>
+                <Icon size={20} /><span>{surface.label}</span>
+              </button>
+            )
+          })}
           <button
             type="button"
             className={phoneMoreActive ? 'mobile-nav__item is-active' : 'mobile-nav__item'}
@@ -3895,7 +3888,7 @@ function App() {
           </div>
         )}
 
-        {role === 'phone' && view !== 'dashboardPlus' && view !== 'today' && view !== 'checkin' && view !== 'plan' && view !== 'progress' && view !== 'run' && !showMorningGate && (
+        {role === 'phone' && view !== 'inbox' && view !== 'knowledge' && view !== 'dashboardPlus' && view !== 'today' && view !== 'checkin' && view !== 'plan' && view !== 'progress' && view !== 'run' && !showMorningGate && (
           <button type="button" className="fab" onClick={() => openUniversalCapture()} aria-label="Schnell hinzufügen">
             <Plus size={22} />
           </button>
@@ -3963,14 +3956,7 @@ function App() {
           onClose={() => setRoutineSelectorOpen(false)}
           onSelectMorning={() => {
             setRoutineSelectorOpen(false)
-            const done = completedRitualSteps({
-              progress: ritualProgress,
-              entry,
-              config: settings.morningRitual,
-            })
-            const nextIndex = ritualSteps.findIndex(id => !done.includes(id))
-            setGatePreview(true)
-            setPreviewIndex(nextIndex >= 0 ? nextIndex : Math.max(0, ritualSteps.length - 1))
+            resumeMorning()
           }}
           onSelectEvening={() => {
             setRoutineSelectorOpen(false)
@@ -4729,17 +4715,13 @@ function App() {
           }}
           canBack={(gatePreview ? previewIndex : (ritualStep ? ritualSteps.indexOf(ritualStep) : 0)) > 0}
           onExit={() => {
-            if (gatePreview) {
-              setGatePreview(false)
-              setPreviewIndex(0)
-              return
-            }
+            setGatePreview(false)
             setGateBypass(true)
             setGateFinale(false)
             setReviewStep(null)
           }}
           onOpenSettings={() => setSettingsOpen(true)}
-          onClosePreview={gatePreview ? () => setGatePreview(false) : undefined}
+          onClosePreview={gatePreview ? () => { setGatePreview(false); setGateBypass(true) } : undefined}
           onStartDay={() => {
             setGateFinale(false)
             setGatePreview(false)
@@ -5177,7 +5159,7 @@ function TodayView({
         )}
       </header>
 
-      {!overviewOpen && runHint && (
+      {!overviewOpen && runHint && !(ritualEnabled && !ritualSkipped && ritualCount.remaining > 0) && (
         <section className="card" aria-labelledby="run-now">
           <h3 id="run-now">Generational Run</h3>
           <p>{runHint.reason}</p>
@@ -6165,16 +6147,17 @@ function ProgressView({
     const entry = entries.find(item => item.date === date) ?? createDefaultEntry(date)
     return { date, score: clampNumber(calculateScore(entry, scoreGoals), 0, 100), entry }
   })
-  const scoredSeven = lastSeven.filter(item => !item.entry.dayShield)
+  const recordedDates = new Set(entries.filter(item => !item.dayShield).map(item => item.date))
+  const scoredSeven = lastSeven.filter(item => recordedDates.has(item.date))
   const average = scoredSeven.length === 0
     ? 0
     : Math.round(scoredSeven.reduce((sum, item) => sum + item.score, 0) / scoredSeven.length)
-  const best = Math.max(...lastSeven.map(item => item.score))
-  const previousSeven = Array.from({ length: 7 }, (_, index) => addDays(today, index - 13)).map(date => {
+  const best = Math.max(0, ...scoredSeven.map(item => item.score))
+  const previousSeven = Array.from({ length: 7 }, (_, index) => addDays(today, index - 13)).filter(date => recordedDates.has(date)).map(date => {
     const entry = entries.find(item => item.date === date) ?? createDefaultEntry(date)
     return clampNumber(calculateScore(entry, scoreGoals), 0, 100)
   })
-  const previousAverage = Math.round(previousSeven.reduce((sum, value) => sum + value, 0) / previousSeven.length)
+  const previousAverage = previousSeven.length === 0 ? 0 : Math.round(previousSeven.reduce((sum, value) => sum + value, 0) / previousSeven.length)
   const weekDelta = average - previousAverage
   const insights = buildWeekInsights(entries, today)
 
@@ -6268,8 +6251,8 @@ function ProgressView({
         <div className="kpi-card kpi-card--trend">
           <span>Wochenschnitt</span>
           <div className="kpi-card__value-row">
-            <strong>{average}%</strong>
-            {weekDelta !== 0 && (
+            <strong>{scoredSeven.length ? `${average}%` : '—'}</strong>
+            {scoredSeven.length > 0 && previousSeven.length > 0 && weekDelta !== 0 && (
               <span className={weekDelta > 0 ? 'trend-chip trend-chip--up' : 'trend-chip trend-chip--down'}>
                 {weekDelta > 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
                 {Math.abs(weekDelta)}%
@@ -6277,11 +6260,11 @@ function ProgressView({
             )}
           </div>
           <div className="kpi-progress" aria-hidden="true"><span style={{ width: `${average}%` }} /></div>
-          <small>vs. Vorwoche {previousAverage}%</small>
+          <small>{previousSeven.length ? `Vorwoche ${previousAverage}%` : 'Keine Einträge in der Vorwoche'}</small>
         </div>
         <div className="kpi-card">
           <span>Bester Tag</span>
-          <strong>{best}%</strong>
+          <strong>{scoredSeven.length ? `${best}%` : '—'}</strong>
           <div className="kpi-progress" aria-hidden="true"><span style={{ width: `${best}%` }} /></div>
           <small>diese Woche</small>
         </div>
@@ -6302,7 +6285,7 @@ function ProgressView({
           title="Weekly Review"
         />
         <p className="field-hint" style={{ marginTop: -8, marginBottom: 12 }}>
-          {review.weekLabel} · Schnitt {review.averageScore}%
+          {review.weekLabel} · {scoredSeven.length ? `Schnitt ${average}%` : 'Noch keine Einträge'}
           {review.bestScore > 0 ? ` · Best ${review.bestDay} (${review.bestScore}%)` : ''}
         </p>
         <div className="weekly-review-grid">
@@ -6371,7 +6354,8 @@ function ProgressView({
       <section className="card">
         <SectionTitle eyebrow="Stärke" title="Habit Strength" />
         <div className="strength-list">
-          {strengthStats.map(item => {
+          {entries.length === 0 && <p>Noch keine Einträge</p>}
+          {entries.length > 0 && strengthStats.map(item => {
             const Icon = item.icon
             return (
               <button

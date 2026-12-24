@@ -749,7 +749,7 @@ export function searchLifeOs(state: LifeOsState, query: string, extra?: {
   }
   for (const item of inboxCaptures(state)) {
     if (hay(item.title, item.raw, item.body, areaLabel(item.lifeArea)).includes(q)) {
-      hits.push({ id: item.id, kind: 'capture', title: item.title, snippet: 'Inbox' })
+      hits.push({ id: item.id, kind: 'capture', title: item.title, snippet: 'Eingang' })
     }
   }
   return hits.slice(0, 40)

@@ -13,7 +13,7 @@ type Command = {
 
 const COMMANDS: Command[] = [
   { id: 'capture', title: 'Neu erfassen', hint: 'Capture', action: 'capture' },
-  { id: 'inbox', title: 'Inbox öffnen', hint: 'Organisieren', view: 'inbox' },
+  { id: 'inbox', title: 'Eingang öffnen', hint: 'Organisieren', view: 'inbox' },
   { id: 'knowledge', title: 'Wissen', hint: 'Knowledge', view: 'knowledge' },
   { id: 'decisions', title: 'Entscheidungen', hint: 'Decision Journal', view: 'decisions' },
   { id: 'reviews', title: 'Reviews', hint: 'Daily bis Yearly', view: 'reviews' },

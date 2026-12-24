@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Archive, Inbox, Trash2 } from 'lucide-react'
+import { Archive, Trash2 } from 'lucide-react'
 import {
   CAPTURE_TARGET_LABELS,
   type Capture,
@@ -70,15 +70,14 @@ export function InboxView({
   return (
     <LifeOsPage
       eyebrow="Organisieren"
-      title="Inbox"
+      title="Eingang"
       action={<button type="button" className="small-button" onClick={onCapture}>Erfassen</button>}
     >
       {items.length === 0 ? (
         <section className="card">
           <LifeOsEmpty
-            title="Inbox ist leer"
+            title="Eingang ist leer"
             text="Erst erfassen, später sortieren. Cmd/Ctrl+K oder Erfassen."
-            action={<button type="button" className="secondary-button" onClick={onCapture}><Inbox size={15} /> Capture</button>}
           />
         </section>
       ) : (
@@ -101,7 +100,7 @@ export function InboxView({
           </section>
           {selected && (
             <section className="card">
-              <span className="eyebrow">Capture</span>
+              <span className="eyebrow">Eintrag</span>
               <h3 className="lifeos-detail-title">{selected.title}</h3>
               {review && (review.amounts.length > 0 || review.dates.length > 0) && (
                 <div className="lifeos-decision-preview" style={{ overflowWrap: 'anywhere' }}>

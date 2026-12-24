@@ -15,7 +15,7 @@ describe('progress hub routes', () => {
     expect(isProgressHubView('today')).toBe(false)
     expect(VIEW_LABELS.plan).toBe('Lab · Plan')
     expect(VIEW_LABELS.checkin).toBe('Lab')
-    expect(VIEW_LABELS.progress).toBe('Lab')
+    expect(VIEW_LABELS.progress).toBe('Rückblick')
     expect(hashFromView('progress')).toBe('#/lab')
     expect(viewFromHash('#/verlauf')).toBe('progress')
     expect(viewFromHash('#/lab')).toBe('progress')

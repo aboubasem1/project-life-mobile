@@ -23,40 +23,12 @@ describe('device role', () => {
     expect(deviceRoleFromWidth(1280)).toBe('desktop')
   })
 
-  it('lands the desktop on the overview and keeps tracking secondary', () => {
-    expect(homeView('desktop')).toBe('progress')
-    expect(surfaceOpensMorningGate('desktop')).toBe(false)
-    expect(devicePushesSnapshots('desktop')).toBe(false)
-    expect(ids('desktop', 'primary')).toEqual([
-      'overview',
-      'knowledge',
-      'arrangement',
-      'files',
-      'settings',
-    ])
-    expect(ids('desktop', 'secondary')).toEqual(['tracking', 'run'])
-    expect(surfacesByPlacement('desktop', 'primary').map(surface => surface.label)).toEqual([
-      'Übersicht',
-      'Wissen',
-      'Anordnung',
-      'Dateien',
-      'Einstellungen',
-    ])
-  })
-
-  it('lands the phone on tracking and keeps the desk surfaces secondary', () => {
-    expect(homeView('phone')).toBe('today')
-    expect(surfaceOpensMorningGate('phone')).toBe(true)
-    expect(devicePushesSnapshots('phone')).toBe(true)
-    expect(ids('phone', 'primary')).toEqual(['tracking'])
-    expect(ids('phone', 'secondary')).toEqual([
-      'overview',
-      'knowledge',
-      'arrangement',
-      'files',
-      'settings',
-      'run',
-    ])
+  it.each(['desktop', 'phone'] as const)('opens Today and keeps the core destinations visible on %s', role => {
+    expect(homeView(role)).toBe('today')
+    expect(surfaceOpensMorningGate(role)).toBe(role === 'phone')
+    expect(devicePushesSnapshots(role)).toBe(role === 'phone')
+    expect(ids(role, 'primary')).toEqual(['tracking', 'files', 'arrangement', 'knowledge'])
+    expect(ids(role, 'secondary')).toEqual(['overview', 'run', 'settings'])
   })
 
   it('maps surfaces onto the existing views', () => {
@@ -70,9 +42,9 @@ describe('device role', () => {
   })
 
   it('uses the role only when the address has no explicit view', () => {
-    expect(resolveLaunchView('desktop', '')).toBe('progress')
-    expect(resolveLaunchView('desktop', '#')).toBe('progress')
-    expect(resolveLaunchView('desktop', '#/')).toBe('progress')
+    expect(resolveLaunchView('desktop', '')).toBe('today')
+    expect(resolveLaunchView('desktop', '#')).toBe('today')
+    expect(resolveLaunchView('desktop', '#/')).toBe('today')
     expect(resolveLaunchView('phone', '')).toBe('today')
     expect(resolveLaunchView('phone', '/')).toBe('today')
     expect(resolveLaunchView('desktop', '#/heute')).toBe('today')

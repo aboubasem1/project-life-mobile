@@ -391,7 +391,7 @@ export type GoalLike = {
 }
 
 export const CAPTURE_TARGET_LABELS: Record<CaptureTargetType, string> = {
-  inbox: 'Inbox',
+  inbox: 'Eingang',
   task: 'Aufgabe',
   note: 'Notiz',
   knowledge: 'Wissen',

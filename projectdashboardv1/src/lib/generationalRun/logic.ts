@@ -247,7 +247,7 @@ function withProject(items: PortfolioItem[]): PortfolioItem[] {
 function normalizeTask(raw: unknown): RunTask | null {
   const item = asRecord(raw)
   if (!item || typeof item.id !== 'string' || !item.id) return null
-  const kind = oneOf(item.kind, ['revenue', 'support', 'anchor', 'appointment', 'prescribed'] as const, 'support')
+  const kind = oneOf(item.kind, ['general', 'revenue', 'support', 'anchor', 'appointment', 'prescribed'] as const, 'support')
   const minutes = asNullableNumber(item.minutes)
   return {
     id: item.id,
@@ -1503,6 +1503,7 @@ export function patchRequirement(run: GenerationalRunState, id: string, active: 
 
 export function taskKindLabel(kind: TaskKind): string {
   switch (kind) {
+    case 'general': return 'Allgemein'
     case 'revenue': return 'Umsatz'
     case 'support': return 'Unterstützung'
     case 'anchor': return 'Anker'
