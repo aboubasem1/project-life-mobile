@@ -3,7 +3,7 @@ import { accessLifetime, makeAvenkinToken } from '../projectdashboardv1/src/lib/
 import { getRoom } from './sync-store.js'
 import { applyInboundHook } from './hook-core.js'
 
-const versions = ['2025-11-25', '2025-06-18', '2025-03-26']
+const versions = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
 const serverInfo = { name: 'lifeos-avenkin', version: '1.0.0' }
 const day = { type: 'string', description: 'today or tomorrow in Europe/Berlin, or YYYY-MM-DD' }
 const tools = [
