@@ -644,6 +644,37 @@ export function saveLifeOsState(state: LifeOsState, origin: 'user' | 'sync' = 'u
   return ok
 }
 
+// Restore only a verified preview. Never seed over unreadable storage or save an empty placeholder.
+export function restoreMemoryCopy(item: KnowledgeItem): string | null {
+  let id: string
+  try {
+    const storage = browserStorage()
+    if (!storage) return null
+    const raw = storage.getItem(LIFE_OS_KEY)
+    const current: LifeOsState = raw === null ? emptyLifeOsState() : JSON.parse(raw)
+    if (current?.version !== LIFE_OS_STORE_VERSION || !Array.isArray(current.knowledge) ||
+      !Array.isArray(current.events)) return null
+    id = createId()
+    if (id === item.id || current.knowledge.some(entry => entry.id === id)) return null
+    const now = nowIso()
+    const copy = { ...item, id, createdAt: now, updatedAt: now }
+    const event: DomainEvent = {
+      id: createId(), type: 'knowledge.created', entityKind: 'knowledge', entityId: id,
+      payload: {}, createdAt: now,
+    }
+    const next = JSON.stringify({
+      ...current, knowledge: [copy, ...current.knowledge],
+      events: [...current.events, event].slice(-MAX_EVENTS),
+    })
+    if (storage.getItem(LIFE_OS_KEY) !== raw) return null
+    storage.setItem(LIFE_OS_KEY, next)
+  } catch {
+    return null
+  }
+  notifyLifeOsChanged('user')
+  return id
+}
+
 export function patchLifeOsState(updater: (current: LifeOsState) => LifeOsState): LifeOsState {
   const next = normalizeLifeOsState(updater(loadLifeOsState()))
   saveLifeOsState(next)

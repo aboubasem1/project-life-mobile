@@ -19,11 +19,12 @@ import {
   type KnowledgeTabId,
 } from '../../lib/routing'
 import { exportMemory, readMemory, maxMemoryBytes } from '../../lib/lifeos/memory'
+import { restoreMemoryCopy } from '../../lib/lifeos/store'
 import { LifeOsEmpty, LifeOsPage } from './lifeosUi'
 import { KnowledgeDetailView } from './KnowledgeDetailView'
 import { ReelImportPanel } from './ReelImportPanel'
 
-function MemoryPanel({ items, restore }: { items: KnowledgeItem[]; restore: (item: KnowledgeItem) => void }) {
+function MemoryPanel({ items, restore }: { items: KnowledgeItem[]; restore: (id: string) => void }) {
   const [id, select] = useState('')
   const [candidate, preview] = useState<KnowledgeItem>()
   const [message, report] = useState('')
@@ -76,7 +77,15 @@ function MemoryPanel({ items, restore }: { items: KnowledgeItem[]; restore: (ite
       {candidate && <>
         <strong>{candidate.title} · {formatDate(candidate.updatedAt)}</strong>
         <p>Die Kopie wird wie ein neuer Eintrag synchronisiert.</p>
-        <button type="button" className="secondary-button" disabled={busy} onClick={() => {preview(undefined); restore(candidate)}}>Als Kopie wiederherstellen</button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={() => {
+          const savedId = restoreMemoryCopy(candidate)
+          if (!savedId) {
+            report('Kopie nicht gespeichert. Gerätespeicher und lokalen Datenstand prüfen. Die Vorschau bleibt geöffnet.')
+            return
+          }
+          preview(undefined)
+          restore(savedId)
+        }}>Als Kopie wiederherstellen</button>
       </>}
     </div>
   </details>
@@ -386,12 +395,7 @@ export function KnowledgeView({
       }
     >
       <div className="knowledge-library">
-        <MemoryPanel items={filtered} restore={item => {
-          const id = onCreate()
-          const now = new Date().toISOString()
-          onChange(id, { ...item, id, createdAt: now, updatedAt: now })
-          openDetail(id)
-        }} />
+        <MemoryPanel items={filtered} restore={id => openDetail(id)} />
         <label className="text-field knowledge-library__search">
           <span className="sr-only">Wissen durchsuchen</span>
           <Search size={16} aria-hidden />
