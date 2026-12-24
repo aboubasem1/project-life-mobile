@@ -27,6 +27,14 @@ jobs:
       - run: npx tsc -p tsconfig.server.json --pretty false
       - run: npm test
       - run: npm run build
+      - name: Test offline document import at mobile widths
+        working-directory: .
+        run: |
+          python3 -m venv "$RUNNER_TEMP/mobile-tests"
+          source "$RUNNER_TEMP/mobile-tests/bin/activate"
+          pip install playwright==1.62.0
+          python -m playwright install chromium --only-shell
+          python tools/mobile_document_check.py projectdashboardv1/dist
       - run: npm run build:server
       - name: Build production container images
         working-directory: .

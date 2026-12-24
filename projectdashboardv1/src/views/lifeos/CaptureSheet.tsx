@@ -150,6 +150,7 @@ export function CaptureSheet({
     audioRef?: string
     transcriptId?: string
     decisionPreview?: CaptureDecisionPreview
+    documentImport?: boolean
     applyConfirmedDecisions?: boolean
     captureMode?: 'default' | 'shopping' | 'stock' | 'med-log' | 'goal' | 'finance' | 'list'
   }) => void | Promise<void>
@@ -313,8 +314,9 @@ export function CaptureSheet({
         lifeArea,
         source: audioRef ? 'voice' : 'quick_add',
         audioRef,
-        decisionPreview: filtered,
-        applyConfirmedDecisions: Boolean(options?.applyConfirmed && filtered?.items.length),
+        documentImport: documentText,
+        decisionPreview: documentText ? undefined : filtered,
+        applyConfirmedDecisions: Boolean(!documentText && options?.applyConfirmed && filtered?.items.length),
         captureMode,
       })
       setStep('saved')
@@ -579,12 +581,13 @@ export function CaptureSheet({
     setStep('processing')
     try {
       if (file.size > maxDocumentBytes) throw Error()
-      const content = readDocumentText(file.name, await file.text())
+      const bytes = await file.arrayBuffer()
+      const content = readDocumentText(file.name, new TextDecoder('utf-8', { fatal: true }).decode(bytes))
       setRaw(content)
       setDocumentText(true)
       setPreview(undefined)
     } catch {
-      setError('Bitte TXT, Markdown oder Docling-JSON mit Text verwenden (max. 512 KB und 30.000 Zeichen).')
+      setError('Bitte TXT, Markdown oder Docling-JSON mit gültigem UTF-8-Text verwenden (max. 512 KB und 30.000 Zeichen).')
     } finally {
       setStep('input')
     }

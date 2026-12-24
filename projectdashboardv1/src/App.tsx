@@ -2620,6 +2620,7 @@ function App() {
     audioRef?: string
     transcriptId?: string
     decisionPreview?: ReturnType<typeof previewFromBatch>
+    documentImport?: boolean
     applyConfirmedDecisions?: boolean
     captureMode?: 'default' | 'shopping' | 'stock' | 'med-log' | 'goal' | 'finance' | 'list'
   }, openInbox = true) => {
@@ -2803,7 +2804,8 @@ function App() {
         }
       }
 
-      const batch = confirmedBatch || input.decisionPreview
+      // Imported text is untrusted content, never a command or a decision request.
+      const batch = input.documentImport || confirmedBatch || input.decisionPreview
         ? null
         : await decideCaptureInput({
           id: classified.id,
@@ -4040,7 +4042,7 @@ function App() {
           }}
           onCapture={input => {
             // Don't steal a confirmed Capture save into Adaptive Core CHANGE.
-            if (!input.applyConfirmedDecisions && !input.decisionPreview) {
+            if (!input.documentImport && !input.applyConfirmedDecisions && !input.decisionPreview) {
               const changeSession = tryOpenSystemChange(input.raw, settings)
               if (changeSession) {
                 setJoChangeSession(changeSession)
