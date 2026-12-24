@@ -1,3 +1,4 @@
+import { MarketRadar } from './views/MarketRadar'
 import {
   useEffect,
   useRef,
@@ -1569,6 +1570,7 @@ function Workshop({ close }: { close: () => void }) {
           </>
         )}
         {notice && <p role="status">{notice}</p>}
+        <MarketRadar />
         <strong>CoolPod 55</strong>
         <a className="secondary-button" href="/coolpod-messkarte.html" target="_blank" rel="noopener noreferrer">Passprobe</a>
         <a className="secondary-button" href="/coolpod-messkarte.html#cold" target="_blank" rel="noopener noreferrer">Kühlvergleich</a>
