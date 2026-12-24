@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { writeFile, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { readMemory, exportMemory } from '../projectdashboardv1/src/lib/lifeos/memory.ts'
 const date = new Date().toISOString()
@@ -18,7 +19,17 @@ try {
   const path = join(dir,name)
   await writeFile(path,text,{mode:0o600})
   const input = ['initialize','tools/list','tools/call','tools/call','tools/call','resources/read'].map((method,id)=>JSON.stringify({jsonrpc:'2.0',method,id,params:{name:id===4?'write':'memory_search',arguments:{query:id===3?'absent':'Messung'}}})).join('\n')+'\n'
-  const run = spawnSync(process.execPath,['--experimental-strip-types','tools/memory-mcp.mjs',path],{input,encoding:'utf8'})
+  const start = (...files) => spawnSync(process.execPath,
+    ['--experimental-strip-types',fileURLToPath(new URL('./memory-mcp.mjs', import.meta.url)),...files],{input,encoding:'utf8',timeout:4000})
+  const damaged = join(dir,'damaged.md')
+  await writeFile(damaged,text.replace('Versuch','Fehler'),{mode:0o600})
+  for (const files of [[],[path,damaged]]) {
+    const rejected = start(...files)
+    assert.equal(rejected.status,1)
+    assert.equal(rejected.stdout,'')
+    assert(!rejected.stderr.includes('Kühltest'))
+  }
+  const run = start(path)
   assert.equal(run.status,0,run.stderr)
   const out = run.stdout.trim().split('\n').map(l=>JSON.parse(l))
   assert.equal(out[0].result.protocolVersion,'2025-06-18')
