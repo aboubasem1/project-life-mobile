@@ -11,6 +11,7 @@ import {
   type LifeAreaKey,
 } from '../../lib/lifeos'
 import type { CaptureDecisionPreview, CaptureDecisionPreviewItem } from '../../lib/lifeos/types'
+import { maxDocumentBytes, readDocumentText, reviewDocument } from '../../lib/lifeos/documentReview'
 import { uploadLifeOsFile } from '../../lib/objectStorage'
 
 const TARGETS: CaptureTargetType[] = ['task', 'note', 'knowledge', 'goal', 'event', 'decision', 'reference', 'inbox']
@@ -154,6 +155,7 @@ export function CaptureSheet({
   }) => void | Promise<void>
 }) {
   const titleId = useId()
+  const [documentText, setDocumentText] = useState(false)
   const [raw, setRaw] = useState(initialRaw)
   const [url, setUrl] = useState('')
   const [showLink, setShowLink] = useState(false)
@@ -330,6 +332,10 @@ export function CaptureSheet({
   const runDecide = async (content: string, source: 'quick_add' | 'voice') => {
     if (!content.trim()) {
       setError('Schreib kurz, was du festhalten willst.')
+      return
+    }
+    if (documentText) {
+      await commit({ classifyAs: 'inbox' })
       return
     }
     if (captureMode !== 'default') {
@@ -566,6 +572,24 @@ export function CaptureSheet({
     }
   }
 
+  const review = documentText ? reviewDocument(raw) : null
+  const importText = async (file?: File) => {
+    if (!file) return
+    setError('')
+    setStep('processing')
+    try {
+      if (file.size > maxDocumentBytes) throw Error()
+      const content = readDocumentText(file.name, await file.text())
+      setRaw(content)
+      setDocumentText(true)
+      setPreview(undefined)
+    } catch {
+      setError('Bitte TXT, Markdown oder Docling-JSON mit Text verwenden (max. 512 KB und 30.000 Zeichen).')
+    } finally {
+      setStep('input')
+    }
+  }
+
   const clock = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
   const canGoBack = step !== 'input' && step !== 'processing' && step !== 'saving' && step !== 'saved'
 
@@ -698,6 +722,21 @@ export function CaptureSheet({
         <div className="capture-sheet__body" key={step}>
           {step === 'input' && (
             <>
+              {captureMode === 'default' && !raw && !fileName && !url && !audioRef && !documentText && (
+                <label className="text-field" style={{ minWidth: 0 }}>
+                  <span>Text importieren · TXT, Markdown oder Docling-JSON</span>
+                  <input type="file" accept=".txt,.md,.json" style={{ width: '100%', minHeight: 44 }}
+                    onChange={event => void importText(event.currentTarget.files?.[0])} />
+                </label>
+              )}
+              {review && (
+                <div role="status" style={{ overflowWrap: 'anywhere' }}>
+                  <strong>{review.kind} · Text prüfen</strong>
+                  <p className="field-hint">{[...review.amounts, ...review.dates].join(' · ') || 'Keine Beträge oder Fristen erkannt.'}</p>
+                  <p className="field-hint">Nur Text wird gespeichert und ggf. synchronisiert. Tabellen im JSON fehlen. Keine automatische Fristübernahme.</p>
+                  <button type="button" className="small-button" onClick={() => { setRaw(''); setDocumentText(false) }}>Import verwerfen</button>
+                </div>
+              )}
               <textarea
                 ref={inputRef}
                 className="capture-sheet__input"
@@ -888,7 +927,7 @@ export function CaptureSheet({
 
         {step !== 'recording' && step !== 'saved' && (
           <div className="capture-sheet__actions">
-            {step === 'input' && (
+            {step === 'input' && !documentText && (
               <button
                 type="button"
                 className="capture-sheet__secondary"
@@ -917,7 +956,7 @@ export function CaptureSheet({
                 className="primary-button capture-sheet__primary"
                 disabled={step === 'processing' || step === 'saving' || (step === 'input' && !raw.trim() && !url.trim() && !fileName)}
               >
-                {step === 'input' ? <><Sparkles size={16} /> Weiter</> : primaryLabel}
+                {step === 'input' ? documentText ? 'In Inbox speichern' : <><Sparkles size={16} /> Weiter</> : primaryLabel}
               </button>
             )}
           </div>
