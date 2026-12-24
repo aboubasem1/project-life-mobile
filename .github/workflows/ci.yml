@@ -20,6 +20,9 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             projectdashboardv1/package-lock.json
+      - name: Test public health monitor
+        working-directory: .
+        run: node --test tools/lifeos-monitor.test.mjs
       - run: npm ci
         working-directory: .
       - run: npm ci

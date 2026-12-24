@@ -254,3 +254,22 @@ jobs:
             "$OVH_USER@$OVH_HOST" \
             "LIFEOS_DEPLOY_ROOT='$OVH_DEPLOY_PATH' sh -s -- '$GITHUB_SHA'" \
             < infrastructure/scripts/remote-deploy.sh
+
+  public-check:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check public LifeOS API and web assets
+        run: |
+          for attempt in 1 2 3; do
+            if node tools/lifeos-monitor.mjs; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then sleep 10; fi
+          done
+          exit 1
