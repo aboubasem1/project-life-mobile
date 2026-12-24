@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { readPartStock, netDemand, compareOrders, demandUnit, cents, decodeOffers, radarKey, rankOffers, units, validOffer, type Offer } from '../lib/marketRadar'
+import { purchaseBudget, type MaterialPlans, type MaterialPlan, readPartStock, netDemand, compareOrders, demandUnit, cents, decodeOffers, radarKey, rankOffers, units, validOffer, type Offer } from '../lib/marketRadar'
 
 const money = new Intl.NumberFormat('de-DE', { style:'currency', currency:'EUR', maximumFractionDigits:4 })
 const field = { width:'100%', minWidth:0, minHeight:44, fontSize:16, boxSizing:'border-box' as const }
@@ -10,10 +10,15 @@ function read() {
   return { raw, offers:decodeOffers(raw) }
 }
 
-function OrderComparison({ group }: { group: ReturnType<typeof rankOffers>[number] }) {
-  const [input, setInput] = useState('')
+function OrderComparison({ group, plan, update }: {
+  group: ReturnType<typeof rankOffers>[number]
+  plan?: MaterialPlan
+  update: (patch: Partial<MaterialPlan>) => void
+}) {
+  const { input = '', stock = '' } = plan ?? {}
+  const setInput = (value: string) => update({ input: value })
+  const setStock = (value: string) => update({ stock: value })
   const unit = demandUnit(group)
-  const [stock, setStock] = useState('')
   const [preview, setPreview] = useState<ReturnType<typeof readPartStock> | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -78,6 +83,9 @@ export function MarketRadar() {
   const [state, setState] = useState(() => { try { return read() } catch { return null } })
   const [notice, setNotice] = useState('')
   const [remove, setRemove] = useState('')
+  const [plans, setPlans] = useState<MaterialPlans>({})
+  const groups = rankOffers(state?.offers ?? [])
+  const budget = purchaseBudget(groups, plans)
   function save(offers: Offer[]) {
     try {
       if (!state || localStorage.getItem(radarKey) !== state.raw) {
@@ -87,6 +95,8 @@ export function MarketRadar() {
       const raw = JSON.stringify(offers)
       localStorage.setItem(radarKey, raw)
       setState({ raw, offers })
+      const active = new Set(rankOffers(offers).map(group => group.key))
+      setPlans(current => Object.fromEntries(Object.entries(current).filter(([key]) => active.has(key))))
       setRemove('')
       return true
     } catch {
@@ -132,9 +142,20 @@ export function MarketRadar() {
           <button type="submit" className="primary-button">Angebot speichern</button>
         </form>
         <span role="status">{notice}</span>
-        {rankOffers(state.offers).map(group => <section key={JSON.stringify([group.product,group.unit])} style={grid}>
+        {!budget ? <p role="status">Einkaufsbudget offen · Bitte Bedarf und Bestand prüfen.</p> :
+          budget.lines.length + budget.covered > 0 && <aside aria-label="Einkaufsbudget" style={grid}>
+            <strong>Geplanter Einkauf · {money.format(budget.total / 100)}</strong>
+            <span>{budget.packs} Packungen · davon Versand {money.format(budget.shipping / 100)}</span>
+            <span>Aus Bestand gedeckte Positionen · {budget.covered}</span>
+            {budget.lines.map(({ key, offer, packs, total }) =>
+              <div key={key}>{offer.product} · {offer.shop} · {packs} × {offer.quantity.toLocaleString('de-DE')} {offer.unit} · {money.format(total / 100)}</div>)}
+            <small>Nur Positionen mit Bedarf. Je Material das günstigste erfasste Angebot, Versand separat je Position. Gilt bis zum Schließen der Werkstatt.</small>
+          </aside>}
+        {groups.map(group => <section key={group.key} style={grid}>
           <strong>{group.product}</strong>
-          <OrderComparison group={group} />
+          <OrderComparison group={group} plan={plans[group.key]} update={patch =>
+            setPlans(current => ({ ...current, [group.key]: { ...(current[group.key] ?? { input:'', stock:'' }), ...patch } }))
+          } />
           <span>Preis pro {group.unit} bei einer Packung</span>
           {group.entries.map(({offer,rate}) => <div key={offer.id} style={{ borderTop:'1px solid var(--border, #8885)', paddingTop:8 }}>
             <strong>{offer.shop} · {money.format(rate)}/{group.unit}</strong>

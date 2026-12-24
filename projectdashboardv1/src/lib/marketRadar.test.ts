@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { netDemand, readPartStock, compareOrders, demandUnit, cents, decodeOffers, rankOffers, validOffer, type Offer } from './marketRadar'
+import { purchaseBudget, netDemand, readPartStock, compareOrders, demandUnit, cents, decodeOffers, rankOffers, validOffer, type Offer } from './marketRadar'
 
 const sample: Offer = { id:'1', product:'Resin', shop:'A', quantity:500, unit:'g', price:1200, shipping:400, date:'2026-12-24' }
 
@@ -63,4 +63,28 @@ test('imports only compatible unallocated InvenTree stock, excluding variants', 
   }
   const [paper] = rankOffers([{...sample,unit:'Blatt'}])
   expect(netDemand(paper, '10', '1.5')).toBeNull()
+})
+
+test('budgets separate orders including shipping and deducts stock before ranking', () => {
+  const groups = rankOffers([sample, { ...sample, id:'2', shop:'B', unit:'kg', quantity:1, price:2699, shipping:0 },
+    { ...sample, id:'3', product:'Papier', quantity:25, unit:'Blatt', price:500, shipping:200 }])
+  const plans = {
+    [groups[0].key]: { input:'1000', stock:'500' },
+    [groups[1].key]: { input:'60', stock:'10' },
+  }
+  expect(purchaseBudget(groups, plans)).toMatchObject({total:2800, shipping:600, packs:3, covered:0})
+  plans[groups[0].key].stock = '1000'
+  expect(purchaseBudget(groups, plans)).toMatchObject({total:1200, shipping:200, packs:2, covered:1})
+  plans[groups[0].key].input = '0'
+  expect(purchaseBudget(groups, plans)).toBeNull()
+  plans[groups[0].key].input = ''
+  expect(purchaseBudget(groups, plans)?.total).toBe(1200)
+})
+
+test('normalizes product keys and separates incompatible units', () => {
+  const groups = rankOffers([sample, { ...sample, id:'2', unit:'ml' }])
+  expect(groups[0].key).toBe(rankOffers([{ ...sample, product:' RESIN ' }])[0].key)
+  const plan = { [groups[0].key]: { input:'500', stock:'500' } }
+  expect(purchaseBudget(groups, plan)).toEqual({lines:[], covered:1, packs:0, shipping:0, total:0})
+  expect(purchaseBudget(groups.slice(1), plan)?.covered).toBe(0)
 })

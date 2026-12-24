@@ -34,12 +34,12 @@ export function decodeOffers(raw: string | null): Offer[] {
 }
 
 export function rankOffers(offers: Offer[]) {
-  const groups = new Map<string, { product: string, unit: string, entries: { offer: Offer, rate: number }[] }>()
+  const groups = new Map<string, { key: string, product: string, unit: string, entries: { offer: Offer, rate: number }[] }>()
   for (const offer of offers) {
     const unit = offer.unit === 'g' ? 'kg' : offer.unit === 'ml' ? 'l' : offer.unit
     const key = JSON.stringify([offer.product.trim().toLocaleLowerCase('de-DE'), unit])
     const rate = (offer.price + offer.shipping) * (unit === offer.unit ? 1 : 1000) / offer.quantity / 100
-    if (!groups.has(key)) groups.set(key, { product: offer.product, unit, entries: [] })
+    if (!groups.has(key)) groups.set(key, { key, product: offer.product, unit, entries: [] })
     groups.get(key)!.entries.push({ offer, rate })
   }
   for (const group of groups.values()) group.entries.sort((a,b) => a.rate - b.rate)
@@ -103,4 +103,33 @@ export function compareOrders(group: OfferGroup, input: string) {
   })
   if (orders.some(order => !Number.isSafeInteger(order.total) || order.total > 1e14)) return null
   return orders.sort((a, b) => a.total - b.total || a.surplus - b.surplus)
+}
+
+export type MaterialPlan = { input: string, stock: string }
+export type MaterialPlans = Record<string, MaterialPlan>
+
+export function purchaseBudget(groups: OfferGroup[], plans: MaterialPlans) {
+  const lines = []
+  let shipping = 0
+  let total = 0
+  let covered = 0
+  let packs = 0
+  for (const group of groups) {
+    const plan = plans[group.key]
+    if (!plan?.input) continue
+    const net = netDemand(group, plan.input, plan.stock)
+    if (!net) return null
+    if (net.missing === 0) {
+      covered++
+      continue
+    }
+    const best = compareOrders(group, String(net.missing))?.[0]
+    if (!best) return null
+    total += best.total
+    shipping += best.offer.shipping
+    packs += best.packs
+    if (!Number.isSafeInteger(total) || total > 1e14) return null
+    lines.push({ key: group.key, ...best })
+  }
+  return { lines, covered, packs, shipping, total }
 }
