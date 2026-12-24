@@ -18,6 +18,7 @@ import { analyzeReelFrames, analyzeReelTranscript, translateTranscriptToGerman, 
 import { enqueueReelJob, enqueueReelJobWithQuery, reelWorkerEnabled, reelWorkerStatus, roomJobCounts, startReelWorker } from './reel-jobs.js'
 import { triageReelWithJev } from './reel-jev.js'
 import { extractReelAudio, extractReelFrames, probeVideoDurationMs } from './reel-media.js'
+import { analyzeCreativeCuts, creativeAnalysisEnabled } from './creative-cuts.js'
 import { buildKnowledgeDraft, bulkItemDecision, normalizeLifeAreas, pipelineStage, publishBlockReason, type KnowledgePublishDraft } from './reel-policy.js'
 import { rememberPublishedKnowledge } from './knowledge-index.js'
 import { sanitizeJsonValue } from './json-text.js'
@@ -160,6 +161,7 @@ function reelJson(row: ReelRow): Record<string, unknown> {
     transcriptProvider: row.transcript_provider,
     transcriptModel: row.transcript_model,
     transcriptSegments: transcriptSegmentsOf(analysis),
+    creativeCuts: analysis.creativeCuts ?? null,
     onScreenText: typeof analysis.onScreenText === 'string' ? analysis.onScreenText : '',
     transcriptDe: typeof analysis.transcriptDe === 'string' ? analysis.transcriptDe : '',
     transcriptDeWasAlreadyGerman: analysis.transcriptDeWasAlreadyGerman === true,
@@ -520,6 +522,8 @@ export async function runReelPipeline(input: {
           ...(onScreenText.trim() ? ['ocr'] as const : []),
           ...(visualInterpretation.trim() ? ['vision'] as const : []),
         ]
+        const creativeCuts = creativeAnalysisEnabled() ? await analyzeCreativeCuts(videoPath) : null
+        await assertJobOwner(input.jobId, input.workerId)
         const analysisComplete = Boolean(transcript) && (ocrStatus === 'done' || ocrStatus === 'skipped')
         await databaseQuery(`
           UPDATE lifeos_reels SET status = 'EXTRACTED', transcript = $3, transcript_provider = $4,
@@ -539,6 +543,7 @@ export async function runReelPipeline(input: {
           coverageLimited,
           analysisComplete,
           visionMeta,
+          ...(creativeCuts ? { creativeCuts } : {}),
           ...(transcriptSegments.length > 0 ? { transcriptSegments } : {}),
         })])
         current = await findReel(input.roomId, input.reelId)
