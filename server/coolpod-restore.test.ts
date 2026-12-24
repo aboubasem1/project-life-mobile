@@ -3,22 +3,26 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 
-function card() {
+function card(saved: Record<string,string> = {}, blocked = false) {
   const html = readFileSync(new URL('../projectdashboardv1/public/coolpod-messkarte.html',import.meta.url),'utf8')
   const script = html.split('<script>')[1].split('</script>')[0]
   const noop = () => {}
   const field = () => ({ value:'', textContent:'', setAttribute:noop, addEventListener:noop })
   const fields = (n:number) => Array.from({length:n},field)
   const fit = fields(4), cold = fields(14)
-  type Control = ReturnType<typeof field> & { onchange:(event:unknown)=>Promise<void> }
+  type Control = ReturnType<typeof field> & { onclick:()=>void; onchange:(event:unknown)=>Promise<void> }
   const controls = new Map<string,Control>()
   const getElementById = (id:string) => {
-    if(!controls.has(id)) controls.set(id,Object.assign(field(),{append:noop,querySelectorAll:()=>fields(5),onchange:async()=>{}}))
+    if(!controls.has(id)) controls.set(id,Object.assign(field(),{onclick:noop,append:noop,querySelectorAll:()=>fields(5),onchange:async()=>{}}))
     return controls.get(id)!
   }
   let approved=false, prompt=''
   const writes:string[]=[]
-  const localStorage = {getItem:noop,setItem:(key:string,data:string)=>writes.push(data),removeItem:()=>assert.fail()}
+  const localStorage = {
+    getItem:(key:string)=>saved[key] ?? null,
+    setItem:(key:string,data:string)=>{if(blocked) throw Error('quota');writes.push(data)},
+    removeItem:()=>{if(blocked) throw Error('blocked');writes.push('removed')},
+  }
   const document = {getElementById,createElement:field,querySelector:field,querySelectorAll:(s:string)=>s.startsWith('#cold')?cold:fit}
   runInNewContext(script,{document,localStorage,setInterval:noop,confirm:(msg:string)=>{prompt=msg;return approved}})
   return {fit,cold,getElementById,writes,approve:(value:boolean)=>{approved=value},resetPrompt:()=>{prompt=""},lastPrompt:()=>prompt}
@@ -74,5 +78,45 @@ it('weights synthetic readings by elapsed minutes and withholds incomplete compa
     const msg=summary(edited)
     assert.match(msg,pattern)
     assert.doesNotMatch(msg,/Mittel/)
+  }
+})
+
+it('loads existing synthetic drafts without writing and preserves them on failed import or reset', async () => {
+  const fitSchema='coolpod55-v04-fit-mm'
+  const coldSchema='coolpod55-v04-temperature-v1'
+  const saved={
+    [fitSchema]:JSON.stringify({schema:fitSchema,mm:['51','51','52','52']}),
+    [coldSchema]:JSON.stringify({schema:coldSchema,start:100000,values:['20','10','40','2','5','5','6','8','','','','','','']}),
+  }
+  const writable=card(saved)
+  assert.deepEqual(writable.writes,[])
+  writable.getElementById('coldReset').onclick()
+  assert.deepEqual(writable.writes,[])
+  writable.approve(true)
+  writable.getElementById('coldReset').onclick()
+  assert.equal(writable.cold.every(f=>f.value===''),true)
+  assert.equal(writable.getElementById('startClock').textContent,'Stoppuhr starten')
+  assert.equal(writable.fit[0].value,'51')
+  writable.getElementById('reset').onclick()
+  assert.equal(writable.fit.every(f=>f.value===''),true)
+  assert.deepEqual(writable.writes,['removed','removed'])
+  const {fit,cold,approve,getElementById}=card(saved,true)
+  approve(true)
+  const before=()=>[...fit,...cold].map(f=>f.value)
+  const original=before()
+  assert.equal(fit[0].value,'51')
+  assert.equal(cold[0].value,'20')
+  for(const [id,reset,status,data] of [
+    ['file','reset','status',{schema:fitSchema,mm:['50','50','52','52']}],
+    ['coldFile','coldReset','coldStatus',{schema:coldSchema,start:null,values:['22','10','40','2','5','5','6','8','','','','','','']}]
+  ] as const){
+    const raw=JSON.stringify(data)
+    await getElementById(id).onchange({target:{files:[{size:raw.length,text:async()=>raw}]}})
+    assert.deepEqual(before(),original)
+    assert.match(getElementById(status).textContent,/unverändert/)
+    getElementById(reset).onclick()
+    assert.deepEqual(before(),original)
+    assert.match(getElementById(status).textContent,/unverändert/)
+    assert.equal(getElementById('startClock').textContent,'Stoppuhr läuft')
   }
 })
