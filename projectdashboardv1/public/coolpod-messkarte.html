@@ -77,7 +77,7 @@ button,.load { line-height:1.3; font-family:inherit; font-size:14px; font-weight
 <p id="status" role="status">Für einen Gerätewechsel Datei sichern und auf dem anderen Gerät öffnen.</p>
 <div class="fields">
 <button id="save">Datei sichern</button>
-<label class="load">Datei öffnen<input id="file" type="file" accept=".json,application/json"></label>
+<label class="load">Datei prüfen<input id="file" type="file" accept=".json,application/json"></label>
 <button id="print">PDF / Drucken</button>
 <button id="reset">Neue Messung</button>
 </div>
@@ -100,7 +100,7 @@ button,.load { line-height:1.3; font-family:inherit; font-size:14px; font-weight
 <p id="coldStatus" role="status">Dieser Test wird getrennt von der Passprobe gespeichert.</p>
 <div class="fields controls">
 <button id="coldSave">Test sichern</button>
-<label class="load">Test öffnen<input id="coldFile" type="file" accept=".json,application/json"></label>
+<label class="load">Test prüfen<input id="coldFile" type="file" accept=".json,application/json"></label>
 <button id="coldPrint">PDF / Drucken</button>
 <button id="coldReset">Neuer Kühltest</button>
 </div>
@@ -161,7 +161,7 @@ calculate()
 try{
   const saved=localStorage.getItem(schema)
   if(saved){apply(decode(saved));message('Lokaler Entwurf wiederhergestellt.')}
-}catch{message('Entwurf nicht verfügbar. Sicherungsdatei öffnen oder neu messen.')}
+}catch{message('Entwurf nicht verfügbar. Sicherungsdatei prüfen oder neu messen.')}
 byId('save').onclick=()=>{
   if(!calculate()||!values().some(Boolean))return message('Mindestens einen gültigen Messwert eingeben und Fehler korrigieren.')
   const link=document.createElement('a')
@@ -178,7 +178,11 @@ byId('file').onchange=async e=>{
     if(file.size>4096)throw Error()
     const mm=decode(await file.text())
     if(!mm.some(Boolean))throw Error()
-    if(replaceAllowed())apply(mm)
+    if(mm.every((v,i)=>v===fields[i].value))return message('Sicherung geprüft. Alle Eingaben stimmen überein.')
+    const pair=i=>[mm[i],mm[i+1]].map(v=>v||'–').join(' / ')
+    const preview='Passprobe · 0° / 90°\nBecher außen '+pair(0)+' mm\nRing innen '+pair(2)+' mm'
+    if(confirm(preview+'\n\nDatei übernehmen und aktuelle Eingaben ersetzen?'))apply(mm)
+    else message('Datei lesbar. Eingaben unverändert.')
   }catch{message('Ungültige Messdatei. Bisherige Werte bleiben erhalten.')}
 }
 byId('reset').onclick=()=>{if(replaceAllowed())apply(['','','',''])}
@@ -266,6 +270,7 @@ byId('print').onclick=()=>window.print()
  byId('coldReset').onclick=()=>{if(allow())applyTest({values:inputs.map(()=>''),start:null})}
  byId('coldPrint').onclick=()=>window.print()
  byId('coldSave').onclick=()=>{
+   if(start!==null&&start>Date.now())return status('Gerätezeit vor dem Sichern prüfen. Die Startzeit liegt in der Zukunft.')
    if(!draw()||(!val().some(Boolean)&&start===null))return status('Bitte zuerst gültige Werte eintragen.')
    const link=document.createElement('a')
    link.href=URL.createObjectURL(new Blob([serialize()],{type:'application/json'}))
@@ -279,12 +284,18 @@ byId('print').onclick=()=>window.print()
    try{
      if(file.size>4096)throw Error()
      const d=decodeTest(await file.text())
-     if(allow())applyTest(d)
+     if(d.start===start&&d.values.every((v,i)=>v===inputs[i].value))return status('Sicherung geprüft. Alle Eingaben und die Startzeit stimmen überein.')
+     const stamp=d.start===null?'Ohne Startzeit':new Date(d.start).toLocaleString('de-DE')
+     const pairs=minutes.map((m,i)=>m+' min · '+(d.values[4+i*2]||'–')+' / '+(d.values[5+i*2]||'–'))
+     const conditions=['Raum °C','PCM g','Wasser g','Vorkühlung h'].map((name,i)=>name+' '+(d.values[i]||'–'))
+     const preview=[stamp,...conditions,'Pod / freie Probe in °C',...pairs].join('\n')
+     if(confirm(preview+'\n\nKühltest und Stoppuhr durch Datei ersetzen?'))applyTest(d)
+     else status('Datei lesbar. Kühltest und Stoppuhr unverändert.')
    }catch{status('Ungültige Testdatei. Bisherige Werte bleiben erhalten.')}
  }
  draw();clock();setInterval(clock,1000)
  try{const saved=localStorage.getItem(key);if(saved)applyTest(decodeTest(saved))}
- catch{status('Gespeicherter Test nicht verfügbar. Sicherungsdatei öffnen.')}
+ catch{status('Gespeicherter Test nicht verfügbar. Sicherungsdatei prüfen.')}
 })()
 </script>
 </body>
