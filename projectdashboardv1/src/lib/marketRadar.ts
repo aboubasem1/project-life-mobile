@@ -52,13 +52,48 @@ export function demandUnit(group: OfferGroup) {
   return group.unit === 'kg' ? 'g' : group.unit === 'l' ? 'ml' : group.unit
 }
 
-// Compare one offer per order. Integer thousandths avoid rounding up exact multiples.
-export function compareOrders(group: OfferGroup, input: string) {
+function quantityTicks(group: OfferGroup, input: string, allowZero: boolean) {
   const clean = input.trim().replace(',', '.')
   const amount = Number(clean)
-  if (!/^\d{1,7}(\.\d{1,3})?$/.test(clean) || amount <= 0 || amount > 1000000 ||
+  if (!/^\d{1,7}(\.\d{1,3})?$/.test(clean) || (!allowZero && amount === 0) || amount > 1000000 ||
       (['Blatt', 'Stück'].includes(group.unit) && !Number.isInteger(amount))) return null
-  const required = Math.round(amount * 1000)
+  return Math.round(amount * 1000)
+}
+
+export function netDemand(group: OfferGroup, input: string, stock: string) {
+  const demand = quantityTicks(group, input, false)
+  const available = quantityTicks(group, stock || '0', true)
+  if (demand === null || available === null) return null
+  return { missing: Math.max(0, demand - available) / 1000, remaining: Math.max(0, available - demand) / 1000 }
+}
+
+// Read a single InvenTree Part snapshot. Never infer availability from gross stock.
+export function readPartStock(group: OfferGroup, raw: string) {
+  const part = JSON.parse(raw)
+  if (!Number.isSafeInteger(part?.pk) || part.pk < 1 || typeof part.name !== 'string' ||
+      part.name.trim().toLocaleLowerCase('de-DE') !== group.product.trim().toLocaleLowerCase('de-DE') ||
+      part.is_template === true || Number(part.variant_stock ?? 0) !== 0) {
+    throw Error('Einzelteil und Produktname prüfen.')
+  }
+  const unit = demandUnit(group)
+  const factor = part.units === unit ? 1 :
+    (unit === 'g' && part.units === 'kg') || (unit === 'ml' && part.units === 'l') ? 1000 : 0
+  const value = part.unallocated_stock
+  if (!factor || !['number', 'string'].includes(typeof value) || !/^\d+(?:\.\d+)?$/.test(String(value))) {
+    throw Error('Einheit oder freier Bestand fehlt.')
+  }
+  const amount = Number(value) * factor
+  const rounded = Math.round(amount * 1000) / 1000
+  if (Math.abs(rounded - amount) > 1e-9 || quantityTicks(group, String(rounded), true) === null) {
+    throw Error('Bestand außerhalb des gültigen Bereichs.')
+  }
+  return { id: Number(part.pk), amount: rounded }
+}
+
+// Compare one offer per order. Integer thousandths avoid rounding up exact multiples.
+export function compareOrders(group: OfferGroup, input: string) {
+  const required = quantityTicks(group, input, false)
+  if (required === null) return null
   const orders = group.entries.map(({ offer }) => {
     const factor = offer.unit === 'kg' || offer.unit === 'l' ? 1000 : 1
     const size = Math.round(offer.quantity * 1000) * factor

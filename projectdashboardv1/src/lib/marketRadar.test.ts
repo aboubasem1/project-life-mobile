@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { compareOrders, demandUnit, cents, decodeOffers, rankOffers, validOffer, type Offer } from './marketRadar'
+import { netDemand, readPartStock, compareOrders, demandUnit, cents, decodeOffers, rankOffers, validOffer, type Offer } from './marketRadar'
 
 const sample: Offer = { id:'1', product:'Resin', shop:'A', quantity:500, unit:'g', price:1200, shipping:400, date:'2026-12-24' }
 
@@ -42,4 +42,25 @@ test('resolves equal totals using the lower surplus without changing stored pric
   expect(compareOrders(group, '450')?.[0].offer.id).toBe('2')
   expect(group.entries[0].offer.quantity).toBe(750)
   expect(compareOrders(rankOffers([{...sample, quantity:0.001, price:999999999}])[0], '1000000')).toBeNull()
+})
+
+test('subtracts available stock in thousandths and avoids orders for covered demand', () => {
+  const [group] = rankOffers([sample])
+  expect(netDemand(group,'0,3','0,1')).toEqual({ missing:0.2, remaining:0 })
+  expect(netDemand(group,'1000','1200')).toEqual({ missing:0, remaining:200 })
+  expect(netDemand(group,'1000','1000')?.missing).toBe(0)
+  expect(netDemand(group,'1000','-1')).toBeNull()
+  expect(netDemand(group,'1000','')?.missing).toBe(1000)
+})
+
+test('imports only compatible unallocated InvenTree stock, excluding variants', () => {
+  const [group] = rankOffers([sample])
+  const part = { pk:4, name:'Resin', units:'kg', unallocated_stock:'0.500', in_stock:10 }
+  expect(readPartStock(group, JSON.stringify(part))).toEqual({ id:4, amount:500 })
+  for (const change of [{name:'Other'}, {units:'ml'}, {variant_stock:1}, {is_template:true},
+    {unallocated_stock:null}, {unallocated_stock:undefined}, {unallocated_stock:-1}, {unallocated_stock:0.0000005}]) {
+    expect(() => readPartStock(group, JSON.stringify({...part, ...change}))).toThrow()
+  }
+  const [paper] = rankOffers([{...sample,unit:'Blatt'}])
+  expect(netDemand(paper, '10', '1.5')).toBeNull()
 })
