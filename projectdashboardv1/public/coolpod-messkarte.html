@@ -96,7 +96,7 @@ button,.load { line-height:1.3; font-family:inherit; font-size:14px; font-weight
 <p id="elapsed">Zeitpunkte ab Testbeginn. Bitte zusätzlich einen Wecker stellen.</p>
 <div id="readings"><b>Min.</b><b>Pod °C</b><b>Frei °C</b><b style="text-align:right">Δ °C</b></div>
 <p id="summary" aria-live="polite"></p>
-<p>Δ = freie Probe minus CoolPod. Ein positiver Wert bedeutet, dass die Probe im CoolPod kälter ist.</p>
+<p>Δ = freie Probe minus CoolPod. Ein positiver Wert bedeutet, dass die Probe im CoolPod kälter ist. Der Mittelwert schätzt den Unterschied über zwei Stunden anhand der angegebenen Messzeiten. Zwischen den Messpunkten wird ein linearer Verlauf angenommen.</p>
 <p id="coldStatus" role="status">Dieser Test wird getrennt von der Passprobe gespeichert.</p>
 <div class="fields controls">
 <button id="coldSave">Test sichern</button>
@@ -232,8 +232,23 @@ byId('print').onclick=()=>window.print()
    let msg=count+' von 5 Messpaaren erfasst.'
    if(data.some(Number.isNaN))msg='Eingabe prüfen. Maximal zwei Nachkommastellen, positive Massen und Temperaturen von −50 bis 100 °C.'
    else if(diff[0]!==null && diff[0]!==0)msg+=' Starttemperaturen weichen ab. Für einen direkten Vergleich mit gleichen Werten neu starten.'
-   else if(count===5)msg+=' Nach 120 Minuten war die Probe im Pod '+(diff[4]===0?'gleich warm.':format(Math.abs(diff[4]))+' °C '+(diff[4]>0?'kälter.':'wärmer.'))
-   if(count===5 && data.slice(0,4).includes(null))msg+=' Versuchsbedingungen ergänzen.'
+   else if(count<minutes.length){
+     const i=diff.indexOf(null)
+     const missing=data[4+i*2]===null?(data[5+i*2]===null?'beide Temperaturen':'Pod-Temperatur'):'Temperatur der freien Probe'
+     msg+=' Offen bei '+minutes[i]+' min · '+missing+'.'
+   }else{
+     const labels=['Raumtemperatur','PCM-Masse','Wassermasse','Vorkühlzeit']
+     const missing=labels.filter((_,i)=>data[i]===null)
+     if(missing.length)msg+=' Bitte ergänzen · '+missing.join(', ')+'.'
+     else{
+       // Integrate the signed temperature gap on the uneven measurement grid.
+       let twiceArea=0
+       for(let i=1;i<minutes.length;i++)twiceArea+=(diff[i-1]+diff[i])*(minutes[i]-minutes[i-1])
+       const mean=twiceArea/(2*minutes[minutes.length-1])
+       const describe=n=>n===0?'gleich warm':(Math.abs(n)<1?'unter 0,01':format(Math.abs(n)))+' °C '+(n>0?'kälter':'wärmer')
+       msg+=' Nach 120 min war die Probe im Pod '+describe(diff[4])+'. Über 2 h war sie im zeitgewichteten Mittel '+describe(mean)+'.'
+     }
+   }
    byId('summary').textContent=msg
    return !data.some(Number.isNaN)
  }

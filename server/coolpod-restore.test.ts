@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 
-it('checks synthetic fit and cooling backups without overwriting a live draft', async () => {
+function card() {
   const html = readFileSync(new URL('../projectdashboardv1/public/coolpod-messkarte.html',import.meta.url),'utf8')
   const script = html.split('<script>')[1].split('</script>')[0]
   const noop = () => {}
@@ -21,30 +21,58 @@ it('checks synthetic fit and cooling backups without overwriting a live draft', 
   const localStorage = {getItem:noop,setItem:(key:string,data:string)=>writes.push(data),removeItem:()=>assert.fail()}
   const document = {getElementById,createElement:field,querySelector:field,querySelectorAll:(s:string)=>s.startsWith('#cold')?cold:fit}
   runInNewContext(script,{document,localStorage,setInterval:noop,confirm:(msg:string)=>{prompt=msg;return approved}})
+  return {fit,cold,getElementById,writes,approve:(value:boolean)=>{approved=value},resetPrompt:()=>{prompt=""},lastPrompt:()=>prompt}
+}
+
+it('checks synthetic fit and cooling backups without overwriting a live draft', async () => {
+  const {fit,cold,getElementById,writes,approve,lastPrompt,resetPrompt}=card()
   for(const [id,inputs,data] of [
     ['file',fit,{schema:'coolpod55-v04-fit-mm',mm:['50,1','50','51','51']}],
     ['coldFile',cold,{schema:'coolpod55-v04-temperature-v1',start:100000,values:['20','10','40','2','5','5','6','8','','','','','','']}]
   ] as const){
     const read = async (raw:string) => {
-      prompt=''
+      resetPrompt()
       await getElementById(id).onchange({target:{files:[{size:raw.length,text:async()=>raw}]}})
     }
     inputs[0].value='23'
     const before=writes.length
     const raw=JSON.stringify(data)
-    approved=false
+    approve(false)
     await read(raw)
-    assert.match(prompt,id==='file'?/50,1/:/15 min · 6 \/ 8/)
+    assert.match(lastPrompt(),id==='file'?/50,1/:/15 min · 6 \/ 8/)
     assert.equal(inputs[0].value,'23')
     assert.equal(writes.length,before)
-    approved=true
+    approve(true)
     await read(raw)
     assert.equal(writes[before],raw)
     await read(raw)
-    assert.equal(prompt,'')
+    assert.equal(lastPrompt(),'')
     assert.match(getElementById(id==='file'?'status':'coldStatus').textContent,/stimmen überein/)
     await read(raw.slice(0,-2))
-    assert.equal(prompt,'')
+    assert.equal(lastPrompt(),'')
     assert.equal(writes.length,before+1)
+  }
+})
+
+it('weights synthetic readings by elapsed minutes and withholds incomplete comparisons', () => {
+  const {cold,getElementById}=card()
+  const summary=(values:string[])=>{
+    values.forEach((value,i)=>cold[i].value=value)
+    ;(cold[0] as typeof cold[number] & {oninput:()=>void}).oninput()
+    return getElementById('summary').textContent
+  }
+  // Only the last 60 minutes have a rising gap, from 0 to 4 degrees.
+  const values=['22','30','50','6','5','5','6','6','7','7','8','8','9','13']
+  assert.match(summary(values),/4,00 °C kälter.*Mittel 1,00 °C kälter/)
+  values[13]='5'
+  assert.match(summary(values),/4,00 °C wärmer.*Mittel 1,00 °C wärmer/)
+  values[13]='9'
+  assert.match(summary(values),/Mittel gleich warm/)
+  for(const [i,v,pattern] of [[9,'',/30 min.*freien Probe/],[0,'',/Raumtemperatur/],[4,'4',/Starttemperaturen/],[8,'101',/Eingabe prüfen/]] as const){
+    const edited=values.slice()
+    edited[i]=v
+    const msg=summary(edited)
+    assert.match(msg,pattern)
+    assert.doesNotMatch(msg,/Mittel/)
   }
 })
