@@ -35,6 +35,31 @@ def mixed_pdf(browser):
         return {"name": "mixed.md", "mimeType": "text/markdown", "buffer": data}
 
 
+def check_radar(page):
+    page.get_by_text("Marktradar · Einkauf", exact=True).click()
+    panel = page.locator("details").filter(has_text="Marktradar · Einkauf")
+    for shop, amount, unit, price, shipping in [
+        ("Nord", "500", "g", "12", "4"), ("West", "1", "kg", "26,99", "0")
+    ]:
+        for name, value in [("product","Resin"), ("shop",shop), ("quantity",amount),
+                            ("price",price), ("shipping",shipping)]:
+            panel.locator(f'input[name="{name}"]').fill(value)
+        panel.locator("select").select_option(label=unit)
+        panel.get_by_role("button", name="Angebot speichern").click()
+    entries = panel.locator("section div > strong")
+    expect(entries).to_have_count(2)
+    expect(entries.first).to_contain_text("West · 26,99")
+    expect(entries.last).to_contain_text("Nord · 32,00")
+    assert panel.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    panel.get_by_text("Angebot entfernen").first.click()
+    panel.get_by_text("Abbrechen", exact=True).click()
+    expect(entries).to_have_count(2)
+    panel.get_by_text("Angebot entfernen").first.click()
+    panel.get_by_text("Entfernen bestätigen").click()
+    expect(entries).to_have_count(1)
+    assert page.evaluate("JSON.parse(localStorage['lifeos.workshop.offers.v1'])[0].shop === 'Nord'")
+
+
 def check(browser, root, width, height, document=None):
     context = browser.new_context(viewport={"width": width, "height": height},
                                   has_touch=True, service_workers="block",
@@ -60,6 +85,10 @@ def check(browser, root, width, height, document=None):
     page.clock.set_fixed_time("2026-12-24T07:00:00Z")
     page.goto(ORIGIN, wait_until="domcontentloaded")
     page.get_by_role("button", name="Später fortsetzen").click()
+    if not document:
+        page.evaluate("location.hash = 'werkstatt='")
+        check_radar(page)
+        page.get_by_role("dialog", name="Werkstatt").get_by_role("button", name="Schließen").click()
     page.get_by_role("button", name="Mit Jo AI erfassen").click()
     picker = page.locator('input[accept*=".json"]')
     editor = page.locator(".capture-sheet__input")
