@@ -7,6 +7,7 @@ import {
   type LifeAreaKey,
 } from '../../lib/lifeos'
 import { getLifeOsFileUrl } from '../../lib/objectStorage'
+import { reviewDocument } from '../../lib/lifeos/documentReview'
 import { ChipRow, LifeAreaSelect, LifeOsEmpty, LifeOsPage } from './lifeosUi'
 
 const TARGETS: CaptureTargetType[] = ['task', 'note', 'knowledge', 'goal', 'event', 'decision', 'reference']
@@ -64,6 +65,8 @@ export function InboxView({
   const [openId, setOpenId] = useState<string | null>(items[0]?.id ?? null)
   const selected = items.find(item => item.id === openId) ?? items[0] ?? null
 
+  const review = selected ? reviewDocument(selected.raw) : null
+
   return (
     <LifeOsPage
       eyebrow="Organisieren"
@@ -100,6 +103,13 @@ export function InboxView({
             <section className="card">
               <span className="eyebrow">Capture</span>
               <h3 className="lifeos-detail-title">{selected.title}</h3>
+              {review && (review.amounts.length > 0 || review.dates.length > 0) && (
+                <div className="lifeos-decision-preview" style={{ overflowWrap: 'anywhere' }}>
+                  <strong>{review.kind} · bitte am Original prüfen</strong>
+                  {review.amounts.length > 0 && <p>Beträge · {review.amounts.join(' / ')}</p>}
+                  {review.dates.length > 0 && <p>Mögliche Fristen · {review.dates.join(' / ')}</p>}
+                </div>
+              )}
               {selected.body && <p className="lifeos-body">{selected.body}</p>}
               {selected.decisionPreview && selected.decisionPreview.items.length > 0 && (
                 <div className="lifeos-decision-preview">
