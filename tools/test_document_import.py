@@ -1,8 +1,10 @@
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
-from document_import import convert, prepare
+from document_import import convert, main, prepare
 
 
 class ImportTest(unittest.TestCase):
@@ -48,6 +50,47 @@ class ImportTest(unittest.TestCase):
                 prepare(self.source, self.folder, "hybrid")
         self.assertEqual(run.call_count, 4)
         self.assertFalse(list(self.folder.glob("*.md")))
+
+    @patch("document_import.subprocess.run")
+    def test_batch_continues_and_skips_duplicate(self, run):
+        run.return_value.stdout = b"Invoice\f"
+        other = self.folder / "other.pdf"
+        other.touch()
+        with redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err:
+            status = main([str(self.source), str(self.folder / "missing.pdf"),
+                           str(self.source), str(other), "--out", str(self.folder)])
+        self.assertEqual(status, 1)
+        self.assertIn("Datei 2", err.getvalue())
+        self.assertEqual(run.call_count, 2)
+        paths = out.getvalue().splitlines()
+        self.assertEqual(len(set(paths)), 2)
+        self.assertTrue(all(Path(path).read_text() == "Invoice" for path in paths))
+
+    def test_batch_limit_before_conversion(self):
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit) as error:
+            main([str(self.source)] * 21)
+        self.assertEqual(error.exception.code, 2)
+
+    def test_docling_batch_reuses_converter_and_rejects_partial_result(self):
+        module = Mock()
+        converter = module.DocumentConverter.return_value
+        partial, success = Mock(), Mock()
+        partial.status.value = "partial_success"
+        success.status.value = "success"
+        success.document.export_to_markdown.return_value = "# Test"
+        converter.convert.side_effect = [partial, RuntimeError("private"), success]
+        paths = [self.folder / f"{index}.pdf" for index in range(3)]
+        for path in paths:
+            path.touch()
+        with patch.dict("sys.modules", {"docling": Mock(), "docling.document_converter": module}), \
+                redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err:
+            status = main(["--engine", "docling", "--out", str(self.folder), *map(str, paths)])
+        self.assertEqual(status, 1)
+        module.DocumentConverter.assert_called_once_with()
+        partial.document.export_to_markdown.assert_not_called()
+        self.assertNotIn("private", err.getvalue())
+        self.assertEqual(list(self.folder.glob("*.md")), [Path(out.getvalue().strip())])
+        self.assertEqual(Path(out.getvalue().strip()).read_text(), "# Test")
 
     def test_unsupported(self):
         path = self.folder / "data.bin"
