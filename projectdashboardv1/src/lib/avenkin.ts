@@ -1,0 +1,11 @@
+export const accessLifetime = 7 * 86400_000
+
+// Sign locally. The MCP client receives only this short-lived capability.
+export async function makeAvenkinToken(roomId: string, deviceToken: string, read: boolean, until = Date.now() + accessLifetime) {
+  const payload = ['av1', roomId, read ? 'agenda' : 'capture', until].join('.')
+  const encoder = new TextEncoder()
+  const key = await crypto.subtle.importKey('raw', encoder.encode(deviceToken),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(payload))
+  return payload + '.' + Array.from(new Uint8Array(signature), byte => byte.toString(16).padStart(2, '0')).join('')
+}

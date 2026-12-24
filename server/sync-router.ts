@@ -1,3 +1,4 @@
+import { handleAvenkin } from './avenkin.js'
 import { applyHealthIngest } from './health-ingest-core.js'
 import { applyInboundHook, resolveInboundHookType, type InboundHook } from './hook-core.js'
 import { buildHealthStatus } from './health-status.js'
@@ -32,6 +33,8 @@ export async function handleSyncRequest(request: Request): Promise<Response> {
 
     const url = new URL(request.url)
     const pathname = url.pathname.replace(/\/$/, '')
+
+    if (pathname === '/api/integrations/avenkin/mcp') return await handleAvenkin(request)
 
     if (pathname.endsWith('/api/health/live') && (request.method === 'GET' || request.method === 'HEAD')) {
       return syncJson({ service: 'life-os', status: 'ok', ok: true })

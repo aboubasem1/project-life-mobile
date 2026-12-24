@@ -1,3 +1,5 @@
+import { loadSyncCredentials } from '../../lib/deviceSync'
+import { makeAvenkinToken } from '../../lib/avenkin'
 import { useState } from 'react'
 import {
   CONNECTOR_CATALOG,
@@ -47,6 +49,7 @@ export function IntegrationsView({
 
   return (
     <LifeOsPage eyebrow="Einstellungen" title="Integrationen">
+      <AvenkinAccess />
       <section className="card">
         <p className="lifeos-body">
           Connectoren sind die Steckdose. Externe Apps bleiben austauschbar. n8n ist optionaler Transport, nicht das Gehirn.
@@ -156,5 +159,57 @@ export function IntegrationsView({
         )}
       </section>
     </LifeOsPage>
+  )
+}
+
+function AvenkinAccess() {
+  const [agenda, setAgenda] = useState(false)
+  const [status, setStatus] = useState('')
+  const endpoint = window.location.origin + '/api/integrations/avenkin/mcp'
+
+  async function copyToken() {
+    const credentials = loadSyncCredentials()
+    if (!credentials) return setStatus('Kopple zuerst dieses Gerät über Geräte-Sync.')
+    try {
+      const token = makeAvenkinToken(credentials.roomId, credentials.deviceToken, agenda).then(value => 'Bearer ' + value)
+      // Safari requires clipboard access to start within the tap gesture.
+      if (typeof ClipboardItem !== 'undefined') {
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/plain': token.then(value => new Blob([value], { type: 'text/plain' })),
+        })])
+      } else {
+        await navigator.clipboard.writeText(await token)
+      }
+      setStatus(agenda ? 'Token mit Lesezugriff kopiert.' : 'Token nur zum Speichern kopiert.')
+    } catch {
+      setStatus('Kopieren fehlgeschlagen. Prüfe HTTPS und die Zwischenablage.')
+    }
+  }
+
+  return (
+    <section className="card">
+      <strong>Ray-Ban Meta · Avenkin</strong>
+      <p className="field-hint">In Avenkin als MCP-Server über HTTP eintragen. Der Token erlaubt sieben Tage lang das Speichern von Notizen und Tagesaufgaben.</p>
+      <code style={{ overflowWrap: 'anywhere' }}>{endpoint}</code>
+      <div className="lifeos-actions">
+        <button className="secondary-button" type="button" onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(endpoint)
+            setStatus('Serveradresse kopiert.')
+          } catch { setStatus('Bitte die Adresse oben manuell kopieren.') }
+        }}>Adresse kopieren</button>
+      </div>
+      <label className="field-hint">
+        <input type="checkbox" checked={agenda} onChange={event => {
+          setAgenda(event.target.checked)
+          setStatus('')
+        }} /> Offene Tagesaufgaben auch vorlesen lassen
+      </label>
+      <p className="field-hint">In Avenkin unter „Authorization“ als Header-Wert einfügen. „Bearer“ ist enthalten. Danach „Discover Tools“ wählen. Bereits kopierte Tokens bleiben bis zum Ablauf gültig.</p>
+      <div className="lifeos-actions">
+        <button className="secondary-button" type="button" onClick={copyToken}>Header-Wert kopieren</button>
+      </div>
+      <p role="status" className="field-hint">{status}</p>
+    </section>
   )
 }
