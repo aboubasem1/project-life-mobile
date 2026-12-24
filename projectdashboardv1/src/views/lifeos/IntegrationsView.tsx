@@ -171,7 +171,7 @@ function AvenkinAccess() {
     const credentials = loadSyncCredentials()
     if (!credentials) return setStatus('Kopple zuerst dieses Gerät über Geräte-Sync.')
     try {
-      const token = makeAvenkinToken(credentials.roomId, credentials.deviceToken, agenda)
+      const token = makeAvenkinToken(credentials.roomId, credentials.deviceToken, agenda).then(value => 'Bearer ' + value)
       // Safari requires clipboard access to start within the tap gesture.
       if (typeof ClipboardItem !== 'undefined') {
         await navigator.clipboard.write([new ClipboardItem({
@@ -205,9 +205,9 @@ function AvenkinAccess() {
           setStatus('')
         }} /> Offene Tagesaufgaben auch vorlesen lassen
       </label>
-      <p className="field-hint">Nur ins Bearer-Feld einfügen. Bereits kopierte Tokens bleiben bis zum Ablauf gültig.</p>
+      <p className="field-hint">In Avenkin unter „Authorization“ als Header-Wert einfügen. „Bearer“ ist enthalten. Danach „Discover Tools“ wählen. Bereits kopierte Tokens bleiben bis zum Ablauf gültig.</p>
       <div className="lifeos-actions">
-        <button className="secondary-button" type="button" onClick={copyToken}>Bearer-Token kopieren</button>
+        <button className="secondary-button" type="button" onClick={copyToken}>Header-Wert kopieren</button>
       </div>
       <p role="status" className="field-hint">{status}</p>
     </section>
