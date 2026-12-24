@@ -4,12 +4,12 @@ import {
   KNOWLEDGE_TYPE_LABELS,
   LIFE_AREAS,
   areaLabel,
-  rankKnowledge,
   type KnowledgeItem,
   type KnowledgeReview,
   type KnowledgeType,
   type Relation,
 } from '../../lib/lifeos'
+import { searchLibrary } from '../../lib/lifeos/knowledgeRank'
 import { listPublishedKnowledge, listReels, type KnowledgePublishDraft } from '../../lib/reels'
 import {
   knowledgeSurfaceFromHash,
@@ -263,23 +263,16 @@ export function KnowledgeView({
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name)
   }, [items])
 
-  const ranked = useMemo(
-    () => new Map(rankKnowledge(items, debouncedQuery).map(hit => [hit.id, hit.score])),
-    [items, debouncedQuery],
-  )
-
   const filtered = useMemo(() => {
     let list = items.filter(item => {
       if (topic && !item.topics.some(entry => entry.toLowerCase() === topic.toLowerCase())) return false
       if (areaFilter && item.lifeArea !== areaFilter) return false
       if (typeFilter !== 'all' && item.type !== typeFilter) return false
       if (!matchesSource(item, sourceFilter)) return false
-      if (debouncedQuery.trim() && !ranked.has(item.id)) return false
       return true
     })
-    if (sort === 'relevance' || debouncedQuery.trim()) {
-      list = [...list].sort((a, b) => (ranked.get(b.id) ?? 0) - (ranked.get(a.id) ?? 0))
-    } else if (sort === 'title') {
+    if (debouncedQuery.trim()) return searchLibrary(list, debouncedQuery)
+    if (sort === 'title') {
       list = [...list].sort((a, b) => a.title.localeCompare(b.title, 'de'))
     } else if (sort === 'oldest') {
       list = [...list].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
@@ -287,7 +280,7 @@ export function KnowledgeView({
       list = [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     }
     return list
-  }, [items, topic, areaFilter, typeFilter, sourceFilter, debouncedQuery, ranked, sort])
+  }, [items, topic, areaFilter, typeFilter, sourceFilter, debouncedQuery, sort])
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE)
@@ -410,7 +403,7 @@ export function KnowledgeView({
           <input
             value={query}
             onChange={event => setQuery(event.target.value)}
-            placeholder="Suchen in Titel, Themen, Inhalt…"
+            placeholder="Titel, Themen, Inhalt oder #Tag"
             aria-label="Wissen durchsuchen"
           />
         </label>
@@ -436,7 +429,7 @@ export function KnowledgeView({
               <option value="title">Titel</option>
             </select>
           </label>
-          <span className="knowledge-library__count">{filtered.length} Einträge</span>
+          <span className="knowledge-library__count">{filtered.length} {filtered.length === 1 ? 'Eintrag' : 'Einträge'}</span>
         </div>
 
         {showFilters && (
