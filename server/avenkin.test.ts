@@ -30,6 +30,8 @@ it('limits access by room, scope, origin and expiry', async () => {
   }
   assert.equal((await send(token, 'ping', {}, 1, 'https://other.example')).status, 403)
   assert.equal((await (await send(token, 'initialize', { protocolVersion: '2025-06-18' })).json()).result.protocolVersion, '2025-06-18')
+  const handshake = await send(token, 'initialize', { protocolVersion: '2024-11-05' }, 0)
+  assert.equal((await handshake.json()).result.protocolVersion, '2024-11-05')
   assert.equal((await send(token, 'notifications/initialized', {}, null)).status, 202)
   assert.equal((await (await send(token, 'tools/list')).json()).result.tools.length, 2)
   for (const params of [
