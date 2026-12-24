@@ -41,7 +41,7 @@ button,.load { line-height:1.3; font-family:inherit; font-size:14px; font-weight
 }
 #cold{scroll-margin:12px}
 .jump{color:inherit;text-align:center;padding:12px;background:var(--ice);border-radius:12px;font-weight:600}
-#coldFile{position:absolute;width:1px;height:1px;opacity:0;min-height:0;padding:0}
+#compareFiles,#coldFile{position:absolute;width:1px;height:1px;opacity:0;min-height:0;padding:0}
 #coldSave{color:white;background:var(--text)}
 #readings{display:grid;grid-template-columns:42px minmax(0,1fr) minmax(0,1fr) 59px;gap:8px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums}
 #readings output{text-align:right}
@@ -49,6 +49,8 @@ button,.load { line-height:1.3; font-family:inherit; font-size:14px; font-weight
   #readings{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 54px;gap:4px}
   #readings input{padding-inline:3px;font-size:16px}
 }
+#clearComparison[hidden]{display:none}
+#comparison{white-space:pre-line;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 #summary{padding:12px;border-radius:12px;background:var(--ice)}
 #coldStatus{font-size:13px}
 @media print{.jump,.controls,#coldStatus{display:none}#cold{break-before:page}}
@@ -109,6 +111,13 @@ button,.load { line-height:1.3; font-family:inherit; font-size:14px; font-weight
 <button id="coldPrint">PDF / Drucken</button>
 <button id="coldReset">Neuer Kühltest</button>
 </div>
+</section>
+<section class="controls" id="compare">
+<h2>Zwei Kühltests vergleichen</h2>
+<p>Wähle zwei vollständige JSON-Sicherungen aus. Verwende entweder zwei echte Versuche oder zwei Testdatensätze. Die Dateien enthalten keine Angabe zur Herkunft. Der laufende Versuch bleibt unverändert.</p>
+<label class="load">Zwei Dateien auswählen<input id="compareFiles" type="file" multiple accept=".json,application/json"></label>
+<output id="comparison" aria-live="polite"></output>
+<button id="clearComparison" type="button" hidden>Vergleich schließen</button>
 </section>
 </main>
 <script>
@@ -233,6 +242,11 @@ byId('print').onclick=()=>window.print()
    return n>=-5000&&n<=10000?n:NaN
  }
  const format=n=>(n/100).toFixed(2).replace('.',',')
+ function meanGap(diff){
+   let twiceArea=0
+   for(let i=1;i<minutes.length;i++)twiceArea+=(diff[i-1]+diff[i])*(minutes[i]-minutes[i-1])
+   return twiceArea/(2*minutes[minutes.length-1])
+ }
  function draw(){
    const data=val().map(parse)
    inputs.forEach((f,i)=>f.setAttribute('aria-invalid',String(Number.isNaN(data[i]))))
@@ -256,10 +270,7 @@ byId('print').onclick=()=>window.print()
      const missing=labels.filter((_,i)=>data[i]===null)
      if(missing.length)msg+=' Bitte ergänzen · '+missing.join(', ')+'.'
      else{
-       // Integrate the signed temperature gap on the uneven measurement grid.
-       let twiceArea=0
-       for(let i=1;i<minutes.length;i++)twiceArea+=(diff[i-1]+diff[i])*(minutes[i]-minutes[i-1])
-       const mean=twiceArea/(2*minutes[minutes.length-1])
+       const mean=meanGap(diff)
        const describe=n=>n===0?'gleich warm':(Math.abs(n)<1?'unter 0,01':format(Math.abs(n)))+' °C '+(n>0?'kälter':'wärmer')
        msg+=' Nach 120 min war die Probe im Pod '+describe(diff[4])+'. Über 2 h war sie im zeitgewichteten Mittel '+describe(mean)+'.'
      }
@@ -291,6 +302,40 @@ byId('print').onclick=()=>window.print()
      !(d.start===null||(Number.isSafeInteger(d.start)&&d.start>0&&d.start<=Date.now()))||
      (d.start===null&&!d.values.some(Boolean)))throw Error()
    return d
+ }
+ const comparison=byId('comparison')
+ const clear=byId('clearComparison')
+ let selection=0
+ clear.onclick=()=>{selection++;comparison.textContent='';clear.hidden=true}
+ function compareTests(files,tests){
+   const data=tests.map(test=>test.values.map(parse))
+   if(data.some(row=>row.some(v=>!Number.isFinite(v))))return 'Mindestens eine Messreihe ist unvollständig.'
+   if(data.some(row=>row[4]!==row[5]))return 'Pod und freie Probe müssen mit gleicher Temperatur starten.'
+   const [a,b]=data
+   if(tests[0].start===tests[1].start&&a.every((v,i)=>v===b[i]))return 'Identische Messdaten und Startzeiten. Bitte zwei verschiedene Versuche auswählen.'
+   const labels=['Raumtemperatur','PCM-Masse','Wassermasse','Vorkühlzeit','Starttemperatur']
+   const differences=labels.filter((_,i)=>a[i]!==b[i])
+   if(differences.length)return 'Kein direkter Vergleich. Abweichungen bei '+differences.join(', ')+'.'
+   const lines=data.map((row,i)=>{
+     const gap=minutes.map((_,j)=>row[5+j*2]-row[4+j*2])
+     return (i===0?'A':'B')+' · '+files[i].name+'\nNach 120 min '+format(gap[4])+' °C · Mittel '+format(meanGap(gap))+' °C'
+   })
+   return lines.join('\n\n')+'\n\nFreie Probe minus Pod. Positive Werte bedeuten eine kühlere Probe im Pod. Das Mittel ist zeitgewichtet.'
+ }
+ byId('compareFiles').onchange=async e=>{
+   const files=Array.from(e.target.files)
+   e.target.value=''
+   const request=++selection
+   clear.hidden=false
+   if(files.length!==2)return void (comparison.textContent='Bitte genau zwei Dateien auswählen.')
+   comparison.textContent='Prüfe beide Dateien…'
+   try{
+     if(files.some(file=>file.size>4096))throw Error()
+     const tests=await Promise.all(files.map(async file=>decodeTest(await file.text())))
+     if(request===selection)comparison.textContent=compareTests(files,tests)
+   }catch{
+     if(request===selection)comparison.textContent='Mindestens eine Datei ist keine gültige Kühltest-Sicherung.'
+   }
  }
  const allow=()=>!(start!==null||val().some(Boolean))||confirm('Kühltest und Stoppuhr ersetzen? Vorher bei Bedarf „Test sichern“ wählen.')
  function showTest(d){inputs.forEach((f,i)=>f.value=d.values[i]);start=d.start;clock();draw()}

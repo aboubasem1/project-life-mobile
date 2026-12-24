@@ -149,3 +149,35 @@ it('supports signed mobile temperatures without changing mass or duration fields
   cold[4].oninput()
   assert.equal(JSON.parse(writes[writes.length-1]).values[4],'-50,00')
 })
+
+it('compares synthetic pairs read-only and discards stale results',async()=>{
+  const {cold,getElementById,writes}=card()
+  cold[0].value='23'
+  const result=getElementById('comparison')
+  const select=(...files:unknown[])=>getElementById('compareFiles').onchange({target:{files}})
+  const values=['22','30','50','6','5','5','6','6','7','7','8','8','9','13']
+  const file=(row:string[])=>{
+    const raw=JSON.stringify({schema:'coolpod55-v04-temperature-v1',start:null,values:row})
+    return {name:'synthetic.json',size:raw.length,text:async()=>raw}
+  }
+  const a=file(values),b=file([...values.slice(0,-1),'5'])
+  await select(a,b)
+  assert.match(result.textContent,/Nach 120 min 4,00 °C · Mittel 1,00 °C/)
+  assert.match(result.textContent,/Nach 120 min -4,00 °C · Mittel -1,00 °C/)
+  await select(a,a)
+  assert.match(result.textContent,/Identische/)
+  await select(a,file(['21','20',...values.slice(2)]))
+  assert.match(result.textContent,/Raumtemperatur, PCM-Masse/)
+  await select(a,file([...values.slice(0,-1),'']))
+  assert.match(result.textContent,/unvollständig/)
+  await select(a,{...b,text:async()=>'{bad'})
+  assert.match(result.textContent,/keine gültige/)
+  await select(a)
+  assert.match(result.textContent,/genau zwei/)
+  const pending=select(a,b)
+  getElementById('clearComparison').onclick()
+  await pending
+  assert.equal(result.textContent,'')
+  assert.equal(cold[0].value,'23')
+  assert.equal(writes.length,0)
+})
