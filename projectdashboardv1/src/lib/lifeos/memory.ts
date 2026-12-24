@@ -56,3 +56,25 @@ export async function readMemory(text: string): Promise<KnowledgeItem> {
   check((await exportMemory(item)).text === data)
   return item
 }
+
+// Knowledge fields are primitives or ordered string lists. Ignore only copy identity and timestamps.
+export function compareMemory(candidate: KnowledgeItem, library: readonly KnowledgeItem[]) {
+  const keys = (item: KnowledgeItem) => Object.keys(item).filter(key =>
+    key !== 'id' && key !== 'createdAt' && key !== 'updatedAt'
+  ) as (keyof KnowledgeItem)[]
+  const fields = keys(candidate)
+  function matches(item: KnowledgeItem) {
+    if (item.title !== candidate.title || item.content !== candidate.content) return false
+    for (const key of new Set([...fields, ...keys(item)])) {
+      const a = item[key], b = candidate[key]
+      if (a === b) continue
+      if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length ||
+          a.some((value, i) => value !== b[i])) return false
+    }
+    return true
+  }
+  const original = library.find(item => item.id === candidate.id)
+  const changed = !!original && !matches(original)
+  const existing = original && !changed ? original : library.find(matches)
+  return { existingId: existing?.id, changed }
+}

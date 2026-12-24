@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { emptyLifeOsState, loadLifeOsState, restoreMemoryCopy } from './store'
-import { exportMemory, readMemory } from './memory'
+import { compareMemory, exportMemory, readMemory } from './memory'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -45,4 +45,21 @@ it('reports failed reads and quota errors without retrying a partial write', () 
   vi.stubGlobal('localStorage', { getItem: () => null, setItem })
   expect(restoreMemoryCopy(note)).toBeNull()
   expect(setItem).toHaveBeenCalledTimes(1)
+})
+
+it('recognizes a prior copy while distinguishing changes to the original', () => {
+  const copy = { ...note, id: 'copy', updatedAt: '2026-01-01T00:00:00Z', tags: [] }
+  expect(compareMemory(note, [copy, note])).toEqual({ existingId: note.id, changed: false })
+  expect(compareMemory(note, [copy])).toEqual({ existingId: copy.id, changed: false })
+  const changed = { ...note, content: note.content + '!' }
+  expect(compareMemory(note, [changed, copy])).toEqual({ existingId: copy.id, changed: true })
+  expect(compareMemory(note, [changed])).toEqual({ existingId: undefined, changed: true })
+})
+
+it('does not equate notes by title alone or ignore additional fields', () => {
+  for (const patch of [{ notes: 'Andere Notiz' }, { tags: ['Test'] }, { confidence: 0 }, { source: 'Test' }]) {
+    const other = { ...note, ...patch, id: 'different' }
+    expect(compareMemory(note, [other]).existingId).toBeUndefined()
+    expect(compareMemory(other, [note]).existingId).toBeUndefined()
+  }
 })

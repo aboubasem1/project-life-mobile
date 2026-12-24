@@ -18,19 +18,22 @@ import {
   type KnowledgeSurface,
   type KnowledgeTabId,
 } from '../../lib/routing'
-import { exportMemory, readMemory, maxMemoryBytes } from '../../lib/lifeos/memory'
+import { compareMemory, exportMemory, readMemory, maxMemoryBytes } from '../../lib/lifeos/memory'
 import { restoreMemoryCopy } from '../../lib/lifeos/store'
 import { LifeOsEmpty, LifeOsPage } from './lifeosUi'
 import { KnowledgeDetailView } from './KnowledgeDetailView'
 import { ReelImportPanel } from './ReelImportPanel'
 
-function MemoryPanel({ items, restore }: { items: KnowledgeItem[]; restore: (id: string) => void }) {
+function MemoryPanel({ items, library, restore }: { items: KnowledgeItem[]; library: KnowledgeItem[]; restore: (id: string) => void }) {
   const [id, select] = useState('')
   const [candidate, preview] = useState<KnowledgeItem>()
   const [message, report] = useState('')
   const [busy, setBusy] = useState(false)
   const choices = items.filter(item => matchesSource(item,'other'))
   const selected = choices.find(item => item.id === id)
+
+  const comparison = useMemo(() => candidate ? compareMemory(candidate, library) : undefined, [candidate, library])
+  const existingId = comparison?.existingId
 
   async function save(item: KnowledgeItem) {
     setBusy(true)
@@ -76,7 +79,12 @@ function MemoryPanel({ items, restore }: { items: KnowledgeItem[]; restore: (id:
       <div role="status">{busy ? 'Bitte warten…' : message}</div>
       {candidate && <>
         <strong>{candidate.title} · {formatDate(candidate.updatedAt)}</strong>
-        <p>Die Kopie wird wie ein neuer Eintrag synchronisiert.</p>
+        {comparison?.changed && <p>Der ursprüngliche Eintrag weicht von dieser Sicherung ab. Er bleibt unverändert.</p>}
+        {existingId && <>
+          <p>Dieser Inhalt ist bereits vorhanden. Du kannst ihn direkt öffnen.</p>
+          <button type="button" className="secondary-button" disabled={busy} onClick={() => restore(existingId)}>Vorhandenen Eintrag öffnen</button>
+        </>}
+        <p>Eine neue Kopie wird als eigener Eintrag synchronisiert.</p>
         <button type="button" className="secondary-button" disabled={busy} onClick={() => {
           const savedId = restoreMemoryCopy(candidate)
           if (!savedId) {
@@ -85,7 +93,7 @@ function MemoryPanel({ items, restore }: { items: KnowledgeItem[]; restore: (id:
           }
           preview(undefined)
           restore(savedId)
-        }}>Als Kopie wiederherstellen</button>
+        }}>{existingId ? 'Trotzdem weitere Kopie anlegen' : 'Als Kopie wiederherstellen'}</button>
       </>}
     </div>
   </details>
@@ -395,7 +403,7 @@ export function KnowledgeView({
       }
     >
       <div className="knowledge-library">
-        <MemoryPanel items={filtered} restore={id => openDetail(id)} />
+        <MemoryPanel items={filtered} library={items} restore={id => openDetail(id)} />
         <label className="text-field knowledge-library__search">
           <span className="sr-only">Wissen durchsuchen</span>
           <Search size={16} aria-hidden />
