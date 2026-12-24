@@ -92,6 +92,26 @@ def check_radar(page):
     panel.get_by_text("Entfernen bestätigen").click()
     expect(entries).to_have_count(1)
     assert page.evaluate("JSON.parse(localStorage['lifeos.workshop.offers.v1'])[0].shop === 'Nord'")
+    demand.fill("1000")
+    stock.fill("500")
+    budget = panel.get_by_label("Einkaufsbudget")
+    expect(budget).to_contain_text("Geplanter Einkauf · 16,00")
+    for name, value in [("product","Papier"), ("shop","Nord"), ("quantity","25"),
+                        ("price","5"), ("shipping","2")]:
+        panel.locator(f'input[name="{name}"]').fill(value)
+    panel.locator("select").select_option(label="Blatt")
+    panel.get_by_role("button", name="Angebot speichern").click()
+    paper = panel.get_by_label("Bedarf (Blatt)")
+    paper.fill("50")
+    expect(budget).to_contain_text("Geplanter Einkauf · 28,00")
+    expect(budget).to_contain_text("Versand 6,00")
+    assert panel.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    paper.fill("1,5")
+    expect(budget).to_have_count(0)
+    paper.fill("50")
+    stock.fill("1000")
+    expect(budget).to_contain_text("Geplanter Einkauf · 12,00")
+    expect(budget).to_contain_text("Aus Bestand gedeckte Positionen · 1")
 
 
 def check_search(page):
