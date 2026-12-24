@@ -18,6 +18,16 @@ Der Hybridmodus nutzt pdftotext und pdftoppm aus Poppler sowie Tesseract. Er lie
 
  Mischseiten mit Bildern können trotz erkannter Textschicht unvollständig sein. Nur vertrauenswürdige Dokumente lokal verarbeiten. Keine automatische Übermittlung und keine Änderung der Originale.
 
+## Mehrere Dokumente
+
+```sh
+python3 tools/document_import.py --engine docling --out ./ausgabe rechnung.pdf brief.pdf scan.jpg
+```
+
+Der Ausgabeordner muss bereits existieren. Pro Aufruf sind bis zu 20 Dateien möglich. Alle verwenden denselben Modus. Docling wird bei einem Stapel einmal initialisiert. Die Verarbeitung läuft nacheinander. Wiederholte Pfade werden nach Auflösung symbolischer Links übersprungen.
+
+Die Standardausgabe enthält je erfolgreicher Datei einen Markdown-Pfad in Eingabereihenfolge. Status und Fehler auf stderr nennen die Position ab 1. Bei einem Fehler bleiben erfolgreiche Ausgaben erhalten und die nächste Datei wird versucht. Exitcode 1 meldet mindestens einen Fehler, auch bei Teilerfolg. Nur fehlgeschlagene Dateien erneut angeben. Jede Ausgabe einzeln in LifeOS prüfen.
+
 ## Test
 
 Für den vollständigen Browsertest zusätzlich das englische Tesseract-Sprachpaket installieren. Der Test erzeugt lokal eine zweitseitige Testrechnung, liest die zweite Seite per OCR und prüft den Import im Browser ohne Netzwerkzugriff.
