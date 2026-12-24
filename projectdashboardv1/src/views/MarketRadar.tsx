@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { compareOrders, demandUnit, cents, decodeOffers, radarKey, rankOffers, units, validOffer, type Offer } from '../lib/marketRadar'
+import { readPartStock, netDemand, compareOrders, demandUnit, cents, decodeOffers, radarKey, rankOffers, units, validOffer, type Offer } from '../lib/marketRadar'
 
 const money = new Intl.NumberFormat('de-DE', { style:'currency', currency:'EUR', maximumFractionDigits:4 })
 const field = { width:'100%', minWidth:0, minHeight:44, fontSize:16, boxSizing:'border-box' as const }
@@ -13,15 +13,55 @@ function read() {
 function OrderComparison({ group }: { group: ReturnType<typeof rankOffers>[number] }) {
   const [input, setInput] = useState('')
   const unit = demandUnit(group)
-  const orders = compareOrders(group, input)
+  const [stock, setStock] = useState('')
+  const [preview, setPreview] = useState<ReturnType<typeof readPartStock> | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const net = netDemand(group, input, stock)
+  const orders = net?.missing ? compareOrders(group, String(net.missing)) : null
+  async function importPart(file: File) {
+    setBusy(true)
+    setError('')
+    setPreview(null)
+    try {
+      if (file.size > 512 * 1024) throw Error()
+      setPreview(readPartStock(group, new TextDecoder('utf-8', { fatal:true }).decode(await file.arrayBuffer())))
+    } catch {
+      setError('Bitte InvenTree-Einzelteil als JSON prüfen. Name und Einheit müssen passen, freier Bestand muss angegeben sein. Maximal 512 KB.')
+    } finally { setBusy(false) }
+  }
   const whole = unit === 'Stück' || unit === 'Blatt'
   return <div style={grid}>
     <label>Bedarf ({unit})
       <input style={field} inputMode={whole ? 'numeric' : 'decimal'} placeholder="Menge eingeben"
         value={input} onChange={event => setInput(event.target.value)} />
     </label>
-    {input && !orders && <p role="alert">Bitte eine positive {whole ? 'ganze Zahl' : 'Menge mit bis zu drei Nachkommastellen'} bis 1.000.000 eingeben. Bei sehr hohen Kosten die Menge reduzieren.</p>}
+    <label>Freier Bestand ({unit})
+      <input style={field} inputMode={whole ? 'numeric' : 'decimal'} placeholder="0" value={stock}
+        onChange={event => { setStock(event.target.value); setPreview(null); setError('') }} />
+    </label>
+    <details>
+      <summary style={{ minHeight:44, cursor:'pointer' }}>InvenTree-Bestand einlesen</summary>
+      <p>Einzelteil als JSON auswählen. Nur für diese Berechnung, ohne Synchronisierung. Aktualität vor Übernahme prüfen.</p>
+      <input type="file" accept=".json" aria-label="InvenTree-Datei" disabled={busy} style={field}
+        onChange={event => {
+          const file = event.currentTarget.files?.[0]
+          event.currentTarget.value = ''
+          if (file) void importPart(file)
+        }} />
+      {error && <p role="alert">{error}</p>}
+      {preview && <div style={grid}>
+        <p>Teil #{preview.id} · {group.product} · {preview.amount.toLocaleString('de-DE')} {unit} frei</p>
+        <button type="button" className="secondary-button" onClick={() => {
+          setStock(String(preview.amount).replace('.', ','))
+          setPreview(null)
+        }}>Bestand übernehmen</button>
+      </div>}
+    </details>
+    {input && net?.missing === 0 && <p role="status">Bedarf gedeckt · {net.remaining.toLocaleString('de-DE')} {unit} übrig · kein Einkauf nötig</p>}
+    {input && net?.missing !== 0 && !orders && <p role="alert">Bitte eine positive {whole ? 'ganze Zahl' : 'Menge mit bis zu drei Nachkommastellen'} bis 1.000.000 eingeben. Bei sehr hohen Kosten die Menge reduzieren.</p>}
     {orders && <div aria-live="polite" style={grid}>
+      <p>Fehlmenge · {net?.missing.toLocaleString('de-DE')} {unit}</p>
       <p>Gesamtpreis je Angebot · ganze Packungen, Versand einmalig</p>
       <ol style={{ ...grid, margin:0, paddingInlineStart:24 }}>
         {orders.map(({ offer, packs, total, surplus }) => <li key={offer.id}>
@@ -29,8 +69,8 @@ function OrderComparison({ group }: { group: ReturnType<typeof rankOffers>[numbe
           <div>{packs.toLocaleString('de-DE')} × {offer.quantity.toLocaleString('de-DE')} {offer.unit} · {surplus.toLocaleString('de-DE')} {unit} übrig</div>
         </li>)}
       </ol>
-      <button type="button" className="secondary-button" onClick={() => setInput('')}>Bedarf zurücksetzen</button>
     </div>}
+    {input && <button type="button" className="secondary-button" onClick={() => setInput('')}>Bedarf zurücksetzen</button>}
   </div>
 }
 
