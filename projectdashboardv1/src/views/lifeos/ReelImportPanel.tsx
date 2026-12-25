@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, FileVideo, RefreshCw, ShieldCheck, Upload, X } from 'lucide-react'
+import { CreativeReelPanel } from './CreativeReelPanel'
 import { LIFE_AREAS } from '../../lib/lifeos'
 import {
   batchReels,
@@ -475,6 +476,7 @@ export function ReelImportPanel({
                   {detail.coverageLimited && <span>Begrenzte Bildabdeckung</span>}
                   {detail.transcriptProvider && <span>ASR: {detail.transcriptProvider}{detail.transcriptModel ? ` · ${detail.transcriptModel}` : ''}</span>}
                 </div>
+                <CreativeReelPanel key={detail.id} reel={detail} />
                 {detail.transcriptionError && <p className="reel-import__error">Transkription: {detail.transcriptionError}</p>}
                 {detail.ocrError && <p className="reel-review-detail__guard">Bildauswertung: {detail.ocrError}</p>}
                 {detail.visualInterpretation && (

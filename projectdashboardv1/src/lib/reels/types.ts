@@ -20,7 +20,12 @@ export type ReelTranscriptSegment = {
   text: string
 }
 
+export type CreativeCutReport =
+  | { schemaVersion: number; status: 'done'; method: string; threshold: number; durationMs: number; cutsMs: number[]; shots: Array<{ startMs: number; endMs: number; durationMs: number }>; cutsPerMinute: number; coverageLimited: boolean; note: string }
+  | { schemaVersion: number; status: 'skipped' | 'unavailable'; reason: string }
+
 export type ReelCandidate = {
+  creativeCuts?: CreativeCutReport | null
   id: string
   objectId: string
   /** Object storage key for playback / download. */

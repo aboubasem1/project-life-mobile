@@ -1,0 +1,62 @@
+import { useState } from 'react'
+import { analyzeCreativeReel, type ReelCandidate } from '../../lib/reels'
+import { buildCreativeRecipe, CREATIVE_RECIPES } from '../../lib/reels/creative-recipes'
+
+export function CreativeReelPanel({ reel }: { reel: ReelCandidate }) {
+  const [result, setResult] = useState<ReelCandidate | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [effectId, setEffectId] = useState<string>('fade')
+  const [seconds, setSeconds] = useState(0.35)
+  const [evidence, setEvidence] = useState('')
+  const [notes, setNotes] = useState('')
+  const report = (result && result.version >= reel.version ? result : reel).creativeCuts
+  const effect = CREATIVE_RECIPES.find(item => item.id === effectId)!
+  const active = ['queued','running','retry','budget_paused'].includes(reel.jobStatus || '') ||
+    ['UPLOADED','PROCESSING','EXTRACTED','CLASSIFIED','FACT_CHECK_PENDING'].includes(reel.status)
+  async function analyze() {
+    setBusy(true); setError('')
+    try { setResult(await analyzeCreativeReel(reel.id)) }
+    catch (e) { setError(e instanceof Error ? e.message : 'Analyse fehlgeschlagen.') }
+    finally { setBusy(false) }
+  }
+  function exportRecipe() {
+    try {
+      const recipe = buildCreativeRecipe(reel.id, effectId, seconds, evidence === '' ? null : Number(evidence), notes)
+      const url = URL.createObjectURL(new Blob([JSON.stringify(recipe,null,2)], {type:'application/json'}))
+      const anchor = document.createElement('a')
+      anchor.href = url; anchor.download = 'creative-recipe-' + effectId + '.json'
+      document.body.appendChild(anchor); anchor.click(); anchor.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (e) { setError(e instanceof Error ? e.message : 'Export fehlgeschlagen.') }
+  }
+  return <details>
+    <summary>Creative Studio · Schnittanalyse & Rezepte</summary>
+    <p className="reel-review-detail__guard">Lokale FFmpeg-Analyse, keine erneute Transkription oder bezahlte KI. Schnittkandidaten sind keine bestätigten Effekte.</p>
+    {report?.status === 'done' ? <>
+      <div className="reel-review-detail__meta">
+        <span>{report.cutsMs.length} Schnittkandidaten</span><span>{report.cutsPerMinute} pro Minute</span><span>{(report.durationMs/1000).toFixed(1)} s</span>
+      </div>
+      <details><summary>Shot-Timeline ({report.shots.length})</summary>
+        <div className="reel-transcript">{report.shots.map((shot,i) => <div key={shot.startMs}>{i+1}. {(shot.startMs/1000).toFixed(2)}–{(shot.endMs/1000).toFixed(2)} s</div>)}</div>
+      </details>
+      {report.coverageLimited && <p>Erkennung begrenzt.</p>}
+    </> : <>
+      {report && <p>{report.status === 'skipped' ? 'Video nicht unterstützt oder zu lang.' : 'Analyse nicht verfügbar.'}</p>}
+      <button type="button" className="secondary-button" disabled={busy || active} onClick={() => void analyze()}>{busy ? 'Analysiert …' : 'Schnitte analysieren'}</button>
+      {active && <p>Reel-Verarbeitung läuft noch.</p>}
+    </>}
+    {error && <p role="alert" className="reel-import__error">{error}</p>}
+    <h3>Transition-Rezept</h3>
+    <label className="text-field"><span>Effekt</span><select value={effectId} onChange={event => {
+      const next = CREATIVE_RECIPES.find(item => item.id === event.target.value)
+      if (next) { setEffectId(next.id); setSeconds(next.seconds) }
+    }}>{CREATIVE_RECIPES.map(item => <option key={item.id} value={item.id}>{item.family} · {item.label}</option>)}</select></label>
+    <p>{effect.technique}</p><p>Sound-Idee: {effect.sound}</p>
+    <label className="text-field"><span>Überblendung: {seconds.toFixed(2)} s</span><input type="range" min="0.1" max="2" step="0.05" value={seconds} onChange={event => setSeconds(Number(event.target.value))} /></label>
+    {report?.status === 'done' && <label className="text-field"><span>Referenz-Timecode (optional)</span><select value={evidence} onChange={event => setEvidence(event.target.value)}><option value="">Ohne Beleg</option>{report.cutsMs.map(ms => <option key={ms} value={ms}>{(ms/1000).toFixed(2)} s</option>)}</select></label>}
+    <label className="text-field"><span>Shot-Plan / Beobachtung</span><textarea rows={3} maxLength={2000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
+    <button type="button" className="secondary-button" onClick={exportRecipe}>Rezept als JSON exportieren</button>
+    <p className="reel-review-detail__guard">Manueller Entwurf; Rechte und Technik noch ungeprüft. Kein automatischer Render oder Knowledge-Publish.</p>
+  </details>
+}

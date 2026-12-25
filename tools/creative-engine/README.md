@@ -15,3 +15,6 @@ Requires Node 22 and FFmpeg/ffprobe with xfade and libx264.
 ## Next integration
 Use authenticated stored-object materialization and the existing queue for an explicit re-analysis action, with room scoping, budget and time limits. Add a Creative tab with candidate timestamps and reviewed recipes; keep raw media private. Add beat analysis, optical flow, GL shader previews and timeline export after the pilot. ComfyUI/VACE and HyperFrames are candidates, not installed. Verify upstream licenses, pin revisions, review dependencies and isolate GPU workflows before enabling them.
 Do not place user footage, secrets or generated media in this public repository.
+
+## Existing reels and knowledge recipes
+With the feature flag enabled, open an existing Reel's review details and expand Creative Studio. The manual action analyzes one stored video (100 MB / 180 seconds max) without calling ASR or AI. It is authenticated, cached after success, and guarded against concurrent version updates. Only one manual analysis runs per API process. No batch backfill yet. The local recipe catalog provides editing instructions and downloads a JSON recipe (not an automatically verified reconstruction or a synced knowledge record). The reference ID and candidate cut timestamps are optional evidence; manual technique selection is never automatically confirmed.

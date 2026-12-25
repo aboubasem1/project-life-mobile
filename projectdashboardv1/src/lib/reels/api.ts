@@ -17,6 +17,7 @@ export type ReelUploadStage =
   | 'recover'
   | 'get'
   | 'translate'
+  | 'creative'
 
 export const OVH_PRODUCTION_ORIGIN = 'https://vps-01d88277.vps.ovh.net'
 
@@ -450,4 +451,9 @@ export async function batchReels(input: {
       includeMediumRisk: Boolean(input.includeMediumRisk),
     }),
   }, 60_000, false, 'batch')
+}
+
+export async function analyzeCreativeReel(reelId: string): Promise<ReelCandidate> {
+  const result = await apiJson<{ reel: ReelCandidate }>(`/api/reels/${encodeURIComponent(reelId)}/creative`, { method: 'POST' }, 120_000, false, 'creative')
+  return result.reel
 }

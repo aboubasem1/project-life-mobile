@@ -883,15 +883,57 @@ export async function handleReelRequest(request: Request): Promise<Response> {
   }
   if (pathname.endsWith('/api/reels/register') && request.method === 'POST') return registerReel(request, roomId)
   if (pathname.endsWith('/api/reels/batch') && request.method === 'POST') return batchReels(request, roomId)
-  const match = pathname.match(/\/api\/reels\/([0-9a-f-]+)(?:\/(process|review|publish|translate))?$/i)
+  const match = pathname.match(/\/api\/reels\/([0-9a-f-]+)(?:\/(process|review|publish|translate|creative))?$/i)
   if (!match) return syncJson({ error: 'Not found' }, 404)
   const reelId = uuid(match[1], 'Reel-ID')
   if (!match[2] && request.method === 'GET') return syncJson({ ok: true, reel: reelJson(await findReel(roomId, reelId)) })
   if (match[2] === 'process' && request.method === 'POST') return enqueueProcessing(request, roomId, reelId)
   if (match[2] === 'review' && request.method === 'POST') return reviewReel(request, roomId, reelId)
   if (match[2] === 'publish' && request.method === 'POST') return publishReel(request, roomId, reelId)
+  if (match[2] === 'creative' && request.method === 'POST') return analyzeExistingCreativeReel(roomId, reelId)
   if (match[2] === 'translate' && request.method === 'POST') return translateReel(roomId, reelId)
   return syncJson({ error: 'Not found' }, 404)
+}
+
+// Single CPU job per API process; no public URLs, no AI calls, no transcription.
+let creativeBackfillBusy = false
+async function analyzeExistingCreativeReel(roomId: string, reelId: string): Promise<Response> {
+  if (!creativeAnalysisEnabled()) throw new SyncHttpError(503, 'Creative-Analyse ist auf dem Server noch deaktiviert.')
+  if (creativeBackfillBusy) throw new SyncHttpError(429, 'Eine Creative-Analyse läuft bereits.')
+  creativeBackfillBusy = true
+  let temporary: string | undefined
+  try {
+    const current = await findReel(roomId, reelId)
+    const previous = current.analysis && typeof current.analysis === 'object'
+      ? (current.analysis as Record<string, unknown>).creativeCuts : null
+    if (previous && typeof previous === 'object' && (previous as Record<string, unknown>).status === 'done') {
+      return syncJson({ ok: true, reel: reelJson(current), cached: true })
+    }
+    if (['queued','running','retry','budget_paused'].includes(current.job_status || '') ||
+        ['UPLOADED','PROCESSING','EXTRACTED','CLASSIFIED','FACT_CHECK_PENDING'].includes(current.status)) {
+      throw new SyncHttpError(409, 'Bitte erst die laufende Reel-Verarbeitung abschließen.')
+    }
+    const size = Number(current.size_bytes)
+    if (!current.storage_key || !Number.isFinite(size) || size <= 0 || size > 100 * 1024 * 1024 ||
+        !current.content_type?.startsWith('video/')) {
+      throw new SyncHttpError(422, 'Creative-Analyse unterstützt gespeicherte Videos bis 100 MB.')
+    }
+    temporary = await mkdtemp(join(tmpdir(), 'lifeos-creative-'))
+    const path = join(temporary, 'source-video')
+    await materializeStoredObject(current.storage_key, path)
+    const report = await analyzeCreativeCuts(path)
+    const result = await databaseQuery(`
+      UPDATE lifeos_reels SET analysis = COALESCE(analysis, '{}'::jsonb) || $3::jsonb,
+        updated_at = now(), version = version + 1
+      WHERE id = $1 AND room_id = $2 AND version = $4
+      RETURNING id
+    `, [reelId, roomId, JSON.stringify({ creativeCuts: report }), current.version])
+    if (!result.rows.length) throw new SyncHttpError(409, 'Reel wurde parallel geändert. Bitte erneut versuchen.')
+    return syncJson({ ok: true, reel: reelJson(await findReel(roomId, reelId)) })
+  } finally {
+    try { if (temporary) await rm(temporary, { recursive: true, force: true }) }
+    finally { creativeBackfillBusy = false }
+  }
 }
 
 async function translateReel(roomId: string, reelId: string): Promise<Response> {
