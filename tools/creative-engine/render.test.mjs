@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { renderArgs, transitions, render } from './render.mjs'
-import { mkdtempSync, rmSync, statSync } from 'node:fs'
+import { mkdtempSync, rmSync, statSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -20,7 +20,12 @@ test('renders a synthetic transition when FFmpeg is installed',{skip:spawnSync('
    const r=spawnSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c='+color+':s=160x240:r=30:d=1','-c:v','libx264',join(dir,name+'.mp4')])
    assert.equal(r.status,0)
   }
-  const out=render(join(dir,'a.mp4'),join(dir,'b.mp4'),join(dir,'out.mp4'),'fade',.2)
-  assert.ok(statSync(out).size>1000)
+  for(const effect of transitions){
+   const out=render(join(dir,'a.mp4'),join(dir,'b.mp4'),join(dir,effect+'.mp4'),effect,.2)
+   assert.ok(statSync(out).size>1000)
+   assert.throws(()=>render(join(dir,'a.mp4'),join(dir,'b.mp4'),out,effect,.2))
+  }
+  assert.throws(()=>render(join(dir,'a.mp4'),join(dir,'b.mp4'),join(dir,'invalid.mp4'),'unknown',.2))
+  assert.ok(!readdirSync(dir).some(name=>name.startsWith('.creative-')||name==='invalid.mp4'))
  }finally{rmSync(dir,{recursive:true,force:true})}
 })
