@@ -1,13 +1,19 @@
 name: Creative upstream package qualification
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/creative-upstream.yml'
+      - 'tools/creative-engine/**'
   workflow_dispatch:
     inputs:
       gl_version:
         description: Exact reviewed gl-transitions version
         required: true
+        default: '3.8.0'
       hf_version:
         description: Exact reviewed hyperframes version
         required: true
+        default: '0.10.68'
 permissions:
   contents: read
 jobs:
@@ -15,8 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      GL_VERSION: ${{ inputs.gl_version }}
-      HF_VERSION: ${{ inputs.hf_version }}
+      GL_VERSION: ${{ inputs.gl_version || '3.8.0' }}
+      HF_VERSION: ${{ inputs.hf_version || '0.10.68' }}
       CI: 'true'
     steps:
       - uses: actions/checkout@v4
