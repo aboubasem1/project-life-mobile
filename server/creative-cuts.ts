@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { analyzeCreativeBeats, alignCutsToBeats } from './creative-beats.js'
 import { probeVideoDurationMs } from './reel-media.js'
 
 export const SCENE_THRESHOLD = 0.32
@@ -40,7 +41,9 @@ export async function analyzeCreativeCuts(inputPath: string) {
       child.on('error', error => { clearTimeout(timer); reject(error) })
       child.on('close', code => { clearTimeout(timer); if (code === 0) resolve(output); else reject(new Error('Scene detection failed')) })
     })
-    return buildCutReport(parseSceneTimes(log, duration), duration)
+    const report = buildCutReport(parseSceneTimes(log, duration), duration)
+    const audio = await analyzeCreativeBeats(inputPath)
+    return { ...report, audio, beatAlignment: audio.status === 'done' ? alignCutsToBeats(report.cutsMs, audio.beatsMs) : [] }
   } catch {
     return { schemaVersion: 1, status: 'unavailable', reason: 'Scene analysis failed or FFmpeg unavailable' }
   }
