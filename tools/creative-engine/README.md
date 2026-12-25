@@ -2,7 +2,7 @@
 
 ## Available
 - Existing Reel worker can attach candidate cut timestamps and shot intervals to its analysis JSON, returned as creativeCuts in the existing authenticated Reel API.
-- Opt in with REEL_CREATIVE_ANALYSIS_ENABLED=1 in the API environment; default off. Runs on the existing extraction path only (new extraction without a stored transcript); no automatic backfill.
+- Opt in with REEL_CREATIVE_ANALYSIS_ENABLED=1 in the API environment; default off in Compose. The OVH workflow sets it to 1 unless the repository variable REEL_CREATIVE_ANALYSIS_ENABLED overrides it. Runs on the existing extraction path only (new extraction without a stored transcript); no automatic backfill.
 - Standalone CPU renderer: 14 built-in FFmpeg xfade recipes. 720x1280, 30 fps, H.264, silent visual previews. Does not overwrite output or require a paid API.
 - Agent skill at .agents/skills/creative-engine/SKILL.md.
 
