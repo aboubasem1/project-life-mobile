@@ -48,6 +48,7 @@ export function CreativeReelPanel({ reel }: { reel: ReelCandidate }) {
         <div className="reel-transcript">{report.shots.map((shot,i) => <div key={shot.startMs}>{i+1}. {(shot.startMs/1000).toFixed(2)}–{(shot.endMs/1000).toFixed(2)} s</div>)}</div>
       </details>
       {report.coverageLimited && <p>Erkennung begrenzt.</p>}
+      {!report.audio && <button type="button" className="secondary-button" disabled={busy || active} onClick={() => void analyze()}>Beat-Analyse ergänzen</button>}
       {report.audio?.status === 'done' && <><h3>Beat Sync</h3><p>{report.audio.bpm === null ? 'Kein stabiler Beat erkannt' : `${report.audio.bpm} BPM (Schätzung)`} · Signalstärke {Math.round(report.audio.confidence*100)}%</p><details><summary>Vorgeschlagene Beat-Cuts</summary><div className="reel-transcript">{(report.beatAlignment || []).filter(c=>c.cutMs!==c.suggestedMs).map(c=><div key={c.cutMs}>{(c.cutMs/1000).toFixed(2)} → {(c.suggestedMs/1000).toFixed(2)} s</div>)}</div></details><p>Nur Vorschläge, keine automatische Änderung am Video.</p></>}
     </> : <>
       {report && <p>{report.status === 'skipped' ? 'Video nicht unterstützt oder zu lang.' : 'Analyse nicht verfügbar.'}</p>}

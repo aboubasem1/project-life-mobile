@@ -928,7 +928,7 @@ async function analyzeExistingCreativeReel(roomId: string, reelId: string): Prom
     const current = await findReel(roomId, reelId)
     const previous = current.analysis && typeof current.analysis === 'object'
       ? (current.analysis as Record<string, unknown>).creativeCuts : null
-    if (previous && typeof previous === 'object' && (previous as Record<string, unknown>).status === 'done') {
+    if (previous && typeof previous === 'object' && (previous as Record<string, unknown>).status === 'done' && 'audio' in previous) {
       return syncJson({ ok: true, reel: reelJson(current), cached: true })
     }
     if (['queued','running','retry','budget_paused'].includes(current.job_status || '') ||
