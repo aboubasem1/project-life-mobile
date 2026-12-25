@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CreativeGLPreview } from './CreativeGLPreview'
 import { analyzeCreativeReel, saveCreativeRecipe, type ReelCandidate } from '../../lib/reels'
 import { buildCreativeRecipe, CREATIVE_RECIPES } from '../../lib/reels/creative-recipes'
 
@@ -56,6 +57,7 @@ export function CreativeReelPanel({ reel }: { reel: ReelCandidate }) {
       {active && <p>Reel-Verarbeitung läuft noch.</p>}
     </>}
     {error && <p role="alert" className="reel-import__error">{error}</p>}
+    <CreativeGLPreview />
     <h3>Transition-Rezept</h3>
     <label className="text-field"><span>Effekt</span><select value={effectId} onChange={event => {
       const next = CREATIVE_RECIPES.find(item => item.id === event.target.value)
