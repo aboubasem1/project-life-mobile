@@ -51,6 +51,30 @@ jobs:
           cd "$RUNNER_TEMP/creative-upstream"
           ./node_modules/.bin/hyperframes --version
           ./node_modules/.bin/hyperframes render --help
+      - name: Render real HyperFrames smoke video
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          cd "$RUNNER_TEMP/creative-upstream"
+          mkdir -p smoke
+          cat > smoke/index.html <<'HTML'
+          <!doctype html>
+          <html><head><meta charset="utf-8"><style>body{margin:0}#main{width:720px;height:1280px;background:#172a46;color:white;display:grid;place-items:center;font:64px sans-serif}</style></head>
+          <body><div id="main" data-composition-id="main" data-width="720" data-height="1280" data-start="0" data-duration="2" data-no-timeline>Creative Studio</div></body></html>
+          HTML
+          export CREATIVE_HYPERFRAMES_BIN="$PWD/node_modules/.bin/hyperframes"
+          export CREATIVE_HYPERFRAMES_VERSION="$HF_VERSION"
+          node "$GITHUB_WORKSPACE/tools/creative-engine/hyperframes.mjs" "$PWD/smoke" "$PWD/smoke.mp4"
+          ffprobe -v error -show_entries stream=codec_type,width,height:format=duration -of json smoke.mp4 > smoke-probe.json
+          node -e 'const p=require("./smoke-probe.json");if(!p.streams.some(s=>s.codec_type==="video"&&s.width===720&&s.height===1280)||Math.abs(Number(p.format.duration)-2)>.15)throw Error("Unexpected smoke output")'
+      - name: Preserve real smoke output
+        uses: actions/upload-artifact@v4
+        with:
+          name: creative-hyperframes-smoke
+          path: |
+            ${{ runner.temp }}/creative-upstream/smoke.mp4
+            ${{ runner.temp }}/creative-upstream/smoke-probe.json
       - name: Preserve exact dependency resolution
         uses: actions/upload-artifact@v4
         with:
