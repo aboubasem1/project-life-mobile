@@ -19,9 +19,24 @@ export async function requestJson(base,path,{token,body,fetchImpl=fetch}={}) {
   const url=configuredEndpoint(base)+path
   const response=await fetchImpl(url,{method:body===undefined?'GET':'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})})
   if(!response.ok)throw new Error('Provider HTTP '+response.status)
-  const raw=await response.text()
-  if(raw.length>4_000_000)throw new Error('Provider response too large')
-  return JSON.parse(raw)
+  const limit=4_000_000
+  const declared=Number(response.headers.get('content-length'))
+  if(declared>limit){await response.body?.cancel();throw new Error('Provider response too large')}
+  const reader=response.body?.getReader()
+  if(!reader)throw new Error('Provider response empty')
+  const decoder=new TextDecoder('utf-8',{fatal:true})
+  let bytes=0,raw=''
+  try{
+    while(true){
+      const {done,value}=await reader.read()
+      if(done)break
+      bytes+=value.byteLength
+      if(bytes>limit)throw new Error('Provider response too large')
+      raw+=decoder.decode(value,{stream:true})
+    }
+    raw+=decoder.decode()
+    return JSON.parse(raw)
+  }finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
 }
 export async function comfyQueue(workflow,{base=process.env.CREATIVE_COMFY_URL,token=process.env.CREATIVE_COMFY_TOKEN,fetchImpl=fetch}={}) {
   if(!base)throw new Error('CREATIVE_COMFY_URL missing')
