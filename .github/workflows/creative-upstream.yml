@@ -1,0 +1,52 @@
+name: Creative upstream package qualification
+on:
+  workflow_dispatch:
+    inputs:
+      gl_version:
+        description: Exact reviewed gl-transitions version
+        required: true
+      hf_version:
+        description: Exact reviewed hyperframes version
+        required: true
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GL_VERSION: ${{ inputs.gl_version }}
+      HF_VERSION: ${{ inputs.hf_version }}
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate exact versions and inspect package metadata
+        run: |
+          set -eu
+          for version in "$GL_VERSION" "$HF_VERSION"; do
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          done
+          npm view "gl-transitions@$GL_VERSION" version license dist.integrity
+          npm view "hyperframes@$HF_VERSION" version license dist.integrity engines
+      - name: Install isolated packages without lifecycle scripts
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/creative-upstream"
+          cd "$RUNNER_TEMP/creative-upstream"
+          npm init -y >/dev/null
+          npm install --ignore-scripts --save-exact "gl-transitions@$GL_VERSION" "hyperframes@$HF_VERSION"
+          npm ls --depth=0
+          node --input-type=module -e 'import("gl-transitions").then(m=>{if(!Array.isArray(m.default)||m.default.length<1)throw Error("Invalid catalog"); console.log("Official catalog entries:",m.default.length)})'
+      - name: Check executable without production secrets
+        run: |
+          cd "$RUNNER_TEMP/creative-upstream"
+          ./node_modules/.bin/hyperframes --version
+          ./node_modules/.bin/hyperframes render --help
+      - name: Preserve exact dependency resolution
+        uses: actions/upload-artifact@v4
+        with:
+          name: creative-upstream-lock
+          path: ${{ runner.temp }}/creative-upstream/package-lock.json
