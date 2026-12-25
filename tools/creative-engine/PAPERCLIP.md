@@ -1,0 +1,7 @@
+# Paperclip handoff
+Use the existing private OVH instance, existing authorized company and existing OpenCode agent. Do not create a second instance or expose the control plane. Paperclip schedules work via agent heartbeats, not an unrestricted infinite loop.
+1. In Paperclip confirm the agent's OpenCode adapter passes environment check, repository access is limited to the intended repo and the existing model/budget are configured. Enable bounded heartbeat scheduling according to existing policy.
+2. On the trusted worker host configure CREATIVE_PAPERCLIP_URL, CREATIVE_PAPERCLIP_TOKEN, CREATIVE_PAPERCLIP_COMPANY_ID, CREATIVE_PAPERCLIP_AGENT_ID using the protected environment. Never commit or print tokens. Token needs company issue read/write and agent read only.
+3. Run node tools/creative-engine/paperclip-seed.mjs for dry run. Verify existing issues and selected assignee; run with --apply once to create/assign missing tasks. The title check prevents ordinary sequential duplicate submissions; do not run multiple seed processes concurrently. API compatibility must be verified against installed version.
+4. Check first heartbeat logs and CI results. Manager should prioritize one issue at a time, use bounded retries, record blockers, and stop scheduling when acceptance evidence is complete. Require explicit human approval for new paid compute, secrets, privilege increases or destructive actions. Keep production merge/deployment under existing protections.
+This script is not executed against the live host by committing it.

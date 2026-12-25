@@ -1,0 +1,42 @@
+[
+  {
+    "key": "CI",
+    "title": "Verify and repair Creative Engine CI",
+    "description": "Inspect PR #66 and latest branch. Run typecheck, unit and synthetic FFmpeg tests. Fix failures, including cached beat reports and concurrency. Record exact commit and test results."
+  },
+  {
+    "key": "GL",
+    "title": "Integrate GL Transitions renderer",
+    "description": "Verify upstream license and pin revision, import reviewed shaders, render synthetic fixtures, expose preview and recipe settings in LifeOS. No arbitrary shader upload."
+  },
+  {
+    "key": "HF",
+    "title": "Integrate HyperFrames",
+    "description": "Verify actual installed version and official CLI/API; pin dependency, implement isolated rendering and output checks, add tests and UI integration."
+  },
+  {
+    "key": "KB",
+    "title": "Complete creative knowledge library",
+    "description": "Add room-scoped search, editing, export, delete, provenance, reviewed status and safe backfill with limits. Verify private media stays private."
+  },
+  {
+    "key": "BEAT",
+    "title": "Complete Beat Sync",
+    "description": "Test on authorized fixtures covering varied BPM and silence, support timeline preview and intentional applied edits, measure synchronization error."
+  },
+  {
+    "key": "VACE",
+    "title": "Complete ComfyUI/VACE",
+    "description": "Verify approved GPU endpoint and model license, validate trusted graph, upload authorized fixtures, queue/poll/download results and verify output. No paid resources without explicit budget approval."
+  },
+  {
+    "key": "PC",
+    "title": "Validate Paperclip orchestration",
+    "description": "Verify existing OpenCode adapter and run an assigned smoke issue, confirm heartbeat log, bounded retries and ability to continue independently. Respect existing agent policies."
+  },
+  {
+    "key": "QA",
+    "title": "Creative Engine end-to-end acceptance",
+    "description": "Verify all modules independently, actual browser/mobile functionality, private room permissions, CI, resource limits and OVH smoke test. Never report 100% without evidence. Do not merge or deploy until CI passes and existing approval policy is satisfied."
+  }
+]
