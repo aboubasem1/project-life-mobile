@@ -32,3 +32,11 @@ test('GL previews reject arbitrary shaders and unavailable contexts',()=>{
  assert.throws(()=>createTransition({},'constructor'),/Unknown shader/)
  assert.throws(()=>createTransition({getContext:()=>null},'studio-crosswarp'),/WebGL unavailable/)
 })
+
+import {catalogFromPackage} from './gl-catalog.mjs'
+test('official catalog retains attribution and gates unreviewed effects',()=>{
+ const items=catalogFromPackage([{name:'Example',author:'Author',license:'MIT',paramsTypes:{strength:'float'},glsl:'untrusted'}])
+ assert.deepEqual(items,[{name:'Example',author:'Author',license:'MIT',params:['strength'],reviewStatus:'unreviewed',renderEnabled:false}])
+ assert.throws(()=>catalogFromPackage([{name:'X'},{name:'X'}]),/duplicate/)
+ assert.throws(()=>catalogFromPackage(null),/Unsupported/)
+})
