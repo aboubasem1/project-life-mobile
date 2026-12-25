@@ -48,6 +48,14 @@ jobs:
           docker build --target api --tag lifeos-api:verify .
           docker build --target web --tag lifeos-web:verify .
           docker build --target backup --tag lifeos-backup:verify .
+      - name: Verify Creative Studio FFmpeg filters in the API image
+        run: |
+          docker run --rm --network none --entrypoint sh lifeos-api:verify -ec '
+            cd /tmp
+            ffmpeg -loglevel error -f lavfi -i color=black:s=360x640:r=30:d=1 -f lavfi -i color=white:s=360x640:r=30:d=1 -f lavfi -i sine=d=2 -filter_complex "[0:v][1:v]concat=n=2[v]" -map "[v]" -map 2:a -c:v libx264 -pix_fmt yuv420p -c:a aac reel.mp4
+            ffmpeg -hide_banner -nostdin -protocol_whitelist file,pipe -i reel.mp4 -an -vf "scale=320:-2,select=gt(scene\\,0.32),showinfo" -f null - 2>&1 | grep -q "pts_time:1"
+            test "$(ffmpeg -loglevel error -nostdin -protocol_whitelist file,pipe -i reel.mp4 -vn -ac 1 -ar 8000 -f s16le pipe:1 | wc -c)" -gt 30000
+          '
 
   deploy:
     needs: verify
@@ -105,6 +113,7 @@ jobs:
       REEL_OCR_MODEL: ${{ vars.REEL_OCR_MODEL }}
       REEL_FACTCHECK_ENABLED: ${{ vars.REEL_FACTCHECK_ENABLED }}
       REEL_FACTCHECK_MODEL: ${{ vars.REEL_FACTCHECK_MODEL }}
+      REEL_CREATIVE_ANALYSIS_ENABLED: ${{ vars.REEL_CREATIVE_ANALYSIS_ENABLED }}
       VITE_JEV_ENABLED: ${{ vars.VITE_JEV_ENABLED }}
       VITE_JEV_AUTO_ACTIONS_ENABLED: ${{ vars.VITE_JEV_AUTO_ACTIONS_ENABLED }}
       GITHUB_ADMIN_TOKEN: ${{ secrets.GITHUB_ADMIN_TOKEN }}
@@ -198,6 +207,7 @@ jobs:
           append_optional REEL_FACTCHECK_ENABLED "${REEL_FACTCHECK_ENABLED:-false}"
           append_optional REEL_FACTCHECK_MODEL "${REEL_FACTCHECK_MODEL:-gpt-4.1-mini}"
           append_optional REEL_WORKER_CONCURRENCY "${REEL_WORKER_CONCURRENCY:-3}"
+          append_optional REEL_CREATIVE_ANALYSIS_ENABLED "${REEL_CREATIVE_ANALYSIS_ENABLED:-1}"
           append_optional AI_EMBEDDINGS_ENABLED "${AI_EMBEDDINGS_ENABLED:-false}"
           append_optional VITE_JEV_ENABLED "${VITE_JEV_ENABLED:-true}"
           append_optional VITE_JEV_AUTO_ACTIONS_ENABLED "${VITE_JEV_AUTO_ACTIONS_ENABLED:-false}"

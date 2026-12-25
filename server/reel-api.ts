@@ -18,6 +18,8 @@ import { analyzeReelFrames, analyzeReelTranscript, translateTranscriptToGerman, 
 import { enqueueReelJob, enqueueReelJobWithQuery, reelWorkerEnabled, reelWorkerStatus, roomJobCounts, startReelWorker } from './reel-jobs.js'
 import { triageReelWithJev } from './reel-jev.js'
 import { extractReelAudio, extractReelFrames, probeVideoDurationMs } from './reel-media.js'
+import { analyzeCreativeCuts, creativeAnalysisEnabled } from './creative-cuts.js'
+import { normalizeCreativeRecipe } from './creative-recipes.js'
 import { buildKnowledgeDraft, bulkItemDecision, normalizeLifeAreas, pipelineStage, publishBlockReason, type KnowledgePublishDraft } from './reel-policy.js'
 import { rememberPublishedKnowledge } from './knowledge-index.js'
 import { sanitizeJsonValue } from './json-text.js'
@@ -160,6 +162,8 @@ function reelJson(row: ReelRow): Record<string, unknown> {
     transcriptProvider: row.transcript_provider,
     transcriptModel: row.transcript_model,
     transcriptSegments: transcriptSegmentsOf(analysis),
+    creativeCuts: analysis.creativeCuts ?? null,
+    creativeRecipes: Array.isArray(analysis.creativeRecipes) ? analysis.creativeRecipes : [],
     onScreenText: typeof analysis.onScreenText === 'string' ? analysis.onScreenText : '',
     transcriptDe: typeof analysis.transcriptDe === 'string' ? analysis.transcriptDe : '',
     transcriptDeWasAlreadyGerman: analysis.transcriptDeWasAlreadyGerman === true,
@@ -520,6 +524,8 @@ export async function runReelPipeline(input: {
           ...(onScreenText.trim() ? ['ocr'] as const : []),
           ...(visualInterpretation.trim() ? ['vision'] as const : []),
         ]
+        const creativeCuts = creativeAnalysisEnabled() ? await analyzeCreativeCuts(videoPath) : null
+        await assertJobOwner(input.jobId, input.workerId)
         const analysisComplete = Boolean(transcript) && (ocrStatus === 'done' || ocrStatus === 'skipped')
         await databaseQuery(`
           UPDATE lifeos_reels SET status = 'EXTRACTED', transcript = $3, transcript_provider = $4,
@@ -539,6 +545,7 @@ export async function runReelPipeline(input: {
           coverageLimited,
           analysisComplete,
           visionMeta,
+          ...(creativeCuts ? { creativeCuts } : {}),
           ...(transcriptSegments.length > 0 ? { transcriptSegments } : {}),
         })])
         current = await findReel(input.roomId, input.reelId)
@@ -878,15 +885,77 @@ export async function handleReelRequest(request: Request): Promise<Response> {
   }
   if (pathname.endsWith('/api/reels/register') && request.method === 'POST') return registerReel(request, roomId)
   if (pathname.endsWith('/api/reels/batch') && request.method === 'POST') return batchReels(request, roomId)
-  const match = pathname.match(/\/api\/reels\/([0-9a-f-]+)(?:\/(process|review|publish|translate))?$/i)
+  const match = pathname.match(/\/api\/reels\/([0-9a-f-]+)(?:\/(process|review|publish|translate|creative|recipes))?$/i)
   if (!match) return syncJson({ error: 'Not found' }, 404)
   const reelId = uuid(match[1], 'Reel-ID')
   if (!match[2] && request.method === 'GET') return syncJson({ ok: true, reel: reelJson(await findReel(roomId, reelId)) })
   if (match[2] === 'process' && request.method === 'POST') return enqueueProcessing(request, roomId, reelId)
   if (match[2] === 'review' && request.method === 'POST') return reviewReel(request, roomId, reelId)
   if (match[2] === 'publish' && request.method === 'POST') return publishReel(request, roomId, reelId)
+  if (match[2] === 'recipes' && request.method === 'POST') return saveCreativeRecipe(request, roomId, reelId)
+  if (match[2] === 'creative' && request.method === 'POST') return analyzeExistingCreativeReel(roomId, reelId)
   if (match[2] === 'translate' && request.method === 'POST') return translateReel(roomId, reelId)
   return syncJson({ error: 'Not found' }, 404)
+}
+
+async function saveCreativeRecipe(request: Request, roomId: string, reelId: string): Promise<Response> {
+  const current = await findReel(roomId,reelId)
+  if (['UPLOADED','PROCESSING','EXTRACTED','CLASSIFIED','FACT_CHECK_PENDING'].includes(current.status) ||
+      ['queued','running','retry','budget_paused'].includes(current.job_status || '')) throw new SyncHttpError(409,'Reel-Verarbeitung läuft.')
+  const body = await readSyncJson<unknown>(request)
+  let recipe
+  try { recipe = normalizeCreativeRecipe(body,reelId,randomUUID()) }
+  catch { throw new SyncHttpError(422,'Ungültiges Transition-Rezept.') }
+  const analysis = current.analysis && typeof current.analysis === 'object' ? current.analysis as Record<string,unknown> : {}
+  const previous = Array.isArray(analysis.creativeRecipes) ? analysis.creativeRecipes : []
+  if(previous.length>=50)throw new SyncHttpError(409,'Maximal 50 Rezepte pro Reel.')
+  const result = await databaseQuery(`
+    UPDATE lifeos_reels SET analysis = COALESCE(analysis,'{}'::jsonb) || $3::jsonb,
+    updated_at=now(), version=version+1 WHERE id=$1 AND room_id=$2 AND version=$4 RETURNING id
+  `,[reelId,roomId,JSON.stringify({creativeRecipes:[...previous,recipe]}),current.version])
+  if(!result.rows.length)throw new SyncHttpError(409,'Reel wurde parallel geändert.')
+  return syncJson({ok:true,reel:reelJson(await findReel(roomId,reelId))})
+}
+
+// Single CPU job per API process; no public URLs, no AI calls, no transcription.
+let creativeBackfillBusy = false
+async function analyzeExistingCreativeReel(roomId: string, reelId: string): Promise<Response> {
+  if (!creativeAnalysisEnabled()) throw new SyncHttpError(503, 'Creative-Analyse ist auf dem Server noch deaktiviert.')
+  if (creativeBackfillBusy) throw new SyncHttpError(429, 'Eine Creative-Analyse läuft bereits.')
+  creativeBackfillBusy = true
+  let temporary: string | undefined
+  try {
+    const current = await findReel(roomId, reelId)
+    const previous = current.analysis && typeof current.analysis === 'object'
+      ? (current.analysis as Record<string, unknown>).creativeCuts : null
+    if (previous && typeof previous === 'object' && (previous as Record<string, unknown>).status === 'done' && 'audio' in previous) {
+      return syncJson({ ok: true, reel: reelJson(current), cached: true })
+    }
+    if (['queued','running','retry','budget_paused'].includes(current.job_status || '') ||
+        ['UPLOADED','PROCESSING','EXTRACTED','CLASSIFIED','FACT_CHECK_PENDING'].includes(current.status)) {
+      throw new SyncHttpError(409, 'Bitte erst die laufende Reel-Verarbeitung abschließen.')
+    }
+    const size = Number(current.size_bytes)
+    if (!current.storage_key || !Number.isFinite(size) || size <= 0 || size > 100 * 1024 * 1024 ||
+        !current.content_type?.startsWith('video/')) {
+      throw new SyncHttpError(422, 'Creative-Analyse unterstützt gespeicherte Videos bis 100 MB.')
+    }
+    temporary = await mkdtemp(join(tmpdir(), 'lifeos-creative-'))
+    const path = join(temporary, 'source-video')
+    await materializeStoredObject(current.storage_key, path)
+    const report = await analyzeCreativeCuts(path)
+    const result = await databaseQuery(`
+      UPDATE lifeos_reels SET analysis = COALESCE(analysis, '{}'::jsonb) || $3::jsonb,
+        updated_at = now(), version = version + 1
+      WHERE id = $1 AND room_id = $2 AND version = $4
+      RETURNING id
+    `, [reelId, roomId, JSON.stringify({ creativeCuts: report }), current.version])
+    if (!result.rows.length) throw new SyncHttpError(409, 'Reel wurde parallel geändert. Bitte erneut versuchen.')
+    return syncJson({ ok: true, reel: reelJson(await findReel(roomId, reelId)) })
+  } finally {
+    try { if (temporary) await rm(temporary, { recursive: true, force: true }) }
+    finally { creativeBackfillBusy = false }
+  }
 }
 
 async function translateReel(roomId: string, reelId: string): Promise<Response> {

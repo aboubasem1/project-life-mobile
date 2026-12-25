@@ -93,7 +93,39 @@ rollback() {
   fi
 }
 
+# Save database and uploaded files before containers change. A failed dump stops the deployment.
+backup_before_deploy() {
+  [ -n "$previous_release" ] && [ -f "$previous_release/docker-compose.yml" ] || return 0
+  backup_root="$deploy_root/backups/predeploy"
+  stamp=$(date -u +%Y-%m-%dT%H-%M-%SZ)
+  target="$backup_root/$stamp"
+  (umask 077 && mkdir -p "$target")
+
+  compose_release "$previous_release" "$previous_revision" exec -T db sh -c \
+    'pg_dump --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --format custom --no-owner --no-privileges' \
+    < /dev/null > "$target/database.dump"
+  compose_release "$previous_release" "$previous_revision" exec -T db pg_restore --list \
+    < "$target/database.dump" > /dev/null
+
+  object_kb=$(compose_release "$previous_release" "$previous_revision" exec -T api \
+    du -sk /data/object-storage < /dev/null | awk '{ print $1 }')
+  if [ "${object_kb:-0}" -le 1048576 ]; then
+    compose_release "$previous_release" "$previous_revision" exec -T api \
+      tar -C /data/object-storage -cf - . < /dev/null > "$target/objects.tar"
+    tar -tf "$target/objects.tar" > /dev/null
+  else
+    echo "Object volume is larger than 1 GiB and was not copied. The deployment keeps the volume." >&2
+  fi
+  printf '%s\n' "$previous_revision" > "$target/revision"
+  chmod -R go-rwx "$target"
+
+  find "$backup_root" -mindepth 1 -maxdepth 1 -type d -name '20*Z' | sort -r | awk 'NR > 3 { print }' \
+    | while IFS= read -r old_backup; do rm -rf -- "$old_backup"; done
+  echo "Pre-deploy backup verified: $stamp"
+}
+
 compose_release "$release" "$revision" build --pull
+backup_before_deploy
 compose_release "$release" "$revision" up -d --remove-orphans
 
 healthy=false

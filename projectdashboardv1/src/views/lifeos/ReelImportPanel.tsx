@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, FileVideo, RefreshCw, ShieldCheck, Upload, X } from 'lucide-react'
+import { CreativeReelPanel } from './CreativeReelPanel'
 import { LIFE_AREAS } from '../../lib/lifeos'
 import {
   batchReels,
@@ -122,6 +123,7 @@ export function ReelImportPanel({
   const [includeMedium, setIncludeMedium] = useState(false)
   const [confirm, setConfirm] = useState<'approve_publish' | 'reject' | 'source_only' | null>(null)
   const detail = reels.find(item => item.id === detailId) ?? null
+  const draftSource = detail && JSON.stringify([detail.id, detail.title, detail.summary, detail.lifeArea, detail.topics, detail.suggestedTarget, detail.reviewerNote])
   const [draft, setDraft] = useState({ title: '', summary: '', lifeArea: '', topics: '', target: 'source_only', note: '' })
 
   const reload = async (quiet = false) => {
@@ -165,7 +167,9 @@ export function ReelImportPanel({
       target: detail.suggestedTarget || 'source_only',
       note: detail.reviewerNote,
     })
-  }, [detail])
+    // Reset only when saved review fields change, so polling and Creative Studio keep unsaved edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftSource])
 
   const visible = useMemo(() => reels.filter(reel => {
     if (filter !== 'all' && statusGroup(reel) !== filter) return false
@@ -475,6 +479,7 @@ export function ReelImportPanel({
                   {detail.coverageLimited && <span>Begrenzte Bildabdeckung</span>}
                   {detail.transcriptProvider && <span>ASR: {detail.transcriptProvider}{detail.transcriptModel ? ` · ${detail.transcriptModel}` : ''}</span>}
                 </div>
+                <CreativeReelPanel key={detail.id} reel={detail} onUpdated={next => setReels(current => replaceReel(current, next))} />
                 {detail.transcriptionError && <p className="reel-import__error">Transkription: {detail.transcriptionError}</p>}
                 {detail.ocrError && <p className="reel-review-detail__guard">Bildauswertung: {detail.ocrError}</p>}
                 {detail.visualInterpretation && (

@@ -144,3 +144,13 @@ resuming normal use.
 - Ubuntu security updates: apply during a planned maintenance window.
 - PostgreSQL major upgrades: take and verify a dump before changing the image major version.
 - Disable `SYNC_UPSTASH_BRIDGE` only after Vercel fallback is no longer needed.
+
+## Pre-deploy backup
+
+`remote-deploy.sh` saves the database, local object files up to 1 GiB and the running revision to
+`/opt/lifeos/backups/predeploy/<UTC time>` before it replaces containers. It checks both archives and
+stops the deployment if a check fails. The last three backups stay on the server. The environment file
+from before the latest update is `/opt/lifeos/shared/.env.previous`.
+
+To restore the database, stop `api` and pipe `database.dump` into
+`pg_restore --clean --if-exists --no-owner` inside the `db` container.

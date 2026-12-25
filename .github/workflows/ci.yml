@@ -23,6 +23,12 @@ jobs:
       - name: Test public health monitor
         working-directory: .
         run: node --test tools/lifeos-monitor.test.mjs
+      - name: Test Creative Engine renderer
+        working-directory: .
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          node --test tools/creative-engine/render.test.mjs tools/creative-engine/providers.test.mjs tools/creative-engine/advanced-renderers.test.mjs
       - run: npm ci
         working-directory: .
       - run: npm ci
@@ -39,6 +45,7 @@ jobs:
           python -m playwright install chromium --only-shell
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng
+          python tools/creative_gl_browser_check.py
           python tools/test_document_import.py
           python tools/mobile_document_check.py projectdashboardv1/dist --mixed-pdf
       - run: npm run build:server
