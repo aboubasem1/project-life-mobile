@@ -7,7 +7,7 @@ import {renderHyperframes,hyperframesArgs} from './hyperframes.mjs'
 import {shaders,createTransition} from './gl-preview.mjs'
 
 test('HyperFrames uses a local render and a single worker',()=>{
- assert.deepEqual(hyperframesArgs('/project','/out.mp4'),['render','/project','--output','/out.mp4','--workers','1'])
+ assert.deepEqual(hyperframesArgs('/project','/out.mp4'),['render','/project','--output','/out.mp4','--workers','1','--low-memory-mode','--refuse-outside-files','--no-best-effort','--strict'])
 })
 test('HyperFrames validates version, publishes output and cleans up',()=>{
  const dir=mkdtempSync(join(tmpdir(),'hf-test-'))
