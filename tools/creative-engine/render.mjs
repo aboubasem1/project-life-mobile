@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
-import { statSync, existsSync } from 'node:fs'
-import { resolve, extname } from 'node:path'
+import { statSync, existsSync, mkdtempSync, linkSync, rmSync } from 'node:fs'
+import { resolve, extname, dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export const transitions = Object.freeze(['fade','wipeleft','wiperight','wipeup','wipedown','slideleft','slideright','circleopen','circleclose','pixelize','dissolve','radial','smoothleft','smoothright'])
@@ -28,8 +28,21 @@ export function renderArgs(a,b,output,transition='fade',duration=0.4) {
 export function render(aPath,bPath,outPath,transition='fade',duration=0.4) {
   const output=resolve(outPath)
   if(extname(output).toLowerCase()!=='.mp4'||existsSync(output)) throw new Error('Choose a new .mp4 output file')
-  run('ffmpeg',renderArgs(media(aPath),media(bPath),output,transition,duration))
-  return output
+  const a=media(aPath), b=media(bPath)
+  const args=renderArgs(a,b,output,transition,duration)
+  const dir=mkdtempSync(join(dirname(output),'.creative-'))
+  const temporary=join(dir,'preview.mp4')
+  try {
+    args[args.length-1]=temporary
+    run('ffmpeg',args)
+    const info=JSON.parse(run('ffprobe',['-v','error','-protocol_whitelist','file,pipe','-show_streams','-show_format','-of','json',temporary]))
+    const video=info.streams.filter(s=>s.codec_type==='video')
+    const actual=Number(info.format.duration)
+    if(video.length!==1||video[0].width!==720||video[0].height!==1280||video[0].codec_name!=='h264'||info.streams.some(s=>s.codec_type==='audio')||!Number.isFinite(actual)||Math.abs(actual-(a.d+b.d-duration))>0.15) throw new Error('Preview output validation failed')
+    // Atomic publication without replacing an existing output, including concurrent renders.
+    linkSync(temporary,output)
+    return output
+  } finally { rmSync(dir,{recursive:true,force:true}) }
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
   try {
