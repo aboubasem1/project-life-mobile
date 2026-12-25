@@ -457,3 +457,8 @@ export async function analyzeCreativeReel(reelId: string): Promise<ReelCandidate
   const result = await apiJson<{ reel: ReelCandidate }>(`/api/reels/${encodeURIComponent(reelId)}/creative`, { method: 'POST' }, 120_000, false, 'creative')
   return result.reel
 }
+
+export async function saveCreativeRecipe(reelId:string, recipe:unknown):Promise<ReelCandidate>{
+ const result=await apiJson<{reel:ReelCandidate}>(`/api/reels/${encodeURIComponent(reelId)}/recipes`,{method:'POST',body:JSON.stringify(recipe)},20000,false,'creative')
+ return result.reel
+}

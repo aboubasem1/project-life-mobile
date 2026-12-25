@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { analyzeCreativeReel, type ReelCandidate } from '../../lib/reels'
+import { analyzeCreativeReel, saveCreativeRecipe, type ReelCandidate } from '../../lib/reels'
 import { buildCreativeRecipe, CREATIVE_RECIPES } from '../../lib/reels/creative-recipes'
 
 export function CreativeReelPanel({ reel }: { reel: ReelCandidate }) {
@@ -10,7 +10,8 @@ export function CreativeReelPanel({ reel }: { reel: ReelCandidate }) {
   const [seconds, setSeconds] = useState(0.35)
   const [evidence, setEvidence] = useState('')
   const [notes, setNotes] = useState('')
-  const report = (result && result.version >= reel.version ? result : reel).creativeCuts
+  const current = result && result.version >= reel.version ? result : reel
+  const report = current.creativeCuts
   const effect = CREATIVE_RECIPES.find(item => item.id === effectId)!
   const active = ['queued','running','retry','budget_paused'].includes(reel.jobStatus || '') ||
     ['UPLOADED','PROCESSING','EXTRACTED','CLASSIFIED','FACT_CHECK_PENDING'].includes(reel.status)
@@ -19,6 +20,12 @@ export function CreativeReelPanel({ reel }: { reel: ReelCandidate }) {
     try { setResult(await analyzeCreativeReel(reel.id)) }
     catch (e) { setError(e instanceof Error ? e.message : 'Analyse fehlgeschlagen.') }
     finally { setBusy(false) }
+  }
+  async function saveRecipe(){
+    setBusy(true);setError('')
+    try {setResult(await saveCreativeRecipe(reel.id,buildCreativeRecipe(reel.id,effectId,seconds,evidence===''?null:Number(evidence),notes)))}
+    catch(e){setError(e instanceof Error?e.message:'Speichern fehlgeschlagen.')}
+    finally{setBusy(false)}
   }
   function exportRecipe() {
     try {
@@ -58,6 +65,10 @@ export function CreativeReelPanel({ reel }: { reel: ReelCandidate }) {
     {report?.status === 'done' && <label className="text-field"><span>Referenz-Timecode (optional)</span><select value={evidence} onChange={event => setEvidence(event.target.value)}><option value="">Ohne Beleg</option>{report.cutsMs.map(ms => <option key={ms} value={ms}>{(ms/1000).toFixed(2)} s</option>)}</select></label>}
     <label className="text-field"><span>Shot-Plan / Beobachtung</span><textarea rows={3} maxLength={2000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
     <button type="button" className="secondary-button" onClick={exportRecipe}>Rezept als JSON exportieren</button>
+    <button type="button" className="primary-button" disabled={busy||active} onClick={()=>void saveRecipe()}>Rezept im Reel speichern</button>
+    <details><summary>Gespeicherte Rezepte ({current.creativeRecipes?.length||0})</summary>
+      {(current.creativeRecipes||[]).map(r=><article key={r.id}><strong>{r.transition} · {r.overlapSeconds.toFixed(2)} s</strong><p>{r.shotPlan}</p><small>Entwurf · Rechte ungeprüft</small></article>)}
+    </details>
     <p className="reel-review-detail__guard">Manueller Entwurf; Rechte und Technik noch ungeprüft. Kein automatischer Render oder Knowledge-Publish.</p>
   </details>
 }

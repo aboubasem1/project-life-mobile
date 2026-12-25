@@ -26,6 +26,7 @@ export type CreativeCutReport =
 
 export type ReelCandidate = {
   creativeCuts?: CreativeCutReport | null
+  creativeRecipes?: Array<{id:string;referenceId:string;transition:string;overlapSeconds:number;evidenceTimecodesMs:number[];shotPlan:string;reviewStatus:string;rightsStatus:string}>
   id: string
   objectId: string
   /** Object storage key for playback / download. */
