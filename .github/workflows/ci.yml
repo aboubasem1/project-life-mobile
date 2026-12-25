@@ -28,7 +28,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
-          node --test tools/creative-engine/render.test.mjs tools/creative-engine/providers.test.mjs
+          node --test tools/creative-engine/render.test.mjs tools/creative-engine/providers.test.mjs tools/creative-engine/advanced-renderers.test.mjs
       - run: npm ci
         working-directory: .
       - run: npm ci
