@@ -21,6 +21,7 @@ export type JoState = {
   freeOnly: boolean
   freeReady: boolean
   paid: { ready: boolean; maxEur: number; model: string; monthEur: number; monthLimitEur: number }
+  venice?: { ready: boolean; model: string; maxEur: number }
   subscription: Subscription
   turns: JoTurn[]
 }
@@ -58,6 +59,7 @@ export const loadJo = () => call('')
 export const clearJo = () => call('', 'DELETE')
 export const setJoFreeOnly = (freeOnly: boolean) => call('/settings', 'PUT', { freeOnly })
 export const askJo = (question: string, newTopic = false) => call('/ask', 'POST', { id: crypto.randomUUID(), question, newTopic })
+export const askJoVenice = (question: string) => call('/ask', 'POST', { id: crypto.randomUUID(), question, provider: 'venice' })
 export const askJoPaid = (turnId: string) => call('/paid', 'POST', { id: crypto.randomUUID(), turnId })
 export const askJoSubscription = (turnId: string, allowPrivate: boolean) => call('/subscription', 'POST', { id: crypto.randomUUID(), turnId, allowPrivate })
 
