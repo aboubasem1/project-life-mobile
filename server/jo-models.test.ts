@@ -72,7 +72,7 @@ describe('free model', () => {
     expect(fetchImpl.mock.calls[0][0]).toMatch(/\/models\?zdr=true$/)
     const body = JSON.parse(fetchImpl.mock.calls[1][1]!.body as string)
     expect(body.model).toBe('good/one:free')
-    expect(body.provider).toEqual({ data_collection: 'deny', zdr: true, max_price: { prompt: 0, completion: 0, request: 0 } })
+    expect(body.provider).toEqual({ data_collection: 'deny', max_price: { prompt: 0, completion: 0, request: 0 } })
     expect(budget.reserved).toEqual([])
   })
   it('locks the route when the provider reports a cost', async () => {
