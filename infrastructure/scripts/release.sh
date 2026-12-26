@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
-# Puts the last commit of the current branch on main, waits for the deployment and prints the live check.
+# release.sh [COUNT]: puts the last COUNT commits (default 1) of the branch on main, waits for the deployment and prints the live check.
 # Run all checks before. The deployment saves the database first and goes back to the old version on failure.
+# DRY=1 stops before the push.
 set -euo pipefail
 repo=aboubasem1/project-life-mobile
-commit=$(git rev-parse HEAD)
+count=${1:-1}
+[[ $count =~ ^[1-9]$ ]] || { echo "COUNT must be 1 to 9."; exit 2; }
+head=$(git rev-parse HEAD)
 [[ -z $(git status --porcelain --untracked-files=no) ]] || { echo "Commit your changes first."; exit 1; }
 git fetch -q origin main
 tree=$(mktemp -d)
 trap 'git worktree remove --force "$tree" 2>/dev/null || true' EXIT
 git worktree add -q --detach "$tree" origin/main
-git -C "$tree" cherry-pick "$commit" >/dev/null
-git -C "$tree" show --stat --format=%h HEAD | cat
+git -C "$tree" cherry-pick "$head~$count..$head" >/dev/null
+git -C "$tree" diff --stat origin/main HEAD | cat
+[[ -z ${DRY:-} ]] || { echo "Dry run: nothing pushed."; exit 0; }
 git -C "$tree" push -q origin HEAD:main
 sha=$(git -C "$tree" rev-parse HEAD)
 run=
