@@ -1,5 +1,6 @@
 import { parseProviderDecision } from '../schemas.js'
 import type { DecisionProviderAdapter } from '../types.js'
+import { chatParameters, openAiModel } from '../../openaiModels.js'
 
 export type LlmProviderConfig = {
   apiUrl?: string
@@ -40,7 +41,7 @@ export function createLlmProvider(config: LlmProviderConfig = {}): DecisionProvi
     async decide({ item, input, context }) {
       const apiUrl = config.apiUrl || readServerEnv('LLM_API_URL') || 'https://api.openai.com/v1/chat/completions'
       const apiKey = config.apiKey || readServerEnv('LLM_API_KEY') || readServerEnv('OPENAI_API_KEY')
-      const model = config.model || readServerEnv('LLM_MODEL') || 'gpt-4o-mini'
+      const model = openAiModel('gpt-6-luna', config.model, readServerEnv('LLM_MODEL'))
       const timeoutMs = config.timeoutMs ?? 4000
       const fetchImpl = config.fetchImpl ?? globalThis.fetch
       if (!apiKey || !fetchImpl) return null
@@ -53,8 +54,7 @@ export function createLlmProvider(config: LlmProviderConfig = {}): DecisionProvi
             Authorization: `Bearer ${apiKey}`,
           },
           body: JSON.stringify({
-            model,
-            temperature: 0,
+            ...chatParameters(model, { temperature: 0 }),
             response_format: { type: 'json_object' },
             messages: [
               { role: 'system', content: SYSTEM },

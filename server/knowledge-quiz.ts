@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { SyncHttpError, readSyncJson, syncJson } from './sync-core.js'
 import { getRoom } from './sync-store.js'
+import { chatParameters, openAiModel } from '../projectdashboardv1/src/lib/openaiModels.js'
 
 export type KnowledgeQuizChoiceQuestion = {
   id: string
@@ -51,8 +52,10 @@ async function defaultOpenAiJson(input: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
-        model: input.model || env('KNOWLEDGE_QUIZ_MODEL') || env('REEL_ANALYSIS_MODEL') || env('LLM_MODEL') || 'gpt-4o-mini',
-        temperature: 0.2,
+        ...chatParameters(
+          openAiModel('gpt-6-luna', input.model, env('KNOWLEDGE_QUIZ_MODEL'), env('REEL_ANALYSIS_MODEL'), env('LLM_MODEL')),
+          { temperature: 0.2 },
+        ),
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: input.system },

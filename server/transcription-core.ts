@@ -1,9 +1,10 @@
 import { SyncHttpError, readSyncJson, syncJson } from './sync-core.js'
+import { openAiModel } from '../projectdashboardv1/src/lib/openaiModels.js'
 
 const MAX_AUDIO_BYTES = 4 * 1024 * 1024
 const MAX_BATCH_AUDIO_BYTES = 25 * 1024 * 1024
 const DEFAULT_OPENAI_URL = 'https://api.openai.com/v1/audio/transcriptions'
-const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini-transcribe'
+const DEFAULT_OPENAI_MODEL = 'gpt-transcribe'
 const DEFAULT_DEEPINFRA_URL = 'https://api.deepinfra.com/v1/inference/openai/whisper-large-v3-turbo'
 const DEFAULT_DEEPINFRA_MODEL = 'openai/whisper-large-v3-turbo'
 
@@ -78,7 +79,7 @@ export function transcriptionConfig() {
     deepinfraUrl: readEnv('DEEPINFRA_TRANSCRIPTION_URL') || DEFAULT_DEEPINFRA_URL,
     deepinfraModel: readEnv('DEEPINFRA_TRANSCRIPTION_MODEL') || DEFAULT_DEEPINFRA_MODEL,
     apiUrl: readEnv('TRANSCRIPTION_API_URL') || DEFAULT_OPENAI_URL,
-    model: readEnv('TRANSCRIPTION_MODEL') || DEFAULT_OPENAI_MODEL,
+    model: openAiModel(DEFAULT_OPENAI_MODEL, readEnv('TRANSCRIPTION_MODEL')),
     segmentModel: readEnv('TRANSCRIPTION_SEGMENT_MODEL') || 'whisper-1',
     language: configuredTranscriptionLanguage(),
     timeoutMs: Math.min(300_000, Math.max(4_000, Number(readEnv('TRANSCRIPTION_TIMEOUT_MS')) || 120_000)),
@@ -279,7 +280,8 @@ async function postOpenAiWhisper(
   form.append('file', new Blob([new Uint8Array(bytes)], { type: mimeType }), filenameFor(mimeType))
   const model = options.includeSegments ? config.segmentModel : config.model
   form.append('model', model)
-  if (config.language) form.append('language', config.language)
+  // gpt-transcribe replaced the single language with a list of likely ones.
+  if (config.language) form.append(model === 'gpt-transcribe' ? 'languages[]' : 'language', config.language)
   if (options.includeSegments) {
     form.append('response_format', 'verbose_json')
     form.append('timestamp_granularities[]', 'segment')
@@ -353,7 +355,12 @@ async function transcribeWithOpenAi(
     'OpenAI',
   )
   if (!response.ok) {
-    throwHttpFailure(response, await response.text().catch(() => ''), 'OpenAI')
+    const failure = await response.text().catch(() => '')
+    // OpenAI retires whisper-1 on 2027-02-26 and names no successor with timestamps. Then keep the words.
+    if (options.includeSegments && (response.status === 404 || /model_not_found|deprecated/i.test(failure))) {
+      return transcribeWithOpenAi(bytes, mimeType, config, fetchImpl, { ...options, includeSegments: false })
+    }
+    throwHttpFailure(response, failure, 'OpenAI')
   }
   const payload = await response.json().catch(() => null)
   const transcript = payload && typeof payload === 'object' && typeof (payload as { text?: unknown }).text === 'string'
