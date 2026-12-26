@@ -5,7 +5,8 @@ The key is received via stdin over SSH. No default provider or production config
 import json, os, pathlib, pwd, re, shutil, subprocess, sys, tempfile
 if pwd.getpwuid(os.getuid()).pw_name != "lifeos-orca":
     sys.exit("Refusing to configure unexpected account")
-key=sys.stdin.read().strip()
+home=pathlib.Path(pwd.getpwuid(os.getuid()).pw_dir)
+key=(home/".config"/"lifeos-venice"/"key").read_text().strip() if sys.argv[1:]==["--reuse-key"] else sys.stdin.read().strip()
 if not key or len(key)>1024 or any(c.isspace() for c in key):
     sys.exit("Missing or invalid credential")
 home=pathlib.Path(pwd.getpwuid(os.getuid()).pw_dir)
@@ -33,6 +34,7 @@ export PATH="$HOME/.local/bin:$PATH"
 config="$HOME/.config/lifeos-venice"
 command -v opencode >/dev/null || { echo "OpenCode is not installed for this account."; exit 2; }
 version="$(opencode --version 2>/dev/null | head -n1)"
+version="${version##* }"
 case "$version" in
   1.*|v1.*) major=1;;
   2.*|v2.*) major=2;;
@@ -40,6 +42,13 @@ case "$version" in
 esac
 export VENICE_API_KEY="$(cat "$config/key")"
 export OPENCODE_CONFIG="$config/opencode-v$major.json"
+if [[ "${1:-}" == run ]]; then
+  shift
+  if [[ "$major" == 2 ]]; then
+    exec opencode run --standalone --model venice/mistral-5-nano "$@"
+  fi
+  exec opencode run --model venice/mistral-5-nano "$@"
+fi
 exec opencode --model venice/mistral-5-nano "$@"
 """
 write_atomic(bin_dir/"venice-opencode",wrapper,0o700)
