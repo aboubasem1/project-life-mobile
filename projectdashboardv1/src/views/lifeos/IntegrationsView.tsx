@@ -12,6 +12,7 @@ import {
 import { Field, LifeOsEmpty, LifeOsPage } from './lifeosUi'
 import { AgentAccess } from './AgentAccess'
 import { ChatGptAccess } from './ChatGptAccess'
+import { InfrastructureCenter } from './InfrastructureCenter'
 
 const EVENT_OPTIONS: DomainEventType[] = [
   'task.completed',
@@ -51,6 +52,7 @@ export function IntegrationsView({
 
   return (
     <LifeOsPage eyebrow="Einstellungen" title="Integrationen">
+      <InfrastructureCenter />
       <ChatGptAccess />
       <AgentAccess />
       <AvenkinAccess />

@@ -1,0 +1,7 @@
+# Infrastructure Command Center
+
+Open LifeOS → Integrationen → Infrastructure Command Center. Unlock with the existing developer admin session/password. No new credential, no persistent browser storage of metrics, no public metrics endpoint. GET /api/developer/infrastructure returns 401 without the existing signed admin cookie.
+
+A host-side Python sampler reads /proc/stat, meminfo, uptime, filesystem usage and read-only Docker ps/stats once every 2 minutes via the existing deploy-user cron. The host writes an atomic JSON snapshot to shared/infra-metrics; the API mounts only that directory read-only. No Docker socket, host /proc mount, extra container, database, metric history or new resident service. Metrics are not published in GitHub logs. The endpoint copies allowlisted fields and reports stale snapshots after five minutes. CPU is sampled over 0.35 seconds; RAM uses MemAvailable. Disk measures the filesystem holding the shared directory.
+
+Deployment creates the directory, executes the initial snapshot and installs only the exact tagged cron entry, preserving other entries. It runs a loopback smoke test for unauthorized denial and authenticated data. If host cron is unavailable, an initial snapshot may still be visible but will grow stale. No automatic cleanup or container controls are included. Rollback: remove only the crontab line ending in '# lifeos-infrastructure-snapshot' and redeploy the previous revision. The directory can remain.
