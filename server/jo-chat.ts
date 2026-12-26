@@ -3,7 +3,7 @@ import { databaseConfigured, databaseQuery } from './database.js'
 import { SyncHttpError } from './http-error.js'
 import { chooseRoute, isPrivateDoc, selectContext } from './jo-policy.js'
 import {
-  PAID_MODEL, PAID_MONTHLY_EUR, askFree, askPaid, assessQuestion, freeConfigured, paidCeilingEur, paidConfigured, paidSpentEur, type JoMessage,
+  PAID_MODEL, PAID_MONTHLY_EUR, VENICE_MODEL, askVenice, veniceConfigured, veniceCeilingEur, askFree, askPaid, assessQuestion, freeConfigured, paidCeilingEur, paidConfigured, paidSpentEur, type JoMessage,
 } from './jo-models.js'
 import { readSyncJson, syncJson } from './sync-core.js'
 import { getRoom } from './sync-store.js'
@@ -97,6 +97,7 @@ async function state(roomId: string): Promise<Response> {
     freeOnly: await readFreeOnly(roomId),
     freeReady: freeConfigured(),
     paid: { ready: paidConfigured(), maxEur: paidCeilingEur(), model: PAID_MODEL.id, monthEur: await paidSpentEur(), monthLimitEur: PAID_MONTHLY_EUR },
+    venice: { ready: veniceConfigured(), model: VENICE_MODEL.id, maxEur: veniceCeilingEur() },
     subscription: await readSubscription(roomId),
     turns: await readTurns(roomId),
   })
@@ -151,7 +152,7 @@ function knowledgeOf(room: Room): KnowledgeDoc[] {
 }
 
 async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promise<Response> {
-  const body = await readSyncJson<{ id?: unknown; question?: unknown; newTopic?: unknown }>(request)
+  const body = await readSyncJson<{ id?: unknown; question?: unknown; newTopic?: unknown; provider?: unknown }>(request)
   const id = typeof body?.id === 'string' && UUID.test(body.id) ? body.id : ''
   const question = typeof body?.question === 'string' ? body.question.replaceAll('\0', '').trim() : ''
   if (!id || !question) throw new SyncHttpError(422, 'Stell bitte eine Frage.')
@@ -160,6 +161,13 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
   await closeInterrupted(room.roomId)
   const turns = await readTurns(room.roomId, 20)
   const context = selectContext(knowledgeOf(room), question, body.newTopic !== true && (turns.at(-1)?.private ?? false))
+  const explicitVenice = body.provider === 'venice'
+  if (body.provider !== undefined && body.provider !== 'venice') throw new SyncHttpError(422, 'Unbekannter Modellprovider.')
+  if (explicitVenice) {
+    if (await readFreeOnly(room.roomId)) throw new SyncHttpError(409, '„Kostenlos“ ist an. Bezahlte Modelle sind gesperrt.')
+    if (!veniceConfigured()) throw new SyncHttpError(503, 'Venice ist nicht eingerichtet.')
+    if (context.private) throw new SyncHttpError(409, 'Private Fragen bleiben in LifeOS. Venice ist nur für allgemeine Fragen freigegeben.')
+  }
   const inserted = await databaseQuery(`
     INSERT INTO lifeos_jo_turns (id, room_id, question, private, inherited)
     SELECT $1, $2, $3, $4, $5
@@ -169,6 +177,16 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
   if (!inserted.rowCount) throw new SyncHttpError(409, 'Jo beantwortet gerade schon eine Frage.')
 
   const general = 'Allgemeines Modellwissen, nicht aus LifeOS.'
+  if (explicitVenice) {
+    try {
+      if (await readFreeOnly(room.roomId)) throw new SyncHttpError(409, '„Kostenlos“ ist an.')
+      const result = await askVenice(question, room.roomId, fetchImpl)
+      await finish(id, { answer: result.content || 'Venice hat keinen Text geliefert.', route: 'paid', model: result.model, costEur: result.costEur, private: false, sources: [], notice: general + ' Nur die aktuelle Frage wurde gesendet.' })
+    } catch (error) {
+      await finish(id, { answer: 'Venice konnte nicht antworten.', route: 'sources', private: false, sources: [], notice: messageOf(error) })
+    }
+    return state(room.roomId)
+  }
   const subscription = await readSubscription(room.roomId)
   // Private questions leave the server only for the owner's own ChatGPT plan, and only after consent.
   if (context.private && subscription.ready && subscription.privateOk) {
