@@ -116,8 +116,9 @@ LIFEOS_IMAGE_TAG="$(basename "$(readlink -f /opt/lifeos/current)")" \
 ## Backups
 
 The backup container runs at 03:15 Europe/Berlin by default. `pg_dump` custom format is already
-compressed. Copies are written to the persistent OVH `backup_data` volume until R2 is configured,
-then to R2:
+compressed. Every copy goes to the persistent OVH `backup_data` volume and to R2, and the R2 copy is
+checked by size. Without `R2_ENDPOINT` the address follows from `R2_ACCOUNT_ID`, as in the API. Each
+deployment makes a new copy if R2 holds none younger than 26 hours. Both places use the same folders:
 
 - `backups/database/daily/` — newest 7
 - `backups/database/weekly/` — newest 4
