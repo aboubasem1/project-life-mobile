@@ -23,6 +23,7 @@ import { importRepositoryCatalog, restoreMemoryCopy } from '../../lib/lifeos/sto
 import { CATALOG_TAG, catalogEntries } from '../../lib/lifeos/repositoryCatalog'
 import { LifeOsEmpty, LifeOsPage } from './lifeosUi'
 import { KnowledgeDetailView } from './KnowledgeDetailView'
+import { MotionReveal } from '../../components/MotionReveal'
 import { ReelImportPanel } from './ReelImportPanel'
 
 const KnowledgeNetwork = lazy(() => import('./KnowledgeNetwork').then(module => ({ default: module.KnowledgeNetwork })))
@@ -176,6 +177,7 @@ export function KnowledgeView({
   onSaveInsight: (text: string, sourceKnowledgeId: string) => void
 }) {
   const [catalogMessage, setCatalogMessage] = useState('')
+  const [catalogOpen, setCatalogOpen] = useState(false)
   const [query, setQuery] = useState('')
   const debouncedQuery = useDebouncedValue(query, 200)
   const [topic, setTopic] = useState('')
@@ -409,10 +411,10 @@ export function KnowledgeView({
       }
     >
       <div className="knowledge-library">
-        <details className="card" style={{ minWidth: 0 }}>
+        <details className="card" style={{ minWidth: 0 }} onToggle={event => setCatalogOpen(event.currentTarget.open)}>
           <summary style={{ cursor: 'pointer', paddingBlock: 12 }}>Repository &amp; Skills</summary>
-          <div style={{ display: 'grid', gap: 12 }}>
-            <p>{catalogEntries.length} kuratierte Quellen mit Nutzen, Projektbereichen, Status, Lizenzhinweisen und Ressourcenbedarf. Übernahme als normale Wissenseinträge; keine Installation.</p>
+          {catalogOpen && <MotionReveal className="repository-catalog-content">
+            <p>{catalogEntries.length} kuratierte Quellen mit Nutzen, Projektbereichen, Status, Lizenzhinweisen und Ressourcenbedarf. Übernahme als Wissenseinträge. Der Status unterscheidet vorhandenen Code und externe Referenzen.</p>
             <button type="button" className="primary-button" style={{ minHeight: 44 }} onClick={() => {
               const added = importRepositoryCatalog()
               setCatalogMessage(added === null ? 'Nicht gespeichert. Gerätespeicher prüfen.' : added === 0 ? 'Keine neuen Quellen.' : `${added} Quellen gespeichert.`)
@@ -426,7 +428,7 @@ export function KnowledgeView({
               setTopic(''); setAreaFilter(''); setTypeFilter('all'); setSourceFilter('all'); setNetwork(false)
             }}>Gespeicherte Quellen anzeigen</button>
             <span role="status">{catalogMessage}</span>
-          </div>
+          </MotionReveal>}
         </details>
         <MemoryPanel items={filtered} library={items} restore={id => openDetail(id)} />
         {items.length > 0 && <>

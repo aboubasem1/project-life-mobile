@@ -146,12 +146,14 @@ def check_search(page):
     expect(page.get_by_text("Resin 44", exact=True).first).to_be_visible()
     page.get_by_text("Repository & Skills", exact=True).click()
     page.get_by_role("button", name="Katalog übernehmen").click()
-    expect(page.get_by_text("28 Quellen gespeichert.", exact=True)).to_be_visible()
-    expect(count).to_have_text("28 Einträge")
+    expect(page.get_by_text("53 Quellen gespeichert.", exact=True)).to_be_visible()
+    expect(count).to_have_text("53 Einträge")
     page.get_by_role("button", name="Katalog übernehmen").click()
     expect(page.get_by_text("Keine neuen Quellen.", exact=True)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-    assert page.evaluate("JSON.parse(localStorage['life-os-v1-life']).knowledge.length") == 73
+    assert page.evaluate("JSON.parse(localStorage['life-os-v1-life']).knowledge.length") == 98
+    query.fill("Impeccable")
+    expect(count).to_have_text("1 Eintrag")
     page.get_by_text("Impeccable", exact=True).click()
     expect(page.get_by_role("link", name="Quelle auf GitHub öffnen")).to_have_attribute("href", "https://github.com/pbakaus/impeccable")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")

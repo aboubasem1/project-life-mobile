@@ -558,7 +558,7 @@ export function KnowledgeDetailView({
       </header>
 
       {catalogSourceUrl(item) && <a className="secondary-button" style={{ minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-        href={catalogSourceUrl(item)} target="_blank" rel="noopener noreferrer">Quelle auf GitHub öffnen</a>}
+        href={catalogSourceUrl(item)} target="_blank" rel="noopener noreferrer">{catalogSourceUrl(item)?.startsWith('https://github.com/') ? 'Quelle auf GitHub öffnen' : 'Quelle öffnen'}</a>}
 
       {notice && <p className="knowledge-detail__notice" role="status">{notice}</p>}
 
