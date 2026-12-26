@@ -146,8 +146,13 @@ status)
   echo "PHONES_PAIRED=$(as_orca "$bin" pair devices --json 2>/dev/null | field 'sum(x.get("scope") == "mobile" for x in d["result"]["devices"])')"
   echo "CONNECTIONS=$(ss -Htn state established "sport = :$port" | wc -l)" ;;
 help)
-  { for c in "terminal" "terminal create" "terminal send" "terminal read" "worktree" "worktree create" "worktree list"; do as_orca "$bin" $c --help 2>&1 || true; done
-    as_orca "$bin" worktree list 2>&1 || true; } | seal DISK ;;
+  # Sealed. Which agents Orca can start here and how Venice is set up. Never the key.
+  {
+    for c in "agent" "agent launch" "agent list"; do as_orca "$bin" $c --help 2>&1 || true; done
+    as_orca "$bin" agent list 2>&1 || true
+    as_orca sh -c 'cd; ls -la .local/bin .config/opencode .config/lifeos-venice 2>&1; echo; sed "s/[A-Za-z0-9_-]\{30,\}/[hidden]/g" .local/bin/venice-opencode; echo; for f in .config/opencode/*.json*; do echo "== $f"; sed "s/[A-Za-z0-9_-]\{30,\}/[hidden]/g" "$f"; done' 2>&1 || true
+    as_orca sh -c 'PATH=$HOME/.local/bin:$HOME/.opencode/bin:$PATH; command -v opencode; opencode --version' 2>&1 || true
+  } | seal DISK ;;
 login)
   repo=/var/lib/lifeos-orca/projects/project-life-mobile
   start() { as_orca "$bin" terminal create --worktree "path:$repo" --title "$1" --command "$2" --json | field 'd["result"]["terminal"]["handle"]'; }
