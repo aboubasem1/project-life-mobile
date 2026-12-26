@@ -146,14 +146,13 @@ status)
   echo "PHONES_PAIRED=$(as_orca "$bin" pair devices --json 2>/dev/null | field 'sum(x.get("scope") == "mobile" for x in d["result"]["devices"])')"
   echo "CONNECTIONS=$(ss -Htn state established "sport = :$port" | wc -l)" ;;
 help)
-  # Sealed. Installed agents and the spending limit of the Venice key. No inference, never the key.
-  {
-    as_orca "$bin" agent installed 2>&1 || true
-    as_orca sh -c 'printf "Authorization: Bearer %s" "$(cat ~/.config/lifeos-venice/key)" | curl -sS --max-time 20 -H @- https://api.venice.ai/api/v1/api_keys/rate_limits' 2>&1 | python3 -c '
+  # Sealed. Venice text models that can use tools, with prices. No inference, never the key.
+  as_orca sh -c 'printf "Authorization: Bearer %s" "$(cat ~/.config/lifeos-venice/key)" | curl -sS --max-time 20 -H @- "https://api.venice.ai/api/v1/models?type=text"; sha256sum ~/.opencode/bin/opencode >&2' 2>/tmp/oc-sum.$$ | python3 -c '
 import json, sys
-d = json.load(sys.stdin).get("data", {})
-print({k: v for k, v in d.items() if k not in ("rateLimits", "apiKey", "id")})' || true
-  } | seal DISK ;;
+for m in json.load(sys.stdin)["data"]:
+    x = m.get("model_spec", {}); c = x.get("capabilities", {}); p = x.get("pricing", {})
+    if c.get("supportsFunctionCalling"):
+        print(m["id"], x.get("availableContextTokens"), "in", p.get("input", {}).get("usd"), "out", p.get("output", {}).get("usd"), "code" if c.get("optimizedForCode") else "", x.get("privacy", ""), ",".join(x.get("traits", [])))' | cat - /tmp/oc-sum.$$ | seal DISK ;;
 login)
   repo=/var/lib/lifeos-orca/projects/project-life-mobile
   start() { as_orca "$bin" terminal create --worktree "path:$repo" --title "$1" --command "$2" --json | field 'd["result"]["terminal"]["handle"]'; }
