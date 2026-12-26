@@ -1,6 +1,8 @@
 # Added to compose.yaml and tailnet.yaml. The official Paperclip image stays unchanged.
 services:
   paperclip:
+    # Come back after a host reboot. compose.yaml has restart "no".
+    restart: unless-stopped
     environment:
       DEEPINFRA_API_KEY: ${DEEPINFRA_API_KEY:-}
     volumes:

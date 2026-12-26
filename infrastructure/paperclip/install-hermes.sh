@@ -21,6 +21,12 @@ healthy() {
     python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("status")=="ok" and d.get("bootstrapStatus")=="ready" else 1)' 2>/dev/null
 }
 wait_healthy() { for _ in $(seq 1 60); do healthy && return 0; sleep 2; done; return 1; }
+if [[ $(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$app") = 'exited 0' ]]; then
+  # The pilot had restart "no" and stays off after a host reboot.
+  docker start "$app" >/dev/null
+  echo 'PAPERCLIP=started_after_clean_stop'
+  wait_healthy || true
+fi
 if ! healthy; then
   # Status only. No logs, names or settings, because the workflow log is public.
   docker inspect -f 'PAPERCLIP={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} started={{.State.StartedAt}} finished={{.State.FinishedAt}}' "$app"

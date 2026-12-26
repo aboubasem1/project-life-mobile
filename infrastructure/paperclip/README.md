@@ -31,6 +31,7 @@ Der Adapter `hermes_local` ist im offiziellen Paperclip-Image enthalten, das Pro
 - Ablauf: Sicherung mit isolierter Rücksicherungsprobe, Installation neben den aktiven Dateien, Neustart, Prüfung. Bei einem Fehler startet die vorherige Konfiguration.
 - Start über den Workflow „Paperclip Hermes“.
 - Alle Compose-Befehle der Instanz brauchen danach zusätzlich `-f hermes.yaml`. Ohne diese Datei startet Paperclip ohne Hermes.
+- `hermes.yaml` setzt außerdem `restart: unless-stopped`. Am 25.12.2026 blieb Paperclip nach einem Neustart des Servers aus.
 - Rückbau: `docker compose --env-file pilot.env -f compose.yaml -f tailnet.yaml up -d`.
 - Modellschlüssel: `DEEPINFRA_API_KEY` in `pilot.env`. Diese Kosten zählen nicht in das AI-Budget von LifeOS und Paperclip erfasst sie nicht. Deshalb einen eigenen Schlüssel mit Ausgabengrenze beim Anbieter verwenden.
 - Die Firma steht in Paperclip auf `subscription_only`. Paperclip erkennt `DEEPINFRA_API_KEY` nicht als bezahlten Schlüssel und sperrt ihn nicht. Der Einsatz braucht deshalb eine bewusste Freigabe.
