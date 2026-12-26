@@ -6,11 +6,18 @@ unit=/etc/systemd/system/lifeos-orca.service
 prefix=/opt/lifeos-orca
 account=lifeos-orca
 port=6768
-[[ ${1:-} == --install ]] || { echo "Usage: sudo bash $0 --install"; exit 2; }
+[[ ${1:-} == --install || ${1:-} == --install-loopback ]] || { echo "Usage: sudo bash $0 --install [or --install-loopback]"; exit 2; }
 [[ $EUID -eq 0 ]] || { echo "Root required for the isolated system service."; exit 2; }
-for cmd in curl sha256sum tar tailscale systemctl ss useradd getent; do command -v "$cmd" >/dev/null || { echo "Missing: $cmd"; exit 2; }; done
-ip="$(tailscale ip -4 | head -n1)"
-[[ $ip =~ ^100\.([0-9]+)\.[0-9]+\.[0-9]+$ ]] && (( BASH_REMATCH[1] >= 64 && BASH_REMATCH[1] <= 127 )) || { echo "No Tailscale IPv4; refusing public bind."; exit 2; }
+for cmd in curl sha256sum tar systemctl ss useradd getent; do command -v "$cmd" >/dev/null || { echo "Missing: $cmd"; exit 2; }; done
+if [[ $1 == --install-loopback ]]; then
+  ip=127.0.0.1
+  dependency=""
+else
+  command -v tailscale >/dev/null || { echo "Missing: tailscale"; exit 2; }
+  ip="$(tailscale ip -4 | head -n1)"
+  [[ $ip =~ ^100\.([0-9]+)\.[0-9]+\.[0-9]+$ ]] && (( BASH_REMATCH[1] >= 64 && BASH_REMATCH[1] <= 127 )) || { echo "No Tailscale IPv4; refusing public bind."; exit 2; }
+  dependency="Requires=tailscaled.service"
+fi
 if systemctl is-active --quiet lifeos-orca; then
   echo "Orca already active; no changes made."
   exit 0
@@ -39,9 +46,9 @@ test -x "$prefix/bin/orca-ide"
 cat > "$unit" <<UNIT
 [Unit]
 Description=LifeOS isolated Orca remote development server
-After=network-online.target tailscaled.service
+After=network-online.target
 Wants=network-online.target
-Requires=tailscaled.service
+$dependency
 
 [Service]
 Type=simple
@@ -71,7 +78,7 @@ for i in {1..20}; do
       echo "Unexpected second listener; service stopped."
       exit 1
     fi
-    echo "ORCA_OK: Tailscale-only listener. Pair locally: sudo journalctl -u lifeos-orca -n 40 --no-pager (do not share pairing URL)."
+    echo "ORCA_OK: private listener $ip:$port. Pair locally: sudo journalctl -u lifeos-orca -n 40 --no-pager (do not share pairing URL)."
     exit 0
   fi
   sleep 1
