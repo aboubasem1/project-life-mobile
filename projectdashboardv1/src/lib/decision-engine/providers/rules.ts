@@ -150,7 +150,7 @@ export function classifyWithRules(content: string, context: {
     domain: 'TASK',
     intent: 'CREATE_TASK',
     confidence: hedge ? 0.28 : 0.42,
-    entities: { title: text },
+    entities: { title: text, due },
     suggestedAction: 'CREATE_TASK',
     reasonCode: hedge ? 'HEDGE_LANGUAGE' : 'LOW_CONFIDENCE',
   }

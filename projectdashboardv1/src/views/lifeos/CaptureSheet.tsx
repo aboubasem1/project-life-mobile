@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent,
 import { createPortal } from 'react-dom'
 import { ArrowLeft, Check, Image, Link2, LockKeyhole, Mic, Sparkles, Square, X } from 'lucide-react'
 import { transcribeCaptureAudio, transcriptionErrorMessage, pickRecorderMimeType, startParallelSpeechCollector } from '../../lib/decision-engine/transcription'
+import { parseClockTime } from '../../lib/decision-engine/decisions/task'
 import { acquireMicrophoneStream } from '../../lib/micPermission'
 import {
   CAPTURE_TARGET_LABELS,
@@ -171,6 +172,7 @@ export function CaptureSheet({
   const [keyboardInset, setKeyboardInset] = useState(0)
   const [target, setTarget] = useState<CaptureTargetType>(initialClassifyAs ?? 'inbox')
   const [lifeArea, setLifeArea] = useState<LifeAreaKey | undefined>(undefined)
+  // An empty string means: the owner removed the date.
   const [dueOverride, setDueOverride] = useState<string | undefined>(undefined)
   const [whenChoice, setWhenChoice] = useState<WhenChoice>('keep')
   const [fileName, setFileName] = useState('')
@@ -236,13 +238,14 @@ export function CaptureSheet({
   const primaryItem = preview?.items.find(item => kept.includes(item.actionId)) ?? preview?.items[0]
   const extraCount = Math.max(0, (preview?.items.length ?? 0) - 1)
   const effectiveDue = dueOverride ?? primaryItem?.due
+  const dueClock = target === 'task' && effectiveDue ? parseClockTime(primaryItem?.content ?? '') : undefined
   const offline = isOffline()
 
   const applyWhenChoice = (choice: WhenChoice) => {
     setWhenChoice(choice)
     if (choice === 'today') setDueOverride(dateKeyInBerlin(0))
     else if (choice === 'tomorrow') setDueOverride(dateKeyInBerlin(1))
-    else if (choice === 'none') setDueOverride(undefined)
+    else if (choice === 'none') setDueOverride('')
     else setDueOverride(primaryItem?.due)
   }
 
@@ -251,12 +254,12 @@ export function CaptureSheet({
       ? { ...preview, items: preview.items.filter(item => kept.includes(item.actionId)) }
       : undefined)
     if (!base) return undefined
-    if (!dueOverride) return base
+    if (dueOverride === undefined) return base
     return {
       ...base,
       items: base.items.map((item, index) => (
         index === 0 || item.actionId === primaryItem?.actionId
-          ? { ...item, due: dueOverride }
+          ? { ...item, due: dueOverride || undefined }
           : item
       )),
     }
@@ -827,7 +830,7 @@ export function CaptureSheet({
                 {formatDueLabel(effectiveDue) && (
                   <div>
                     <dt>Geplant</dt>
-                    <dd>{formatDueLabel(effectiveDue)}</dd>
+                    <dd>{formatDueLabel(effectiveDue)}{dueClock ? `, ${dueClock} Uhr` : ''}</dd>
                   </div>
                 )}
                 <div>

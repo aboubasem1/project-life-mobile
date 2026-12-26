@@ -3,7 +3,8 @@ import type { DecisionContext, DecisionEntities, ProjectRef } from '../types.js'
 const DUE_WORDS: Array<{ re: RegExp; days: number }> = [
   { re: /\bheute\b/i, days: 0 },
   { re: /\bmorgen\b/i, days: 1 },
-  { re: /\bübermorgen\b/i, days: 2 },
+  // No leading \b: JavaScript does not count "ü" as a word character.
+  { re: /übermorgen\b/i, days: 2 },
 ]
 
 const HIGH_PRIORITY = /\b(dringend|sofort|p1|claims?|deadline|fertig\s+machen)\b/i
@@ -27,6 +28,27 @@ export function parseDueDate(text: string, now = new Date(), timeZone = 'Europe/
     if (item.re.test(text)) return shiftDateKey(now, item.days, timeZone)
   }
   return undefined
+}
+
+const CLOCK_TIME = /(?:^|[^\d.:,])(\d{1,2})(?:[:.](\d{2})\s*Uhr\b|:(\d{2})(?!\d)(?!\s*(?:std|stunden?|h|min|minuten)\b)|\s*Uhr\b(?:\s*(\d{2})\b)?)/gi
+const TIME_RANGE = /\d\s*(?:Uhr\s*)?(?:-|–|bis)\s*\d/i
+
+/** Clock time as HH:MM, only when the text names exactly one. */
+export function parseClockTime(text: string): string | undefined {
+  if (TIME_RANGE.test(text)) return undefined
+  const matches = [...text.matchAll(CLOCK_TIME)]
+  if (matches.length !== 1) return undefined
+  const [, hour, dotted, colon, trailing] = matches[0]
+  const minute = dotted ?? colon ?? trailing ?? '00'
+  if (Number(hour) > 23 || Number(minute) > 59) return undefined
+  return `${hour.padStart(2, '0')}:${minute}`
+}
+
+/** Value for the task field `time`: "YYYY-MM-DD", "YYYY-MM-DD HH:MM" or empty. */
+export function taskPlanTime(text: string, due?: string): string {
+  if (!due) return ''
+  const clock = parseClockTime(text)
+  return clock ? `${due} ${clock}` : due
 }
 
 export function inferPriority(text: string): DecisionEntities['priority'] {

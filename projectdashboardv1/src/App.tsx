@@ -2863,7 +2863,8 @@ function App() {
               ...action,
               entities: {
                 ...action.entities,
-                ...(item.due !== undefined ? { due: item.due } : {}),
+                // Also without a value: the owner can remove a recognised date.
+                due: item.due,
                 ...(item.mealId ? { mealId: item.mealId } : {}),
                 ...(item.mealLabel ? { mealLabel: item.mealLabel } : {}),
                 ...(item.routineId ? { routineId: item.routineId } : {}),
@@ -2957,7 +2958,7 @@ function App() {
           rememberExecutedKeys(applied.executedKeys)
         } else if (confirmedBatch && classified.targetType !== 'inbox') {
           // User confirmed Speichern but policy produced no entity — convert by chosen type.
-          const converted = convertCapture(classified)
+          const converted = convertCapture({ ...classified, decisionPreview: input.decisionPreview })
           if (converted.task || converted.goal || converted.knowledge || converted.decision) {
             appliedFromConfirm = true
             lifeOs.commit(current => applyConvertResult({

@@ -4,6 +4,7 @@ import { applyConvertToDashboard, type BridgeState } from '../lifeos/dashboardBr
 import { createId } from '../lifeos/store.js'
 import type { DashboardEntry } from '../../types/DashboardEntry.js'
 import type { Capture, KnowledgeItem, LifeOsState } from '../lifeos/types.js'
+import { taskPlanTime } from './decisions/task.js'
 import { isDecisionDomain, isDecisionIntent } from './schemas.js'
 import { replayGuard } from './idempotency.js'
 import type {
@@ -302,6 +303,7 @@ export function applyDecisionBatch(input: ActionApplyInput): ActionApplyResult {
           status: 'classified' as const,
         }
         const converted = convertCapture(capture)
+        if (converted.task) converted.task.time = taskPlanTime(action.content, action.entities.due)
         lifeOs = applyConvertResult({
           ...lifeOs,
           captures: [converted.capture, ...lifeOs.captures],
