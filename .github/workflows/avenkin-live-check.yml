@@ -1,0 +1,36 @@
+name: Avenkin LifeOS live check
+on:
+  push:
+    branches: [infra/orca-venice-pilot]
+    paths: ['.github/workflows/avenkin-live-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.ref_name == 'infra/orca-venice-pilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      OVH_HOST: ${{ vars.OVH_HOST }}
+      OVH_USER: ${{ vars.OVH_USER }}
+      OVH_SSH_PORT: ${{ vars.OVH_SSH_PORT || '22' }}
+      OVH_SSH_PRIVATE_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
+      OVH_KNOWN_HOSTS: ${{ secrets.OVH_KNOWN_HOSTS }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify live HTTPS and authenticated tools with throwaway room
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          printf '%s\n' "$OVH_SSH_PRIVATE_KEY" > "$tmp/key"
+          printf '%s\n' "$OVH_KNOWN_HOSTS" > "$tmp/known_hosts"
+          status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 -X POST -H 'Content-Type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"ping"}' https://vps-01d88277.vps.ovh.net/api/integrations/avenkin/mcp)"
+          test "$status" = 401
+          echo 'AVENKIN_OK public HTTPS rejects anonymous requests'
+          ssh -T -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o ConnectTimeout=15 -p "$OVH_SSH_PORT" "$OVH_USER@$OVH_HOST" 'docker exec -i lifeos-api-1 node --input-type=module -' < infrastructure/scripts/avenkin-live-check.mjs
