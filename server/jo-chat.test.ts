@@ -79,6 +79,31 @@ describe.skipIf(!url)('Jo chat', () => {
   })
   afterAll(async () => { vi.unstubAllEnvs(); plan.close(); await closeDatabase() })
 
+  it('keeps incognito separate from every stored conversation and only sends the chosen question', async () => {
+    const incognito = (question: string, consent = true) => call('POST', '/incognito', { question, consent })
+    expect((await incognito('Was ist ein Stern?', false)).status).toBe(409)
+    expect((await incognito('Was ist ein Stern?')).status).toBe(409)
+    expect(calls).toEqual([])
+    await ask('Was steht im Schlafprotokoll?')
+    const original = (await call('GET', '')).body.turns
+    await call('PUT', '/settings', { freeOnly: false })
+    expect((await incognito('Was steht im Schlafprotokoll?')).status).toBe(409)
+    expect((await incognito('VENICE_INFERENCE_KEY_FAKE_TEST_VALUE')).status).toBe(409)
+    expect(calls).toEqual([])
+    const result = await incognito('Was ist ein Stern?')
+    expect(result.status).toBe(200)
+    expect(result.body).toMatchObject({ model: 'mistral-5-nano', answer: 'Genauer. [1]' })
+    expect(result.body).not.toHaveProperty('turns')
+    expect(calls).toHaveLength(1)
+    expect(JSON.parse(calls[0].body).messages).toEqual([{ role: 'user', content: 'Was ist ein Stern?' }])
+    expect(JSON.parse(calls[0].body)).not.toHaveProperty('tools')
+    expect((await call('GET', '')).body.turns).toEqual(original)
+    await databaseQuery('UPDATE lifeos_ai_spend SET settled_eur = 2 WHERE room_id = $1', [roomId])
+    calls = []
+    expect((await incognito('Was ist ein Stern?')).status).not.toBe(200)
+    expect(calls).toEqual([])
+  })
+
   it('requires explicit paid consent and sends Venice only the current non-private question', async () => {
     const venice = (question: string) => call('POST', '/ask', { id: randomUUID(), question, provider: 'venice' })
     expect((await venice('Wie weit ist der Mond entfernt?')).status).toBe(409)

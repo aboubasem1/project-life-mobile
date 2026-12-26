@@ -125,6 +125,7 @@ export function CaptureSheet({
   onDecide,
   onOpenPrivateNotes,
   onOpenSource,
+  localKnowledge,
   initialRaw = '',
   initialTab = 'capture',
   initialClassifyAs,
@@ -138,6 +139,7 @@ export function CaptureSheet({
   initialMode?: 'default' | 'shopping' | 'stock' | 'med-log' | 'goal' | 'finance' | 'list'
   onOpenPrivateNotes?: (text: string) => void
   onOpenSource: (id: string) => void
+  localKnowledge?: unknown
   inactive?: boolean
   onDecide?: (input: { content: string; source: 'quick_add' | 'voice' }) => Promise<CaptureDecisionPreview | undefined>
   onCapture: (input: {
@@ -698,6 +700,7 @@ export function CaptureSheet({
       >
         <JoChat
           tabs={tabs}
+          localKnowledge={localKnowledge}
           question={question}
           onQuestion={setQuestion}
           onVoice={() => void startRecording()}

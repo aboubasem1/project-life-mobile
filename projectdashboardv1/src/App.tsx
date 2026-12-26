@@ -4033,6 +4033,7 @@ function App() {
 
       {captureOpen && (
         <CaptureSheet
+          localKnowledge={lifeOs.state.knowledge}
           initialRaw={capturePreset}
           initialTab={captureTab}
           initialClassifyAs={captureClassifyAs}

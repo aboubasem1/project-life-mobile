@@ -8,7 +8,7 @@ import { normalizeToken, normalizeTopic, rankKnowledge, type KnowledgeDoc } from
 // Matched at the start of a normalized word (ä -> ae, ß -> ss).
 const PRIVATE_STEMS = [
   'arzt', 'aerzt', 'therap', 'diagnos', 'medikament', 'tablette', 'symptom', 'krank', 'blutwert', 'blutdruck',
-  'depress', 'adhs', 'psych', 'gesundheit', 'schwanger', 'sexu', 'allergi',
+  'depress', 'adhs', 'psych', 'gesundheit', 'schwanger', 'sexu', 'allergi', 'schlafprotokoll', 'schlaftagebuch', 'patientenakte',
   'gehalt', 'schulden', 'kredit', 'iban', 'kontostand', 'bankkonto', 'girokonto', 'finanz', 'steuererkl', 'vermoegen',
   'einkommen', 'miete', 'versicherung',
   'freundin', 'ehefrau', 'ehemann', 'ehepartner', 'familie', 'mutter', 'vater', 'eltern', 'schwester', 'bruder', 'beziehung',
