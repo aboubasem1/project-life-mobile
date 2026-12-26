@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mergeIncomingSnapshot } from '../../../server/sync-core'
 import type { SyncSnapshot } from '../../../server/sync-store'
-import { acceptProposal } from './agents'
-import { pullDeviceSync, pushDeviceSync, saveSyncCredentials } from './deviceSync'
+import { acceptProposal, proposalToKnowledge } from './agents'
+import { clearSyncCredentials, createDevicePairing, ENTRIES_KEY, joinDevicePairing, pullDeviceSync, pushDeviceSync, saveSyncCredentials } from './deviceSync'
 import { deleteLifeOsItem, loadLifeOsState, patchLifeOsState, saveLifeOsState } from './lifeos'
 
 const entry = { date: '2026-12-26', waterLiters: 2, updatedAt: '2026-12-26T10:00:00.000Z' }
 const proposal = { id: 'p1', agent: 'Claude', title: 'Lieferant', content: 'Liefert dienstags', source: '', createdAt: '2026-12-26T10:00:00.000Z' }
 let server: SyncSnapshot
 let pushes: SyncSnapshot[]
-const serverKnowledge = () => ((server.lifeOs as { knowledge?: Array<{ id: string; lifeArea?: string }> }).knowledge ?? [])
+const serverKnowledge = () => ((server.lifeOs as { knowledge?: Array<{ id: string; lifeArea?: string }> } | undefined)?.knowledge ?? [])
 
 function device(width: number) {
   const data = new Map<string, string>()
@@ -35,6 +35,7 @@ beforeEach(() => {
       return Response.json({ revision: server.revision, updatedAt: server.updatedAt })
     }
     if (String(url).includes('/api/sync/pull')) return Response.json({ snapshot: server })
+    if (/sync\/(join|create)/.test(String(url))) return Response.json({ roomId: 'other', deviceToken: 'token', pairCode: '123456', expiresAt: '' })
     return Response.json({ ok: true, agents: [], proposals: [] })
   })
 })
@@ -94,6 +95,36 @@ describe('sync from a desktop', () => {
     const settled = pushes.length
     for (let i = 0; i < 3; i += 1) await pullDeviceSync()
     expect(pushes).toHaveLength(settled)
+  })
+
+  it('brings a phone and its data into the room of the desktop', async () => {
+    const own = { date: '2026-12-25', waterLiters: 1, updatedAt: '2026-12-25T10:00:00.000Z' }
+    device(390)
+    localStorage.setItem(ENTRIES_KEY, JSON.stringify([own]))
+    patchLifeOsState(current => ({ ...current, knowledge: [proposalToKnowledge({ ...proposal, id: 'phone' }, 'work', '2026-12-25T10:00:00.000Z')] }))
+    server = { revision: 40, updatedAt: '2026-12-25T10:00:00.000Z', entries: [] }
+    await pushDeviceSync()
+    await pullDeviceSync()
+
+    const desktopKnowledge = proposalToKnowledge({ ...proposal, id: 'desktop' }, 'work', '2026-12-26T10:00:00.000Z')
+    server = { revision: 3, updatedAt: '2026-12-26T10:00:00.000Z', entries: [], lifeOs: { version: 1, knowledge: [desktopKnowledge] } }
+    clearSyncCredentials()
+    await joinDevicePairing('123456')
+    await pullDeviceSync()
+    expect(loadLifeOsState().knowledge.map(item => item.id).sort()).toEqual(['proposal-desktop', 'proposal-phone'])
+    expect(serverKnowledge().map(item => item.id).sort()).toEqual(['proposal-desktop', 'proposal-phone'])
+    expect(server.entries).toMatchObject([own])
+  })
+
+  it('fills a new room with the data of a phone that was paired before', async () => {
+    device(390)
+    await acceptProposal(proposal, 'work')
+    await pushDeviceSync()
+    clearSyncCredentials()
+    server = { revision: 0, updatedAt: '', entries: [] }
+    await createDevicePairing()
+    await pushDeviceSync()
+    expect(serverKnowledge()).toHaveLength(1)
   })
 
   it('still uploads everything from a phone', async () => {

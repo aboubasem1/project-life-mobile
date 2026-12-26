@@ -149,6 +149,13 @@ function writeContentAck(key: string): void {
   safeSet(CONTENT_ACK_KEY, key)
 }
 
+/** Revision and acknowledged content belong to one room. Kept in a new one, they would hide its data and hold back this device's. */
+function enterRoom(creds: DeviceSyncCredentials): void {
+  safeRemove(LOCAL_REVISION_KEY)
+  safeRemove(CONTENT_ACK_KEY)
+  saveSyncCredentials(creds)
+}
+
 async function syncFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const controller = new AbortController()
   const timeout = window.setTimeout(() => controller.abort(), 12_000)
@@ -191,7 +198,7 @@ export async function createDevicePairing(): Promise<{
     expiresAt: string
   }>('/api/sync/create', { method: 'POST', body: '{}' })
 
-  saveSyncCredentials({
+  enterRoom({
     roomId: result.roomId,
     deviceToken: result.deviceToken,
     pairedAt: new Date().toISOString(),
@@ -211,7 +218,7 @@ export async function joinDevicePairing(pairCode: string): Promise<DeviceSyncCre
     pairedAt: new Date().toISOString(),
     lastRevision: 0,
   }
-  saveSyncCredentials(creds)
+  enterRoom(creds)
   return creds
 }
 
