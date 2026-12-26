@@ -160,13 +160,14 @@ status)
   echo "PHONES_PAIRED=$(as_orca "$bin" pair devices --json 2>/dev/null | field 'sum(x.get("scope") == "mobile" for x in d["result"]["devices"])')"
   echo "CONNECTIONS=$(ss -Htn state established "sport = :$port" | wc -l)" ;;
 help)
-  # Sealed, read only: where backups end up. Names and sizes, never values.
+  # Sealed, read only: what a Paperclip backup has to contain. Names and sizes, never contents.
   {
-    docker exec lifeos-backup-1 sh -c 'for v in R2_ENDPOINT R2_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do eval "x=\${$v:-}"; [ -n "$x" ] && echo "$v set" || echo "$v MISSING"; done; ls -lR /backups 2>/dev/null | tail -40' 2>&1 || true
-    docker logs --since 80h lifeos-backup-1 2>&1 | tail -8 || true
-    docker exec lifeos-api-1 sh -c 'for v in R2_ENDPOINT R2_ACCOUNT_ID R2_ACCESS_KEY_ID; do eval "x=\${$v:-}"; [ -n "$x" ] && echo "api $v set" || echo "api $v MISSING"; done' 2>&1 || true
-    docker inspect -f '{{range .Mounts}}{{.Type}} {{.Destination}}{{"\n"}}{{end}}' lifeos-backup-1 2>&1 || true
-    sudo -n sh -c 'ls -ld /opt/*/backups/* /opt/*/*/backups/* 2>/dev/null | tail -30; crontab -l 2>/dev/null | grep -c . ; ls /etc/cron.d; journalctl --disk-usage; du -xh --max-depth=1 /var/log | sort -rh | head -4' 2>&1 || true
+    app=lifeos-paperclip-pilot-paperclip-1
+    docker exec "$app" sh -c 'cd /paperclip; du -ah --max-depth=4 --exclude=./instances/default/db . | sort -k2 | cut -c1-140 | head -120; ls -la instances/default/backups instances/default/data/backups 2>/dev/null | tail -12' 2>&1 || true
+    ls -la "$HOME/.local/share/lifeos-paperclip-pilot/backups" 2>&1 || true
+    docker exec "$app" sh -c 'command -v pg_dump; id -u; grep -v PASS /dev/null' 2>&1 || true
+    ls /opt/lifeos/releases | wc -l; du -sh /opt/lifeos/releases /opt/lifeos/backups 2>&1
+    sudo -n sh -c 'journalctl --list-boots | tail -3; journalctl -o short-iso | head -2 | cut -c1-60; for u in docker ssh lifeos-orca; do printf "%s " $u; journalctl -u $u --since -2d | wc -l; done; ls /etc/systemd/journald.conf.d 2>/dev/null; systemctl list-timers --no-pager | tail -20' 2>&1 || true
   } | seal DISK ;;
 login)
   repo=/var/lib/lifeos-orca/projects/project-life-mobile
