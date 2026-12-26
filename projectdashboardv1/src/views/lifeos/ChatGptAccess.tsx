@@ -66,7 +66,7 @@ export function ChatGptAccess() {
           <p role="status" className="field-hint">{message}</p>
           {error && <p className="lifeos-error" role="alert">{error}</p>}
           {state && !state.available && <p className="lifeos-error">Der ChatGPT-Dienst auf dem Server antwortet gerade nicht.</p>}
-          {state?.otherRoom && <p className="field-hint">Auf diesem Server ist das Abo schon mit einem anderen LifeOS-Raum verbunden. Trenne es dort zuerst.</p>}
+          {state?.otherRoom && <p className="field-hint">Das Abo ist verbunden, aber dieses Gerät gehört zu einem anderen LifeOS-Raum. Öffne auf dem Gerät mit dem Abo Einstellungen → Geräte → „Weiteres Gerät koppeln“. Trenne hier unter Geräte den Sync und gib den Code ein. Danach gilt das Abo auf beiden.</p>}
 
           {state?.connected && (
             <div className="agent-item">
