@@ -1,3 +1,4 @@
+import { addCatalogEntries } from './repositoryCatalog'
 import { preserveReelKnowledgeItems } from '../reels/preserveKnowledge'
 import { mergeDeletions, withoutDeleted, type DeletableKind } from './deletions.js'
 import { normalizeGenerationalRun } from '../generationalRun/logic.js'
@@ -680,6 +681,28 @@ export function restoreMemoryCopy(item: KnowledgeItem): string | null {
   }
   notifyLifeOsChanged('user')
   return id
+}
+
+// Explicit one-time import into the existing, synced knowledge store.
+export function importRepositoryCatalog(): number | null {
+  let added = 0
+  try {
+    const storage = browserStorage()
+    if (!storage) return null
+    const raw = storage.getItem(LIFE_OS_KEY)
+    const current: LifeOsState = raw === null ? emptyLifeOsState() : JSON.parse(raw)
+    if (current?.version !== LIFE_OS_STORE_VERSION || !Array.isArray(current.knowledge) ||
+      !Array.isArray(current.events)) return null
+    const result = addCatalogEntries(current, nowIso())
+    added = result.added
+    if (!added) return 0
+    if (storage.getItem(LIFE_OS_KEY) !== raw) return null
+    storage.setItem(LIFE_OS_KEY, JSON.stringify(result.state))
+  } catch {
+    return null
+  }
+  notifyLifeOsChanged('user')
+  return added
 }
 
 export function patchLifeOsState(updater: (current: LifeOsState) => LifeOsState): LifeOsState {
