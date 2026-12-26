@@ -12,6 +12,7 @@ export type KnowledgeDoc = {
   source: string
   lifeArea?: string
   areaLocked?: boolean
+  privacy?: 'private' | 'shareable'
   updatedAt: string
 }
 
@@ -264,6 +265,7 @@ export function documentsFromLifeOs(lifeOs: unknown): KnowledgeDoc[] {
       source: typeof row.source === 'string' ? row.source.slice(0, 180) : '',
       lifeArea: typeof row.lifeArea === 'string' ? row.lifeArea : undefined,
       areaLocked: row.areaLocked === true,
+      privacy: row.privacy === 'private' || row.privacy === 'shareable' ? row.privacy : undefined,
       updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : '',
     }]
   })

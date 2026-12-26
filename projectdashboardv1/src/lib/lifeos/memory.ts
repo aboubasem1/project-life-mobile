@@ -20,6 +20,7 @@ function validate(item: KnowledgeItem) {
     else if (k === 'notes') check(typeof v === 'string')
     else if (k === 'sourceUrl') check(typeof v === 'string' && (!v || /^https?:\/\//i.test(v)))
     else if (k === 'areaLocked') check(typeof v === 'boolean')
+    else if (k === 'privacy') check(v === 'private' || v === 'shareable')
     else if (k === 'confidence') check(Number.isFinite(v))
     else if (k === 'lifeArea') check(['work','health','growth','creativity','relationships','life'].includes(String(v)) && typeof v === 'string')
     else if (k === 'evidenceStatus') check(['verified','mixed','unverified','source_only'].includes(String(v)) && typeof v === 'string')

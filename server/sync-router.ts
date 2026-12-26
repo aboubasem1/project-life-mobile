@@ -20,6 +20,7 @@ import { handleStorageRequest } from './storage-api.js'
 import { handleReelRequest } from './reel-api.js'
 import { searchRoomKnowledge } from './knowledge-index.js'
 import { handleKnowledgeQuizRequest } from './knowledge-quiz.js'
+import { handleJoChatRequest } from './jo-chat.js'
 
 function bearerToken(request: Request): string {
   const header = request.headers.get('authorization') ?? ''
@@ -35,6 +36,8 @@ export async function handleSyncRequest(request: Request): Promise<Response> {
     const pathname = url.pathname.replace(/\/$/, '')
 
     if (pathname === '/api/integrations/avenkin/mcp') return await handleAvenkin(request)
+
+    if (pathname === '/api/jo' || pathname.startsWith('/api/jo/')) return await handleJoChatRequest(request)
 
     if (pathname.endsWith('/api/health/live') && (request.method === 'GET' || request.method === 'HEAD')) {
       return syncJson({ service: 'life-os', status: 'ok', ok: true })

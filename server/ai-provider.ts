@@ -113,7 +113,7 @@ export type ChatCompletionResult = {
   reservationId?: string
 }
 
-async function withReservation<T>(input: {
+export async function withReservation<T>(input: {
   ctx: BudgetedCallContext
   provider: string
   model: string
