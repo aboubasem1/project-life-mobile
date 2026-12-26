@@ -52,7 +52,8 @@ def rows(value, key):
 
 
 def secret(name):
-    value = (HERE / name).read_text().strip()
+    # LifeOS copies its key together with the word "Bearer".
+    value = (HERE / name).read_text().strip().removeprefix("Bearer ").strip()
     if not value:
         raise SystemExit(name.upper() + "=missing")
     if any(c.isspace() for c in value):
