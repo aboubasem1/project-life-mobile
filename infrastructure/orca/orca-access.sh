@@ -3,8 +3,8 @@
 # enroll: check Orca and register a separate device. The owner signs in.
 # pair:   publish Orca inside the tailnet only and create one phone link.
 # disk:   read only. Shows what fills the disk. The result is sealed as well.
-# clean:  remove old LifeOS images and the build cache. Keeps the versions below,
-#         every image in use, all volumes, databases and backups.
+# maintain: install the nightly care (Paperclip copy to R2, clean-up) and test a restore,
+#         see ../maintenance.
 # agents: install Claude Code and Codex for the Orca user, see install-agents.sh.
 # venice: connect OpenCode to Venice behind approvals, see install-opencode.sh. No model call.
 # project: give Orca its own copy of the public LifeOS repository. No GitHub access.
@@ -95,26 +95,26 @@ disk)
     echo "-- folders"; sudo -n timeout 60 du -xhd2 --threshold=200M / 2>/dev/null | sort -rh | head -30
   } 2>&1 | seal DISK
   echo DISK=sealed ;;
-clean)
-  keep=(30547cdfbe30526ee734138b286ed901a4194241 febbd1674a413bd4f296d39ec1a371439791bf47 9ca386d40add01abf00f88e8e028c05ab900e5f2)
-  running=$(docker inspect -f '{{.Config.Image}}' lifeos-api-1)
-  [[ " ${keep[*]} " == *" ${running##*:} "* ]] || { echo CLEAN=refused_running_version_not_kept; exit 1; }
+maintain)
   containers=$(docker ps -q --no-trunc | sort); volumes=$(docker volume ls -q | sort)
   df -h --output=used,avail,pcent / | tail -1 | sed 's/^/BEFORE=/'
-  removed=0; refused=0
-  while read -r image; do
-    tag=${image##*:}
-    [[ $image =~ ^lifeos-(api|web|backup):[0-9a-f]{40}$ && " ${keep[*]} " != *" $tag "* ]] || continue
-    # Without --force Docker refuses an image that a container still uses.
-    if docker image rm "$image" >/dev/null 2>&1; then removed=$((removed+1)); else refused=$((refused+1)); fi
-  done < <(docker image ls --format '{{.Repository}}:{{.Tag}}')
-  echo "IMAGES_REMOVED=$removed REFUSED=$refused"
-  docker builder prune -af 2>&1 | tail -1
-  sleep 3
+  sudo -n bash "$here/install.sh" || echo MAINTENANCE=reported_a_problem
   [[ $(docker ps -q --no-trunc | sort) == "$containers" ]] && echo CONTAINERS=unchanged || echo CONTAINERS=CHANGED
   [[ $(docker volume ls -q | sort) == "$volumes" ]] && echo VOLUMES=unchanged || echo VOLUMES=CHANGED
-  docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -c '^lifeos-' | sed 's/^/LIFEOS_IMAGES_LEFT=/'
-  df -h --output=used,avail,pcent / | tail -1 | sed 's/^/AFTER=/'
+  # A backup counts only when it can be restored: load the newest R2 copy into a throwaway database.
+  test=lifeos-restore-test-$$
+  dump=$(mktemp); trap 'docker rm -fv "$test" >/dev/null 2>&1; rm -f -- "$dump"' EXIT
+  docker exec lifeos-backup-1 sh -c '
+    export R2_ENDPOINT="${R2_ENDPOINT:-https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com}"
+    r2() { aws --endpoint-url "$R2_ENDPOINT" "$@"; }
+    key=$(r2 s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix backups/database/daily/ --query "Contents[].Key" --output text | tr "\t" "\n" | sort | tail -1)
+    r2 s3 cp "s3://$R2_BUCKET/$key" -' > "$dump" 2>/dev/null
+  docker run -d --name "$test" --network none --memory 256m -e POSTGRES_PASSWORD=x postgres:17-alpine >/dev/null
+  for _ in $(seq 1 20); do docker exec "$test" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1 && break; sleep 1; done
+  docker exec -i "$test" pg_restore -h 127.0.0.1 -U postgres -d postgres --no-owner --no-privileges --exit-on-error < "$dump" >/dev/null 2>&1 && echo RESTORE=worked || echo RESTORE=FAILED
+  count="select count(*) || ' tables, ' || coalesce(sum((xpath('/row/n/text()', query_to_xml(format('select count(*) n from %I.%I', schemaname, tablename), true, true, '')))[1]::text::bigint), 0) || ' rows' from pg_tables where schemaname = 'public'"
+  docker exec "$test" psql -XAt -h 127.0.0.1 -U postgres -c "$count" | sed 's/^/RESTORED=/'
+  docker exec lifeos-db-1 sh -c 'psql -XAt -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' sh "$count" | sed 's/^/LIVE=/'
   check_orca
   check_neighbours ;;
 agents)
