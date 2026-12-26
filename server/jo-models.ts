@@ -157,6 +157,11 @@ function freeRefusal(status: number, payload: Record<string, unknown>): string {
   if (status === 401 || status === 403) return `OpenRouter lehnt den Schlüssel ab.${suffix}`
   if (status === 429 && String(metadata.limit_source ?? '').startsWith('openrouter_')) return `Das Limit deines OpenRouter-Kontos ist erreicht.${suffix}`
   if (status === 429) return `Das Gratis-Modell ist gerade überlastet oder das Kontingent aufgebraucht.${suffix}`
+  if (status === 404) {
+    // Written by OpenRouter's router before any model runs, so it names a setting and not the question.
+    const message = String(record(payload.error).message ?? '').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 160)
+    return `OpenRouter findet keinen erlaubten Anbieter.${suffix}${message && ` ${message}`}`
+  }
   return `Das Gratis-Modell hat keine Antwort geliefert.${suffix}`
 }
 
@@ -180,10 +185,6 @@ async function askFreeModel(model: string, messages: JoMessage[], fetchImpl: typ
     freeLocked = true
     throw new SyncHttpError(502, 'Der Gratis-Anbieter hat Kosten gemeldet. Der Weg ist gesperrt.')
   }
-  if (status === 404) {
-    catalog = null
-    throw new SyncHttpError(503, 'Zurzeit gibt es kein passendes Gratis-Modell.')
-  }
   const content = contentOf(payload)
   if (status !== 200) throw new SyncHttpError(status === 429 ? 429 : 502, freeRefusal(status, payload))
   // Some providers report their refusal inside a successful response.
@@ -193,21 +194,28 @@ async function askFreeModel(model: string, messages: JoMessage[], fetchImpl: typ
 
 export async function askFree(messages: JoMessage[], fetchImpl: typeof fetch = fetch): Promise<{ content: string; model: string }> {
   if (!freeConfigured()) throw new SyncHttpError(503, 'Kein Gratis-Modell eingerichtet.')
-  let failure: unknown
+  const refusals: string[] = []
+  let status = 503
   const started = Date.now()
   for (const model of [...await freeModels(fetchImpl)]) {
     if (Date.now() - started > 30_000) break
     try {
       return await askFreeModel(model, messages, fetchImpl)
     } catch (error) {
-      failure = error
+      if (!(error instanceof SyncHttpError)) throw error
+      refusals.push(`${model.split('/').at(-1)?.replace(/:free$/, '')}: ${error.message}`)
+      status = error.status
       // Ask a busy model last until the list is loaded again.
       if (catalog) catalog.ids = [...catalog.ids.filter(id => id !== model), model]
       // After a timeout the user has waited long enough. A reported cost locks the route.
-      if (freeLocked || (error instanceof SyncHttpError && error.status === 504)) break
+      if (freeLocked) throw error
+      if (status === 504) break
     }
   }
-  throw failure
+  // One line per different reason keeps the notice short and still shows every cause.
+  const reasons = [...new Map(refusals.map(line => [line.slice(line.indexOf(': ')), line])).values()]
+  console.warn('[jo] free models refused:', refusals.join(' | '))
+  throw new SyncHttpError(status, `Kein Gratis-Modell hat geantwortet. ${reasons.join(' ')}`)
 }
 
 /* ---------- Paid: only after a confirmation, always inside the monthly budget ---------- */
