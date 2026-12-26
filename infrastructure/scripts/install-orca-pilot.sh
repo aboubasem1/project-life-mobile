@@ -42,7 +42,10 @@ fi
 useradd --system --user-group --create-home --home-dir /var/lib/lifeos-orca --shell /bin/bash "$account"
 install -d -m 755 "$prefix"
 tar --extract --gzip --file "$tmp/$archive" --directory "$prefix" --strip-components=1 --no-same-owner --no-same-permissions
+chgrp -R "$account" "$prefix"
+chmod -R g+rX,o-rwx "$prefix"
 test -x "$prefix/bin/orca-ide"
+runuser -u "$account" -- test -x "$prefix/bin/orca-ide"
 cat > "$unit" <<UNIT
 [Unit]
 Description=LifeOS isolated Orca remote development server
