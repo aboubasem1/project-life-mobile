@@ -1,0 +1,50 @@
+name: Jo Venice production smoke
+on:
+  push:
+    branches: [infra/orca-venice-pilot]
+    paths: ['.github/workflows/jo-venice-production-smoke.yml', 'infrastructure/scripts/jo-venice-production-smoke.mjs']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OVH_HOST: ${{ vars.OVH_HOST }}
+      OVH_USER: ${{ vars.OVH_USER }}
+      OVH_SSH_PORT: ${{ vars.OVH_SSH_PORT || '22' }}
+      OVH_SSH_PRIVATE_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
+      OVH_KNOWN_HOSTS: ${{ secrets.OVH_KNOWN_HOSTS }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Wait for approved deployment to succeed
+        run: |
+          set -euo pipefail
+          for i in {1..100}; do
+            result="$(gh api repos/${GITHUB_REPOSITORY}/actions/runs/51959411302 --jq '[.head_sha,.status,.conclusion] | @tsv')"
+            read -r sha state conclusion <<< "$result"
+            test "$sha" = 9ca386d40add01abf00f88e8e028c05ab900e5f2
+            if [[ "$state" == completed ]]; then
+              test "$conclusion" = success
+              echo 'APPROVED_DEPLOYMENT_OK'
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+      - name: Verify public authentication and one isolated real Venice request
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          printf '%s\n' "$OVH_SSH_PRIVATE_KEY" > "$tmp/key"
+          printf '%s\n' "$OVH_KNOWN_HOSTS" > "$tmp/known_hosts"
+          status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 https://vps-01d88277.vps.ovh.net/api/jo)"
+          test "$status" = 401
+          echo 'JO_PUBLIC_AUTH_OK'
+          ssh -T -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o ConnectTimeout=15 -p "$OVH_SSH_PORT" "$OVH_USER@$OVH_HOST" 'docker exec -i lifeos-api-1 node --input-type=module -' < infrastructure/scripts/jo-venice-production-smoke.mjs
