@@ -10,6 +10,7 @@ import {
   type WebhookLog,
 } from '../../lib/lifeos'
 import { Field, LifeOsEmpty, LifeOsPage } from './lifeosUi'
+import { AgentAccess } from './AgentAccess'
 
 const EVENT_OPTIONS: DomainEventType[] = [
   'task.completed',
@@ -49,6 +50,7 @@ export function IntegrationsView({
 
   return (
     <LifeOsPage eyebrow="Einstellungen" title="Integrationen">
+      <AgentAccess />
       <AvenkinAccess />
       <section className="card">
         <p className="lifeos-body">

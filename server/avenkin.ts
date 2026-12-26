@@ -3,7 +3,7 @@ import { accessLifetime, makeAvenkinToken } from '../projectdashboardv1/src/lib/
 import { getRoom } from './sync-store.js'
 import { applyInboundHook } from './hook-core.js'
 
-const versions = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
+export const mcpVersions = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
 const serverInfo = { name: 'lifeos-avenkin', version: '1.0.0' }
 const day = { type: 'string', description: 'today or tomorrow in Europe/Berlin, or YYYY-MM-DD' }
 const tools = [
@@ -69,7 +69,7 @@ export async function handleAvenkin(request: Request): Promise<Response> {
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } })
   if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return new Response(null, { status: 415 })
   const version = request.headers.get('mcp-protocol-version')
-  if (version && !versions.includes(version) && version !== '2026-07-28') return new Response(null, { status: 400 })
+  if (version && !mcpVersions.includes(version) && version !== '2026-07-28') return new Response(null, { status: 400 })
   let id: unknown = null
   const error = (code: number, message: string, status = 200) =>
     Response.json({ jsonrpc: '2.0', id, error: { code, message } }, { status, headers })
@@ -90,7 +90,7 @@ export async function handleAvenkin(request: Request): Promise<Response> {
     const available = auth.read ? tools : tools.slice(0, 2)
     switch (rpc.method) {
       case 'initialize':
-        return ok({ protocolVersion: versions.find(v => v === params.protocolVersion) ?? versions[0], capabilities: { tools: {} }, serverInfo })
+        return ok({ protocolVersion: mcpVersions.find(v => v === params.protocolVersion) ?? mcpVersions[0], capabilities: { tools: {} }, serverInfo })
       case 'ping': return ok({})
       case 'tools/list': return ok({ tools: available })
       case 'tools/call': break

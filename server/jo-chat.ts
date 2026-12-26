@@ -43,7 +43,8 @@ const SYSTEM = [
   'Erfinde keine Zahlen, Daten oder Quellen. Du kannst nichts in LifeOS ändern.',
 ].join(' ')
 
-async function authorize(request: Request) {
+/** A paired LifeOS device. Agent tokens never pass here. */
+export async function authorizeDevice(request: Request) {
   const roomId = request.headers.get('x-life-os-room')?.trim() ?? ''
   const header = request.headers.get('authorization') ?? ''
   const token = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : ''
@@ -140,7 +141,7 @@ function messageOf(error: unknown): string {
   return error instanceof SyncHttpError ? error.message : 'Das Modell ist gerade nicht erreichbar.'
 }
 
-type Room = Awaited<ReturnType<typeof authorize>>
+type Room = Awaited<ReturnType<typeof authorizeDevice>>
 
 function knowledgeOf(room: Room): KnowledgeDoc[] {
   // The synced state is the truth. The search index keeps deleted entries and has no life area.
@@ -275,7 +276,7 @@ async function askAgainPaid(room: Room, request: Request, fetchImpl: typeof fetc
 }
 
 export async function handleJoChatRequest(request: Request, fetchImpl: typeof fetch = fetch): Promise<Response> {
-  const room = await authorize(request)
+  const room = await authorizeDevice(request)
   if (!databaseConfigured()) throw new SyncHttpError(503, 'Jo Chat braucht die LifeOS-Datenbank.')
   const pathname = new URL(request.url).pathname.replace(/\/$/, '')
   if (pathname === '/api/jo' && request.method === 'GET') return state(room.roomId)

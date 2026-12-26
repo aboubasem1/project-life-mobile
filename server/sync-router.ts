@@ -21,6 +21,9 @@ import { handleReelRequest } from './reel-api.js'
 import { searchRoomKnowledge } from './knowledge-index.js'
 import { handleKnowledgeQuizRequest } from './knowledge-quiz.js'
 import { handleJoChatRequest } from './jo-chat.js'
+import { handleAgentAccess } from './agent-access.js'
+import { handleAgentOAuth, isAgentOAuthPath } from './agent-oauth.js'
+import { handleMemoryMcp } from './memory-mcp.js'
 
 function bearerToken(request: Request): string {
   const header = request.headers.get('authorization') ?? ''
@@ -34,6 +37,10 @@ export async function handleSyncRequest(request: Request): Promise<Response> {
 
     const url = new URL(request.url)
     const pathname = url.pathname.replace(/\/$/, '')
+
+    if (pathname === '/api/mcp') return await handleMemoryMcp(request)
+    if (isAgentOAuthPath(pathname)) return await handleAgentOAuth(request)
+    if (pathname === '/api/agents' || pathname.startsWith('/api/agents/')) return await handleAgentAccess(request)
 
     if (pathname === '/api/integrations/avenkin/mcp') return await handleAvenkin(request)
 

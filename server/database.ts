@@ -320,6 +320,56 @@ export async function ensureDatabaseSchema(): Promise<void> {
 
     CREATE INDEX IF NOT EXISTS lifeos_jo_turns_room_created_idx
       ON lifeos_jo_turns (room_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS lifeos_agents (
+      id uuid PRIMARY KEY,
+      room_id text NOT NULL REFERENCES lifeos_sync_rooms(room_id) ON DELETE CASCADE,
+      name text NOT NULL,
+      client_id text,
+      can_propose boolean NOT NULL DEFAULT true,
+      allow_private boolean NOT NULL DEFAULT false,
+      areas jsonb,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      last_used_at timestamptz
+    );
+
+    CREATE TABLE IF NOT EXISTS lifeos_agent_tokens (
+      token_hash text PRIMARY KEY,
+      agent_id uuid NOT NULL REFERENCES lifeos_agents(id) ON DELETE CASCADE,
+      kind text NOT NULL CHECK (kind IN ('access', 'refresh')),
+      expires_at timestamptz,
+      used_at timestamptz
+    );
+
+    CREATE INDEX IF NOT EXISTS lifeos_agent_tokens_agent_idx ON lifeos_agent_tokens (agent_id);
+
+    CREATE TABLE IF NOT EXISTS lifeos_agent_requests (
+      secret_hash text PRIMARY KEY,
+      user_code text NOT NULL UNIQUE,
+      client_id text NOT NULL,
+      client_name text NOT NULL,
+      redirect_uri text NOT NULL,
+      state text,
+      code_challenge text NOT NULL,
+      status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'denied', 'issued')),
+      agent_id uuid REFERENCES lifeos_agents(id) ON DELETE CASCADE,
+      code_hash text UNIQUE,
+      expires_at timestamptz NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS lifeos_memory_proposals (
+      id uuid PRIMARY KEY,
+      room_id text NOT NULL REFERENCES lifeos_sync_rooms(room_id) ON DELETE CASCADE,
+      agent_id uuid REFERENCES lifeos_agents(id) ON DELETE SET NULL,
+      agent_name text NOT NULL,
+      title text NOT NULL,
+      content text NOT NULL,
+      source text NOT NULL DEFAULT '',
+      content_hash text NOT NULL,
+      status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'accepted', 'rejected')),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (room_id, content_hash)
+    );
   `).then(() => undefined).catch(error => {
     schemaPromise = null
     throw error
