@@ -4,7 +4,7 @@ Hugging Face is a model registry, not an additional chat provider. DeepInfra alr
 
 ## Offline pilot: faster-whisper-small
 
-The optional Compose profile `hf-local` adds a CPU/int8 worker to the existing transcription pipeline, with no public port or Hugging Face API calls. The model is downloaded when deliberately building the profile. Runtime inference runs with a read-only filesystem, a private internal network, two CPU cores, 2 GiB and one concurrent inference. Audio is limited to 25 MiB and five minutes. No automatic cloud fallback when local is explicitly selected. The existing background pause remains active; local inference does not reserve paid API budget.
+The optional Compose profile `hf-local` adds a CPU/int8 worker to the existing transcription pipeline, with no public port or Hugging Face API calls. The 486 MB [model repository](https://huggingface.co/Systran/faster-whisper-small/tree/536b0662742c02347bc0e980a01041f333bce120) (MIT in its model card) is pinned by commit and downloaded when deliberately building the profile. Runtime inference runs with a read-only filesystem, a private internal network, two CPU cores, 2 GiB and one concurrent inference. Audio is limited to 25 MiB and five minutes. No automatic cloud fallback when local is explicitly selected. The existing background pause remains active; local inference does not reserve paid API budget.
 
 ### Activation on OVH
 
