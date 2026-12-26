@@ -1,0 +1,28 @@
+name: lifeos-paperclip-pilot
+services:
+  paperclip:
+    image: ghcr.io/paperclipai/paperclip@${PAPERCLIP_DIGEST:?set verified sha256 digest}
+    restart: "no"
+    stop_grace_period: 90s
+    cpus: 0.75
+    mem_limit: 1280m
+    memswap_limit: 1280m
+    ports:
+      - "127.0.0.1:3100:3100"
+    environment:
+      HOST: 0.0.0.0
+      PAPERCLIP_HOME: /paperclip
+      PAPERCLIP_PUBLIC_URL: http://localhost:3100
+      PAPERCLIP_DEPLOYMENT_MODE: authenticated
+      HEARTBEAT_SCHEDULER_ENABLED: "false"
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?missing session secret}
+      PAPERCLIP_TOOL_ACTION_SIGNING_SECRET: ${PAPERCLIP_TOOL_ACTION_SIGNING_SECRET:?missing approval secret}
+    volumes:
+      - state:/paperclip
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  state:

@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Start the Hermes CLI for Paperclip.
+
+Server secrets are removed from the environment. With HERMES_FINISH_TASK=done the
+Paperclip task is closed after a successful answer, so the model needs no shell
+or API tool and Paperclip does not repeat the paid run.
+"""
+import json
+import os
+import signal
+import subprocess
+import sys
+import urllib.request
+
+env = dict(os.environ, PYTHONPATH="/opt/hermes", PYTHONDONTWRITEBYTECODE="1")
+for name in ("BETTER_AUTH_SECRET", "PAPERCLIP_TOOL_ACTION_SIGNING_SECRET", "DATABASE_URL"):
+    env.pop(name, None)
+command = ["/usr/bin/python3", "-m", "hermes_cli.main", *sys.argv[1:]]
+task = env.get("PAPERCLIP_TASK_ID")
+if env.get("HERMES_FINISH_TASK") != "done" or not task:
+    os.execve(command[0], command, env)
+
+# The model process does not get the Paperclip token.
+token = env.pop("PAPERCLIP_API_KEY", "")
+child = subprocess.Popen(command, env=env, stdout=subprocess.PIPE, text=True)
+signal.signal(signal.SIGTERM, lambda *_: child.terminate())
+answer = child.communicate()[0]
+sys.stdout.write(answer)
+sys.stdout.flush()
+if child.returncode:
+    sys.exit(child.returncode if child.returncode > 0 else 1)
+if not any(line.strip() and not line.startswith("session_id:") for line in answer.splitlines()):
+    sys.exit("Hermes returned no answer.")
+api = env["PAPERCLIP_API_URL"].rstrip("/").removesuffix("/api")
+request = urllib.request.Request(
+    f"{api}/api/issues/{task}",
+    json.dumps({"status": "done"}).encode(),
+    {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+        "X-Paperclip-Run-Id": env.get("PAPERCLIP_RUN_ID", ""),
+    },
+    method="PATCH",
+)
+urllib.request.urlopen(request, timeout=20).close()

@@ -1,0 +1,7 @@
+model:
+  provider: deepinfra
+  default: Qwen/Qwen3.5-9B
+  api_key: ${DEEPINFRA_API_KEY}
+  max_tokens: 1200
+security:
+  tirith_enabled: false
