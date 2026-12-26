@@ -290,7 +290,7 @@ const VENICE_RESERVED_INPUT = 32000
 const veniceUsd = (input: number, output: number) => (input * VENICE_MODEL.inputUsdPerMTok + output * VENICE_MODEL.outputUsdPerMTok) / 1_000_000
 export function veniceConfigured(): boolean { return Boolean(env('VENICE_API_KEY')) }
 export function veniceCeilingEur(): number { return usdToBudgetEur(veniceUsd(VENICE_RESERVED_INPUT, VENICE_MAX_OUTPUT)) }
-export async function askVenice(question: string, roomId: string, fetchImpl: typeof fetch = fetch): Promise<{ content: string; model: string; costEur: number }> {
+export async function askVenice(question: string, roomId: string, fetchImpl: typeof fetch = fetch, styleInstruction?: string): Promise<{ content: string; model: string; costEur: number }> {
   if (!veniceConfigured()) throw new SyncHttpError(503, 'Venice ist nicht eingerichtet.')
   if (Buffer.byteLength(question) > 8000) throw new SyncHttpError(413, 'Die Frage ist zu lang.')
   const estimatedUsd = veniceUsd(VENICE_RESERVED_INPUT, VENICE_MAX_OUTPUT)
@@ -301,7 +301,7 @@ export async function askVenice(question: string, roomId: string, fetchImpl: typ
     run: async () => {
       const { status, payload } = await request(VENICE_URL, {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env('VENICE_API_KEY')}` },
-        body: JSON.stringify({ model: VENICE_MODEL.id, messages: [{ role: 'user', content: question }],
+        body: JSON.stringify({ model: VENICE_MODEL.id, messages: [...(styleInstruction ? [{ role: 'system', content: styleInstruction }] : []), { role: 'user', content: question }],
           max_completion_tokens: VENICE_MAX_OUTPUT, reasoning_effort: 'low', venice_parameters: { enable_web_search: 'off' } }),
       }, 45000, fetchImpl)
       if (status === 429) throw new SyncHttpError(429, 'Venice ist gerade ausgelastet.')

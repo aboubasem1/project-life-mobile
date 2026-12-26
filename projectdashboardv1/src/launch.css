@@ -10113,3 +10113,26 @@ button.status-chip.status-chip--good {
   .icon-button.yo-launcher { transition: none; }
   .yo-chat-backdrop, .yo-chat-backdrop .jo-chat { animation: none; }
 }
+
+
+/* Compact YO tools and response style; all model content stays plain text. */
+.jo-chat__tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.jo-chat__tools > button, .jo-chat__tools > a, .jo-chat__style select {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
+  padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 12px;
+  background: transparent; color: var(--text); font: inherit; font-size: 13px;
+  text-decoration: none; cursor: pointer;
+}
+.jo-chat__style { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--text-muted); flex-shrink: 0; }
+.jo-chat__style select { font-size: 16px; max-width: 62%; }
+.jo-learning { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border-strong); border-radius: 14px; }
+.jo-learning__options { display: grid; gap: 6px; }
+.jo-learning__options button { min-height: 44px; padding: 9px 12px; border: 1px solid var(--border-strong); background: var(--surface-solid); border-radius: 10px; text-align: left; color: var(--text); font: inherit; overflow-wrap: anywhere; cursor: pointer; }
+.jo-learning__options button.is-selected { border-color: var(--text); background: color-mix(in srgb, var(--ice) 22%, var(--surface-solid)); }
+.jo-learning__options button:disabled { cursor: default; }
+.jo-learning__feedback { display: grid; gap: 5px; }
+.jo-learning__feedback .jo-chat__link { justify-self: start; min-height: 44px; }
+.jo-learning p { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-height: 520px) {
+  .yo-chat-backdrop.is-keyboard .jo-chat__tools { display: none; }
+}
