@@ -43,6 +43,8 @@ jobs:
           npm --prefix projectdashboardv1 test
           npm --prefix projectdashboardv1 run build
           npm --prefix projectdashboardv1 run build:server
+      - name: Test offline Whisper request handling
+        run: python3 -m unittest discover -s tools/huggingface -p 'test_*.py'
       - name: Verify container images
         run: |
           docker build --target api --tag lifeos-api:verify .
@@ -108,6 +110,9 @@ jobs:
       TRANSCRIPTION_MODEL: ${{ vars.TRANSCRIPTION_MODEL }}
       TRANSCRIPTION_TIMEOUT_MS: ${{ vars.TRANSCRIPTION_TIMEOUT_MS }}
       TRANSCRIPTION_PROVIDER: ${{ vars.TRANSCRIPTION_PROVIDER }}
+      HF_LOCAL_WHISPER_ENABLED: ${{ vars.HF_LOCAL_WHISPER_ENABLED }}
+      COMPOSE_PROFILES: ${{ vars.COMPOSE_PROFILES }}
+      REEL_WORKER_CONCURRENCY: ${{ vars.REEL_WORKER_CONCURRENCY }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       VENICE_API_KEY: ${{ secrets.VENICE_API_KEY }}
       JO_FREE_MODELS: ${{ vars.JO_FREE_MODELS }}
@@ -204,6 +209,8 @@ jobs:
           append_optional TRANSCRIPTION_MODEL "${TRANSCRIPTION_MODEL:-gpt-transcribe}"
           append_optional TRANSCRIPTION_TIMEOUT_MS "${TRANSCRIPTION_TIMEOUT_MS:-120000}"
           append_optional TRANSCRIPTION_PROVIDER "${TRANSCRIPTION_PROVIDER:-auto}"
+          append_optional HF_LOCAL_WHISPER_ENABLED "${HF_LOCAL_WHISPER_ENABLED:-false}"
+          append_optional COMPOSE_PROFILES "${COMPOSE_PROFILES:-default}"
           append_optional OPENROUTER_API_KEY "$OPENROUTER_API_KEY"
           append_optional VENICE_API_KEY "$VENICE_API_KEY"
           append_optional JO_FREE_MODELS "$JO_FREE_MODELS"

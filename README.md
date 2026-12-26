@@ -42,3 +42,5 @@ npm --prefix projectdashboardv1 run dev
 - [Migration and cutover plan](docs/infrastructure/MIGRATION_PLAN.md)
 - [Operations, backup, restore and rollback](docs/infrastructure/OPERATIONS.md)
 
+
+- [Optional local Hugging Face model worker](docs/huggingface-local.md)

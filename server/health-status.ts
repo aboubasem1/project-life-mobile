@@ -34,7 +34,7 @@ export async function buildHealthStatus(): Promise<{
   const ok = sync.ok && (!r2Required || objects.ok)
   const worker = reelWorkerStatus()
   const transcription = transcriptionConfig()
-  const transcriptionHasKey = configured(process.env.TRANSCRIPTION_API_KEY, process.env.OPENAI_API_KEY, process.env.LLM_API_KEY)
+  const transcriptionHasKey = transcription.localEnabled || configured(process.env.TRANSCRIPTION_API_KEY, process.env.OPENAI_API_KEY, process.env.LLM_API_KEY, process.env.DEEPINFRA_API_KEY)
   const analysisHasKey = configured(process.env.OPENAI_API_KEY, process.env.LLM_API_KEY)
   const jevEnabled = !['0', 'false', 'off', 'no'].includes(process.env.JEV_ENABLED?.trim().toLowerCase() ?? '')
   const jevHasKey = configured(process.env.TYPESAFE_API_KEY, process.env.JEV_API_KEY)
