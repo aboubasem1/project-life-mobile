@@ -101,6 +101,26 @@ describe.skipIf(!url)('YO chat', () => {
     expect(calls).toEqual([])
   })
 
+  it('treats style as presentation only and refuses non-allowlisted instructions', async () => {
+    const invalid = await call('POST', '/ask', { id: randomUUID(), question: 'Was ist BPM?', style: 'custom instructions' })
+    expect(invalid.status).toBe(422)
+    expect(calls).toEqual([])
+    await call('POST', '/ask', { id: randomUUID(), question: 'Was ist BPM?', style: 'interactive' })
+    const model = calls.find(item => item.url.includes('/chat/completions'))
+    expect(JSON.parse(model!.body).messages[0].content).toContain('yo-learning-v1')
+    expect(JSON.parse(model!.body).messages.at(-1).content).toContain('Was ist BPM?')
+  })
+
+  it('keeps explicit Venice style isolated from the room and history', async () => {
+    await call('PUT', '/settings', { freeOnly: false })
+    await call('POST', '/ask', { id: randomUUID(), question: 'Was ist BPM?', provider: 'venice', style: 'eli5' })
+    expect(calls).toHaveLength(1)
+    const messages = JSON.parse(calls[0].body).messages
+    expect(messages).toHaveLength(2)
+    expect(messages[0]).toMatchObject({ role: 'system', content: expect.stringContaining('Alltagssprache') })
+    expect(messages[1]).toEqual({ role: 'user', content: 'Was ist BPM?' })
+  })
+
   it('answers from a shareable entry with its source and no cost', async () => {
     const { body } = await ask('Was wissen wir über das Kühlkonzept?')
     expect(body.freeOnly).toBe(true)

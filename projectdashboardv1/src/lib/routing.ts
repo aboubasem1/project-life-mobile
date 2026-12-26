@@ -25,8 +25,9 @@ export type AppView =
   | 'insights'
   | 'integrations'
   | 'run'
+  | 'studios'
 
-export type AppActionKind = 'focus' | 'checkin' | 'note' | 'plan' | 'add-task' | 'today' | 'log' | 'capture'
+export type AppActionKind = 'focus' | 'checkin' | 'note' | 'plan' | 'add-task' | 'today' | 'log' | 'capture' | 'yo'
 
 export type AppActionEnergy = 'low' | 'okay' | 'high'
 
@@ -75,6 +76,7 @@ const HASH_TO_VIEW: Record<string, AppView> = {
   '/integrations': 'integrations',
   '/run': 'run',
   '/generational-run': 'run',
+  '/studios': 'studios',
 }
 
 const VIEW_TO_HASH: Record<AppView, string> = {
@@ -93,6 +95,7 @@ const VIEW_TO_HASH: Record<AppView, string> = {
   insights: '#/insights',
   integrations: '#/integrations',
   run: '#/run',
+  studios: '#/studios',
 }
 
 const ACTION_TO_VIEW: Record<AppActionKind, AppView> = {
@@ -104,6 +107,7 @@ const ACTION_TO_VIEW: Record<AppActionKind, AppView> = {
   today: 'today',
   log: 'today',
   capture: 'inbox',
+  yo: 'today',
 }
 
 export const VIEW_LABELS: Record<AppView, string> = {
@@ -122,6 +126,7 @@ export const VIEW_LABELS: Record<AppView, string> = {
   insights: 'Insights',
   integrations: 'Integrationen',
   run: 'Generational Run',
+  studios: 'Studios',
 }
 
 export type KnowledgeTabId = 'notes' | 'transcript' | 'jo' | 'quiz' | 'links'
@@ -234,6 +239,7 @@ export function viewFromHash(hash = window.location.hash): AppView {
   const normalized = path.replace(/\/$/, '') || '/'
   if (labDataSectionFromPath(normalized)) return 'dashboardPlus'
   if (/^\/(?:lab\/daten|labor|dashboard(?:-plus)?)$/i.test(normalized)) return 'dashboardPlus'
+  if (/^\/studios(?:\/[a-z-]+)?$/i.test(normalized)) return 'studios'
   return HASH_TO_VIEW[normalized] ?? HASH_TO_VIEW[path] ?? 'today'
 }
 
@@ -249,6 +255,44 @@ export const PROGRESS_HUB_VIEWS: AppView[] = ['progress', 'dashboardPlus', 'plan
 
 export function isProgressHubView(view: AppView): boolean {
   return view === 'progress' || view === 'dashboardPlus' || view === 'plan'
+}
+
+export type StudiosSection = 'learning' | 'creative' | 'agents'
+
+const STUDIOS_PATH = /^\/studios\/([a-z-]+)$/i
+
+/** UI language is German, code stays English: lernen, kreativ, agenten. */
+const STUDIOS_SECTION_PATHS: Record<string, StudiosSection> = {
+  learning: 'learning', lernen: 'learning',
+  creative: 'creative', kreativ: 'creative',
+  agents: 'agents', agenten: 'agents',
+}
+
+const STUDIOS_SECTION_HASH: Record<StudiosSection, string> = {
+  learning: 'lernen',
+  creative: 'kreativ',
+  agents: 'agenten',
+}
+
+export function studiosSectionFromPath(path: string): StudiosSection | undefined {
+  const raw = path.match(STUDIOS_PATH)?.[1]?.toLowerCase()
+  return raw ? STUDIOS_SECTION_PATHS[raw] : undefined
+}
+
+export function studiosSectionFromHash(hash = window.location.hash): StudiosSection | undefined {
+  const { path } = splitHash(hash)
+  return studiosSectionFromPath(path.replace(/\/$/, ''))
+}
+
+export function hashFromStudiosSection(section?: StudiosSection): string {
+  return section ? `#/studios/${STUDIOS_SECTION_HASH[section]}` : '#/studios'
+}
+
+export function navigateStudiosSection(section?: StudiosSection, replace = false): void {
+  const next = hashFromStudiosSection(section)
+  if (hashPathOnly(window.location.hash) === next) return
+  if (replace) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${next}`)
+  else window.location.hash = next
 }
 
 export function navigateHash(view: AppView, replace = false): void {
@@ -270,8 +314,9 @@ function parseActionParams(params: URLSearchParams): AppAction | null {
             : raw === 'add-task' || raw === 'task' || raw === 'aufgabe' ? 'add-task'
               : raw === 'today' || raw === 'heute' ? 'today'
                 : raw === 'log' || raw === 'quick' || raw === 'metric' ? 'log'
-              : raw === 'capture' || raw === 'inbox' ? 'capture'
-                  : null
+                : raw === 'capture' || raw === 'inbox' ? 'capture'
+                  : raw === 'yo' || raw === 'jo' ? 'yo'
+                    : null
 
   if (!kind) return null
 
@@ -371,6 +416,7 @@ export function buildActionUrl(
 }
 
 export const SHORTCUT_RECIPES: Array<{ label: string; kind: AppActionKind; hint: string; text?: string }> = [
+  { label: 'YO öffnen', kind: 'yo', hint: 'Kurzbefehl → URL öffnen; als iPhone-Widget hinzufügen' },
   { label: 'Heute öffnen', kind: 'today', hint: 'Kurzbefehl → URL öffnen' },
   { label: 'Fokus starten', kind: 'focus', hint: 'Optional: &min=25' },
   { label: 'Routine Check-in', kind: 'checkin', hint: 'Öffnet Morning- oder Evening Gate' },

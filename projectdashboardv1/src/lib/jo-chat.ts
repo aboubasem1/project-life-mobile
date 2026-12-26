@@ -1,5 +1,6 @@
 import type { Subscription } from './chatgpt'
 import { loadSyncCredentials } from './deviceSync'
+import { DEFAULT_JO_STYLE, isJoStyle, joAnswerText, type JoStyle } from './jo-style'
 
 export type JoSource = { id: string; title: string; snippet: string; date: string }
 export type JoTurn = {
@@ -58,10 +59,21 @@ async function call(path: string, method = 'GET', body?: unknown): Promise<JoSta
 export const loadJo = () => call('')
 export const clearJo = () => call('', 'DELETE')
 export const setJoFreeOnly = (freeOnly: boolean) => call('/settings', 'PUT', { freeOnly })
-export const askJo = (question: string, newTopic = false) => call('/ask', 'POST', { id: crypto.randomUUID(), question, newTopic })
-export const askJoVenice = (question: string) => call('/ask', 'POST', { id: crypto.randomUUID(), question, provider: 'venice' })
-export const askJoPaid = (turnId: string) => call('/paid', 'POST', { id: crypto.randomUUID(), turnId })
-export const askJoSubscription = (turnId: string, allowPrivate: boolean) => call('/subscription', 'POST', { id: crypto.randomUUID(), turnId, allowPrivate })
+export const askJo = (question: string, newTopic = false, style = DEFAULT_JO_STYLE) => call('/ask', 'POST', { id: crypto.randomUUID(), question, newTopic, style })
+export const askJoVenice = (question: string, style = DEFAULT_JO_STYLE) => call('/ask', 'POST', { id: crypto.randomUUID(), question, provider: 'venice', style })
+export const askJoPaid = (turnId: string, style = DEFAULT_JO_STYLE) => call('/paid', 'POST', { id: crypto.randomUUID(), turnId, style })
+export const askJoSubscription = (turnId: string, allowPrivate: boolean, style = DEFAULT_JO_STYLE) => call('/subscription', 'POST', { id: crypto.randomUUID(), turnId, allowPrivate, style })
+
+const STYLE_KEY = 'lifeos.yo.answer-style.v1'
+export function loadJoStyle(): JoStyle {
+  try {
+    const value = localStorage.getItem(STYLE_KEY)
+    return isJoStyle(value) ? value : DEFAULT_JO_STYLE
+  } catch { return DEFAULT_JO_STYLE }
+}
+export function saveJoStyle(style: JoStyle): void {
+  try { localStorage.setItem(STYLE_KEY, style) } catch { /* still usable in the current chat */ }
+}
 
 export function formatEur(value: number): string {
   if (value <= 0) return '0 €'
@@ -81,6 +93,6 @@ export function routeLabel(turn: JoTurn): string {
 /** Text for the normal capture flow. Nothing is saved before the user confirms it there. */
 export function memoText(turn: JoTurn): string {
   const sources = turn.sources.map((source, index) => `[${index + 1}] ${source.title}`).join('\n')
-  return [`Frage an YO: ${turn.question}`, turn.answer, sources && `Quellen:\n${sources}`, `Antwort von: ${turn.model ?? 'YO'}`]
+  return [`Frage an YO: ${turn.question}`, joAnswerText(turn.answer), sources && `Quellen:\n${sources}`, `Antwort von: ${turn.model ?? 'YO'}`]
     .filter(Boolean).join('\n\n')
 }

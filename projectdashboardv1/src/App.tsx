@@ -66,6 +66,7 @@ import {
   Users,
   Utensils,
   X,
+  Blocks,
   type LucideIcon,
 } from 'lucide-react'
 import { useEntries } from './hooks/useEntries'
@@ -81,7 +82,7 @@ import { buildWeekInsights } from './lib/insights'
 import { deriveLaborOverview, deriveLaborStats, smartLaborHints } from './lib/laborLive'
 import { searchLabor } from './lib/laborSearch'
 import { buildMonthGrid, monthLabel } from './lib/calendarGrid'
-import { hashFromView, hashPathOnly, isProgressHubView, labDataSectionFromHash, navigateHash, navigateHashWithId, navigateLabDataSection, peekAppAction, takeAppActionFromLocation, viewFromHash, entityIdFromHash, buildActionUrl, SHORTCUT_RECIPES, VIEW_LABELS, type AppAction, type AppView, type LabDataSection } from './lib/routing'
+import { hashFromView, hashPathOnly, isProgressHubView, labDataSectionFromHash, navigateHash, navigateHashWithId, navigateLabDataSection, peekAppAction, studiosSectionFromHash, takeAppActionFromLocation, viewFromHash, entityIdFromHash, buildActionUrl, SHORTCUT_RECIPES, VIEW_LABELS, type AppAction, type AppView, type LabDataSection, type StudiosSection } from './lib/routing'
 import {
   PHONE_MAX_WIDTH_PX,
   readDeviceRole,
@@ -233,6 +234,9 @@ import {
   type DecisionBatch,
 } from './lib/decision-engine'
 import { CaptureSheet } from './views/lifeos/CaptureSheet'
+import { YoLauncher } from './views/lifeos/YoLauncher'
+import { StudiosView } from './views/lifeos/StudiosView'
+import { saveJoStyle } from './lib/jo-chat'
 import { ChangePreviewSheet } from './components/ChangePreviewSheet'
 import { localPriority } from './lib/generationalRun/logic'
 import { GenerationalRunView } from './views/lifeos/GenerationalRunView'
@@ -798,6 +802,7 @@ function shouldBypassMorningGate(action: AppAction | null): boolean {
     || action?.kind === 'add-task'
     || action?.kind === 'focus'
     || action?.kind === 'capture'
+    || action?.kind === 'yo'
 }
 
 // ── Data from projectbaby ────────────────────────────────────────────────────
@@ -1631,6 +1636,7 @@ function App() {
   const lifeOs = useLifeOs()
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [phoneMoreOpen, setPhoneMoreOpen] = useState(false)
+  const [studiosSection, setStudiosSection] = useState<StudiosSection | undefined>(() => studiosSectionFromHash())
   const [captureOpen, setCaptureOpen] = useState(false)
   const [capturePreset, setCapturePreset] = useState('')
   const [captureTab, setCaptureTab] = useState<'capture' | 'ask'>('capture')
@@ -1990,6 +1996,7 @@ function App() {
       setView(viewFromHash())
       setLifeOsEntityId(entityIdFromHash())
       setLabDataSection(labDataSectionFromHash())
+      setStudiosSection(studiosSectionFromHash())
       consumeAction()
     }
 
@@ -3167,6 +3174,11 @@ function App() {
           showToast('Kurzbefehl: Wert gespeichert')
           break
         }
+        case 'yo': {
+          navigateTo('today')
+          openUniversalCapture({ tab: 'ask', raw: action.text ?? '' })
+          break
+        }
         case 'capture': {
           if (action.text?.trim()) {
             lifeOs.captureQuick(action.text.trim())
@@ -3208,7 +3220,7 @@ function App() {
 
   return (
     <div className={view === 'today' ? 'life-app life-app--heute' : 'life-app'}>
-      <aside className="sidebar" aria-label="Hauptnavigation" inert={showMorningGate || eveningGateOpen || privateNotesOpen || undefined}>
+      <aside className="sidebar" aria-label="Hauptnavigation" inert={showMorningGate || eveningGateOpen || privateNotesOpen || captureOpen || undefined}>
         <div className="brand">
           <div className="brand__mark" aria-hidden="true">
             <span />
@@ -3259,6 +3271,9 @@ function App() {
               </button>
             )
           })}
+          <button type="button" className="nav-item" onClick={() => navigateHash('studios')}>
+            <Blocks size={18} /><span>Studios</span>
+          </button>
           <button type="button" className="nav-item" onClick={() => setWorkshopOpen(true)}>
             <Printer size={18} /><span>Werkstatt</span>
           </button>
@@ -3291,13 +3306,14 @@ function App() {
         </div>
       </aside>
 
-      <div className="app-stage" inert={showMorningGate || eveningGateOpen || privateNotesOpen || undefined}>
+      <div className="app-stage" inert={showMorningGate || eveningGateOpen || privateNotesOpen || captureOpen || undefined}>
         <header className="mobile-header">
           <div className="brand brand--mobile">
             <div className="brand__mark" aria-hidden="true"><span /></div>
             <strong>Life OS</strong>
           </div>
           <div className="mobile-header__actions">
+            <YoLauncher onOpen={() => openUniversalCapture({ tab: 'ask' })} expanded={captureOpen && captureTab === 'ask'} />
             <IconButton label="Suchen oder erfassen" onClick={() => setPaletteOpen(true)}>
               <Search size={18} />
             </IconButton>
@@ -3317,6 +3333,7 @@ function App() {
               <h1>{greeting()}{settings.name.trim() ? `, ${settings.name.trim()}` : ''}.</h1>
             </div>
             <div className="topbar-actions">
+              <YoLauncher onOpen={() => openUniversalCapture({ tab: 'ask' })} expanded={captureOpen && captureTab === 'ask'} />
               <span
                 className={`sync-pill sync-pill--${syncStatus}`}
                 title={deviceSyncCreds ? 'Automatischer Sync zwischen gekoppelten Geräten' : 'Daten bleiben in diesem Browser'}
@@ -3480,6 +3497,18 @@ function App() {
                 }))}
               onOpenLabor={() => navigateTo('dashboardPlus')}
               onOpenCheckin={() => navigateTo('checkin')}
+            />
+          )}
+
+          {view === 'studios' && (
+            <StudiosView
+              section={studiosSection}
+              items={lifeOs.state.knowledge}
+              reviews={lifeOs.state.knowledgeReviews}
+              onReviewsChange={next => lifeOs.commit(current => ({ ...current, knowledgeReviews: next }))}
+              onAskYo={() => { saveJoStyle('interactive'); openUniversalCapture({ tab: 'ask' }) }}
+              onOpenWerkstatt={() => setWorkshopOpen(true)}
+              inboxCount={lifeOs.inboxCount}
             />
           )}
 
@@ -3922,9 +3951,8 @@ function App() {
                 </IconButton>
               </div>
               <div className="phone-more-list">
-                <button type="button" className="secondary-button secondary-button--full" onClick={() => { setPhoneMoreOpen(false); openUniversalCapture({ tab: 'ask' }) }}>
-                  <Sparkles size={16} />
-                  YO fragen
+                <button type="button" className="secondary-button secondary-button--full" onClick={() => {setPhoneMoreOpen(false); navigateHash('studios')}}>
+                  <Blocks size={16} />Studios
                 </button>
                 <button type="button" className="secondary-button secondary-button--full" onClick={() => {setPhoneMoreOpen(false); setWorkshopOpen(true)}}>
                   <Printer size={16} />Werkstatt
@@ -3951,7 +3979,7 @@ function App() {
           </div>
         )}
 
-        {role === 'phone' && view !== 'inbox' && view !== 'knowledge' && view !== 'dashboardPlus' && view !== 'today' && view !== 'checkin' && view !== 'plan' && view !== 'progress' && view !== 'run' && !showMorningGate && (
+        {role === 'phone' && view !== 'inbox' && view !== 'knowledge' && view !== 'dashboardPlus' && view !== 'today' && view !== 'checkin' && view !== 'plan' && view !== 'progress' && view !== 'run' && view !== 'studios' && !showMorningGate && (
           <button type="button" className="fab" onClick={() => openUniversalCapture()} aria-label="Schnell hinzufügen">
             <Plus size={22} />
           </button>

@@ -1,9 +1,12 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { ArrowUp, LockKeyhole, Mic, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowUp, Bot, Code2, LockKeyhole, Mic, Sparkles, Trash2, Workflow, X } from 'lucide-react'
 import {
-  askJo, askJoVenice, askJoPaid, askJoSubscription, clearJo, formatEur, joChatPaired, loadJo, routeLabel, setJoFreeOnly, type JoState, type JoTurn,
+  askJo, askJoVenice, askJoPaid, askJoSubscription, clearJo, formatEur, joChatPaired, loadJo, loadJoStyle, routeLabel, saveJoStyle, setJoFreeOnly, type JoState, type JoTurn,
 } from '../../lib/jo-chat'
 import { CHATGPT_USAGE_URL } from '../../lib/chatgpt'
+import { JO_STYLES, isJoStyle } from '../../lib/jo-style'
+import { navigateHash, navigateStudiosSection } from '../../lib/routing'
+import { JoLearningAnswer } from './JoLearningAnswer'
 
 export function JoTabs({ value, onChange }: { value: 'capture' | 'ask'; onChange: (next: 'capture' | 'ask') => void }) {
   return (
@@ -24,7 +27,9 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
   onClose: () => void
 }) {
   const titleId = useId()
+  const dialogRef = useRef<HTMLElement | null>(null)
   const paired = joChatPaired()
+  const [style, setStyle] = useState(loadJoStyle)
   const [state, setState] = useState<JoState | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState<'' | 'ask' | 'paid' | 'setting'>('')
@@ -37,6 +42,32 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
 
   const waiting = busy === '' && Boolean(state?.turns.some(turn => turn.status === 'pending'))
   const lastId = state?.turns.at(-1)?.id
+
+  useEffect(() => {
+    const previous = document.activeElement
+    dialogRef.current?.focus({ preventScroll: true })
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true })
+    }
+  }, [])
+
+  const trapTab = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Tab') return
+    const controls = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), textarea:not(:disabled), input:not(:disabled), a[href], select:not(:disabled)',
+    ) ?? []).filter(element => element.getClientRects().length > 0)
+    const first = controls[0]
+    const last = controls.at(-1)
+    if (!first || !last) { event.preventDefault(); return }
+    const active = document.activeElement
+    if (event.shiftKey && (active === first || active === dialogRef.current)) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && (active === last || active === dialogRef.current)) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
 
   useEffect(() => {
     if (!paired) return
@@ -75,7 +106,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
     if (!text || busy || waiting) return
     setAsked(text)
     onQuestion('')
-    if (!await run('ask', () => useVenice ? askJoVenice(text) : askJo(text))) onQuestion(text)
+    if (!await run('ask', () => useVenice ? askJoVenice(text, style) : askJo(text, false, style))) onQuestion(text)
     setUseVenice(false)
     setAsked('')
     inputRef.current?.focus()
@@ -90,7 +121,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
   const better = (turn: JoTurn) => {
     if (!state || turn.parentId || turn.route === 'paid' || turn.route === 'subscription' || state.turns.some(item => item.parentId === turn.id)) return null
     if (state.subscription.ready) {
-      const askPlan = (allowPrivate: boolean) => void run('paid', () => askJoSubscription(turn.id, allowPrivate)).then(ok => { if (ok) setConfirmPaid('') })
+      const askPlan = (allowPrivate: boolean) => void run('paid', () => askJoSubscription(turn.id, allowPrivate, style)).then(ok => { if (ok) setConfirmPaid('') })
       if (confirmPaid !== turn.id) {
         const consent = turn.private && !state.subscription.privateOk
         return (
@@ -132,7 +163,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
         </p>
         <button type="button" className="jo-chat__link" disabled={busy !== ''} onClick={() => setConfirmPaid('')}>Abbrechen</button>
         <button type="button" className="jo-chat__link is-strong" disabled={busy !== ''}
-          onClick={() => void run('paid', () => askJoPaid(turn.id)).then(ok => { if (ok) setConfirmPaid('') })}>
+          onClick={() => void run('paid', () => askJoPaid(turn.id, style)).then(ok => { if (ok) setConfirmPaid('') })}>
           {busy === 'paid' ? 'Einen Moment…' : 'Bezahlt beantworten'}
         </button>
       </div>
@@ -140,7 +171,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
   }
 
   return (
-    <section className="capture-sheet jo-chat" role="dialog" aria-modal="true" aria-labelledby={titleId} onPointerDown={event => event.stopPropagation()}>
+    <section ref={dialogRef} tabIndex={-1} onKeyDown={trapTab} className="capture-sheet jo-chat" role="dialog" aria-modal="true" aria-labelledby={titleId} onPointerDown={event => event.stopPropagation()}>
       <div className="capture-sheet__chrome">
         {state?.turns.length ? (
           <button type="button" className="icon-button" onClick={() => setConfirmClear(true)} aria-label="Verlauf löschen" disabled={busy !== ''}><Trash2 size={17} /></button>
@@ -148,6 +179,12 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
         <h2 id={titleId} className="sr-only">YO fragen</h2>
         {tabs}
         <button type="button" className="icon-button" onClick={onClose} aria-label="Schließen"><X size={18} /></button>
+      </div>
+
+      <div className="jo-chat__tools">
+        <button type="button" onClick={() => { onClose(); navigateHash('integrations') }}><Bot size={16} aria-hidden /> Agenten</button>
+        <button type="button" onClick={() => { onClose(); navigateStudiosSection('agents') }}><Workflow size={16} aria-hidden /> Steuerung</button>
+        <a href="/developer/" target="_blank" rel="noopener noreferrer"><Code2 size={16} aria-hidden /> Coding</a>
       </div>
 
       {confirmClear && (
@@ -188,7 +225,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
                 <p className="jo-chat__question">{turn.question}</p>
                 {turn.status === 'pending' ? <p className="capture-sheet__hint">YO denkt nach…</p> : (
                   <div className="jo-chat__answer">
-                    {turn.answer && <p>{turn.answer}</p>}
+                    {turn.answer && <JoLearningAnswer answer={turn.answer} />}
                     {turn.sources.length > 0 && (
                       <ol>
                         {turn.sources.map((source, index) => (
@@ -205,7 +242,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
                     <p className="jo-chat__meta">{routeLabel(turn)}</p>
                     <div className="jo-chat__actions">
                       {turn.inherited && turn.id === lastId && (
-                        <button type="button" className="jo-chat__link" disabled={busy !== ''} onClick={() => void run('ask', () => askJo(turn.question, true))}>
+                        <button type="button" className="jo-chat__link" disabled={busy !== ''} onClick={() => void run('ask', () => askJo(turn.question, true, style))}>
                           Neues Thema, nicht privat
                         </button>
                       )}
@@ -228,10 +265,18 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
           {error && <p className="capture-sheet__error" role="alert">{error}</p>}
           {state?.venice?.ready && !state.freeOnly && (
             <label className="jo-chat__switch">
-              <span><strong>Venice für diese Frage</strong> · {useVenice ? 'Nur Fragetext, kein LifeOS-Wissen oder Verlauf. Keine vertraulichen Angaben. Bis zu ' + formatEur(state.venice.maxEur) + ' aus dem gemeinsamen Monatsbudget.' : 'Optional: Mistral 5 Nano'}</span>
+              <span><strong>Venice für diese Frage</strong> · {useVenice ? 'Nur Fragetext und Antwortstil, kein LifeOS-Wissen oder Verlauf. Keine vertraulichen Angaben. Bis zu ' + formatEur(state.venice.maxEur) + ' aus dem gemeinsamen Monatsbudget.' : 'Optional: Mistral 5 Nano'}</span>
               <input type="checkbox" role="switch" checked={useVenice} disabled={busy !== '' || waiting} onChange={event => setUseVenice(event.target.checked)} />
             </label>
           )}
+          <label className="jo-chat__style">
+            <span>Antwortstil</span>
+            <select value={style} disabled={busy !== '' || waiting} onChange={event => {
+              if (isJoStyle(event.target.value)) { setStyle(event.target.value); saveJoStyle(event.target.value) }
+            }}>
+              {JO_STYLES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+            </select>
+          </label>
           <div className="jo-chat__composer">
             <button type="button" className="icon-button" onClick={onVoice} aria-label="Frage sprechen" disabled={busy !== ''}><Mic size={18} /></button>
             <textarea ref={inputRef} rows={1} maxLength={2000} value={question} onChange={event => onQuestion(event.target.value)}

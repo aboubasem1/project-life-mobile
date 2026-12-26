@@ -10049,3 +10049,243 @@ button.status-chip.status-chip--good {
 [aria-label="Vorschläge von Agenten"] > .field-hint {
   margin: 8px 0 14px;
 }
+
+/* YO: quiet, one-tap entry; the existing chat unfolds without another screen. */
+.icon-button.yo-launcher {
+  min-width: 44px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  color: var(--text);
+  background: color-mix(in srgb, var(--ice) 42%, var(--surface-solid));
+  transition: transform 180ms ease, background 180ms ease;
+}
+.life-app--heute .mobile-header .icon-button.yo-launcher {
+  background: color-mix(in srgb, var(--ice) 42%, var(--surface-solid));
+}
+.yo-launcher:active { transform: scale(0.9); }
+.yo-launcher:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+.yo-chat-backdrop {
+  background: rgba(17, 19, 18, 0.28);
+  backdrop-filter: blur(7px);
+  animation: yo-backdrop-in 240ms ease-out both;
+}
+.yo-chat-backdrop .jo-chat {
+  outline: none;
+  transform-origin: top right;
+  animation: yo-unfold 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes yo-backdrop-in { from { background: transparent; backdrop-filter: blur(0); } }
+@keyframes yo-unfold {
+  from { opacity: 0; transform: translateY(-12px) scale(0.91); }
+  to { opacity: 1; transform: none; }
+}
+@media (min-width: 861px) {
+  .yo-chat-backdrop {
+    justify-items: end;
+    align-items: start;
+    padding: 92px max(24px, calc((100vw - 1300px) / 2)) 24px 24px;
+  }
+  .yo-chat-backdrop .jo-chat {
+    width: min(100%, 480px);
+    height: min(720px, calc(100dvh - 116px));
+    max-height: calc(100dvh - 116px);
+  }
+}
+@media (max-width: 860px) {
+  .mobile-header__actions { gap: 5px; flex-wrap: nowrap; }
+  .yo-chat-backdrop { align-items: start; padding: 0; }
+  .yo-chat-backdrop .jo-chat {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  .yo-chat-backdrop.is-keyboard .jo-chat {
+    height: calc(100dvh - var(--capture-keyboard-inset));
+    max-height: calc(100dvh - var(--capture-keyboard-inset));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-button.yo-launcher { transition: none; }
+  .yo-chat-backdrop, .yo-chat-backdrop .jo-chat { animation: none; }
+}
+
+
+/* Compact YO tools and response style; all model content stays plain text. */
+.jo-chat__tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.jo-chat__tools > button, .jo-chat__tools > a, .jo-chat__style select {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
+  padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 12px;
+  background: transparent; color: var(--text); font: inherit; font-size: 13px;
+  text-decoration: none; cursor: pointer;
+}
+.jo-chat__style { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--text-muted); flex-shrink: 0; }
+.jo-chat__style select { font-size: 16px; max-width: 62%; }
+.jo-learning { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border-strong); border-radius: 14px; }
+.jo-learning__options { display: grid; gap: 6px; }
+.jo-learning__options button { min-height: 44px; padding: 9px 12px; border: 1px solid var(--border-strong); background: var(--surface-solid); border-radius: 10px; text-align: left; color: var(--text); font: inherit; overflow-wrap: anywhere; cursor: pointer; }
+.jo-learning__options button.is-selected { border-color: var(--text); background: color-mix(in srgb, var(--ice) 22%, var(--surface-solid)); }
+.jo-learning__options button:disabled { cursor: default; }
+.jo-learning__feedback { display: grid; gap: 5px; }
+.jo-learning__feedback .jo-chat__link { justify-self: start; min-height: 44px; }
+.jo-learning p { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-height: 520px) {
+  .yo-chat-backdrop.is-keyboard .jo-chat__tools { display: none; }
+}
+
+/* Studios: iOS-inspired overview, one screen with grouped tiles and rows. */
+.studios-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.studios-tile {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  align-content: start;
+  min-height: 96px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+
+.studios-tile:active {
+  transform: scale(0.98);
+}
+
+.studios-tile strong {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.studios-tile span {
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+.studios-tile__badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--text);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.studios-section-title {
+  margin: 18px 2px 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.studios-rows {
+  display: grid;
+  gap: 8px;
+}
+
+.studios-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.studios-row__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--surface-soft);
+}
+
+.studios-row__label {
+  flex: 1;
+  font-size: 15px;
+}
+
+.studios-row__badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.studios-row__chevron {
+  color: var(--text-muted);
+}
+
+.studios-principles {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-soft);
+}
+
+.agent-control__code {
+  margin: 8px 0 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  overflow-x: auto;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.agent-control__rules {
+  margin: 10px 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+@media (max-width: 480px) {
+  .studios-grid {
+    gap: 10px;
+  }
+
+  .studios-tile {
+    padding: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studios-tile {
+    transition: none;
+  }
+}
