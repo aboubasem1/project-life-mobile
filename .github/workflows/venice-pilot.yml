@@ -1,0 +1,32 @@
+name: Venice catalog-only pilot
+on:
+  push:
+    branches: [infra/orca-venice-pilot]
+    paths: ['.github/workflows/venice-pilot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  catalog:
+    if: github.ref_name == 'infra/orca-venice-pilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check existing optional API credential without inference
+        shell: bash
+        env:
+          VENICE_API_KEY: ${{ secrets.VENICE_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$VENICE_API_KEY" ]]; then
+            echo 'VENICE_KEY_MISSING: add the repository secret before activating.'
+            exit 0
+          fi
+          umask 077
+          tmp="$(mktemp)"
+          trap 'rm -f "$tmp"' EXIT
+          python3 infrastructure/scripts/venice-pilot.py > "$tmp"
+          echo "VENICE_CATALOG_OK: $(wc -l < "$tmp") text models. No inference calls."
