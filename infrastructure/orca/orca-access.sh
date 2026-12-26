@@ -5,6 +5,7 @@
 # disk:   read only. Shows what fills the disk. The result is sealed as well.
 # clean:  remove old LifeOS images and the build cache. Keeps the versions below,
 #         every image in use, all volumes, databases and backups.
+# agents: install Claude Code and Codex for the Orca user, see install-agents.sh.
 # Orca stays on loopback and Paperclip's own device is not touched. The workflow
 # log is public, so links are sealed and no account data is printed.
 set -euo pipefail
@@ -106,5 +107,11 @@ clean)
   df -h --output=used,avail,pcent / | tail -1 | sed 's/^/AFTER=/'
   check_orca
   check_neighbours ;;
-*) echo "Usage: $0 enroll|pair|disk|clean"; exit 2 ;;
+agents)
+  sudo -n bash "$here/install-agents.sh"
+  df -h --output=avail / | tail -1 | sed 's/^/DISK_FREE=/'
+  free -m | awk '/Mem/{print "MEMORY_MB_FREE=" $7 " OF " $2}'
+  check_orca
+  check_neighbours ;;
+*) echo "Usage: $0 enroll|pair|disk|clean|agents"; exit 2 ;;
 esac
