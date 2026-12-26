@@ -60,7 +60,7 @@ export function ChatGptAccess() {
       {!paired ? <p className="field-hint">Koppele dieses Gerät zuerst unter Einstellungen → Geräte.</p> : (
         <>
           <p className="field-hint">
-            Jo nutzt dein ChatGPT-Abo (Plus oder Pro) für schwierige Fragen und wenn kein Gratis-Modell antwortet.
+            Jo beantwortet deine Fragen zuerst mit deinem ChatGPT-Abo (Plus oder Pro). Gratis-Modelle antworten nur, wenn sonst nichts verfügbar ist.
             LifeOS selbst berechnet dafür nichts.
           </p>
           <p role="status" className="field-hint">{message}</p>
