@@ -26,7 +26,7 @@ export type AppView =
   | 'integrations'
   | 'run'
 
-export type AppActionKind = 'focus' | 'checkin' | 'note' | 'plan' | 'add-task' | 'today' | 'log' | 'capture'
+export type AppActionKind = 'focus' | 'checkin' | 'note' | 'plan' | 'add-task' | 'today' | 'log' | 'capture' | 'yo'
 
 export type AppActionEnergy = 'low' | 'okay' | 'high'
 
@@ -104,6 +104,7 @@ const ACTION_TO_VIEW: Record<AppActionKind, AppView> = {
   today: 'today',
   log: 'today',
   capture: 'inbox',
+  yo: 'today',
 }
 
 export const VIEW_LABELS: Record<AppView, string> = {
@@ -270,8 +271,9 @@ function parseActionParams(params: URLSearchParams): AppAction | null {
             : raw === 'add-task' || raw === 'task' || raw === 'aufgabe' ? 'add-task'
               : raw === 'today' || raw === 'heute' ? 'today'
                 : raw === 'log' || raw === 'quick' || raw === 'metric' ? 'log'
-              : raw === 'capture' || raw === 'inbox' ? 'capture'
-                  : null
+                : raw === 'capture' || raw === 'inbox' ? 'capture'
+                  : raw === 'yo' || raw === 'jo' ? 'yo'
+                    : null
 
   if (!kind) return null
 
@@ -371,6 +373,7 @@ export function buildActionUrl(
 }
 
 export const SHORTCUT_RECIPES: Array<{ label: string; kind: AppActionKind; hint: string; text?: string }> = [
+  { label: 'YO öffnen', kind: 'yo', hint: 'Kurzbefehl → URL öffnen; als iPhone-Widget hinzufügen' },
   { label: 'Heute öffnen', kind: 'today', hint: 'Kurzbefehl → URL öffnen' },
   { label: 'Fokus starten', kind: 'focus', hint: 'Optional: &min=25' },
   { label: 'Routine Check-in', kind: 'checkin', hint: 'Öffnet Morning- oder Evening Gate' },

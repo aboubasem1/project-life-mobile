@@ -233,6 +233,7 @@ import {
   type DecisionBatch,
 } from './lib/decision-engine'
 import { CaptureSheet } from './views/lifeos/CaptureSheet'
+import { YoLauncher } from './views/lifeos/YoLauncher'
 import { ChangePreviewSheet } from './components/ChangePreviewSheet'
 import { localPriority } from './lib/generationalRun/logic'
 import { GenerationalRunView } from './views/lifeos/GenerationalRunView'
@@ -798,6 +799,7 @@ function shouldBypassMorningGate(action: AppAction | null): boolean {
     || action?.kind === 'add-task'
     || action?.kind === 'focus'
     || action?.kind === 'capture'
+    || action?.kind === 'yo'
 }
 
 // ── Data from projectbaby ────────────────────────────────────────────────────
@@ -3167,6 +3169,11 @@ function App() {
           showToast('Kurzbefehl: Wert gespeichert')
           break
         }
+        case 'yo': {
+          navigateTo('today')
+          openUniversalCapture({ tab: 'ask', raw: action.text ?? '' })
+          break
+        }
         case 'capture': {
           if (action.text?.trim()) {
             lifeOs.captureQuick(action.text.trim())
@@ -3208,7 +3215,7 @@ function App() {
 
   return (
     <div className={view === 'today' ? 'life-app life-app--heute' : 'life-app'}>
-      <aside className="sidebar" aria-label="Hauptnavigation" inert={showMorningGate || eveningGateOpen || privateNotesOpen || undefined}>
+      <aside className="sidebar" aria-label="Hauptnavigation" inert={showMorningGate || eveningGateOpen || privateNotesOpen || captureOpen || undefined}>
         <div className="brand">
           <div className="brand__mark" aria-hidden="true">
             <span />
@@ -3291,13 +3298,14 @@ function App() {
         </div>
       </aside>
 
-      <div className="app-stage" inert={showMorningGate || eveningGateOpen || privateNotesOpen || undefined}>
+      <div className="app-stage" inert={showMorningGate || eveningGateOpen || privateNotesOpen || captureOpen || undefined}>
         <header className="mobile-header">
           <div className="brand brand--mobile">
             <div className="brand__mark" aria-hidden="true"><span /></div>
             <strong>Life OS</strong>
           </div>
           <div className="mobile-header__actions">
+            <YoLauncher onOpen={() => openUniversalCapture({ tab: 'ask' })} expanded={captureOpen && captureTab === 'ask'} />
             <IconButton label="Suchen oder erfassen" onClick={() => setPaletteOpen(true)}>
               <Search size={18} />
             </IconButton>
@@ -3317,6 +3325,7 @@ function App() {
               <h1>{greeting()}{settings.name.trim() ? `, ${settings.name.trim()}` : ''}.</h1>
             </div>
             <div className="topbar-actions">
+              <YoLauncher onOpen={() => openUniversalCapture({ tab: 'ask' })} expanded={captureOpen && captureTab === 'ask'} />
               <span
                 className={`sync-pill sync-pill--${syncStatus}`}
                 title={deviceSyncCreds ? 'Automatischer Sync zwischen gekoppelten Geräten' : 'Daten bleiben in diesem Browser'}
@@ -3922,10 +3931,6 @@ function App() {
                 </IconButton>
               </div>
               <div className="phone-more-list">
-                <button type="button" className="secondary-button secondary-button--full" onClick={() => { setPhoneMoreOpen(false); openUniversalCapture({ tab: 'ask' }) }}>
-                  <Sparkles size={16} />
-                  YO fragen
-                </button>
                 <button type="button" className="secondary-button secondary-button--full" onClick={() => {setPhoneMoreOpen(false); setWorkshopOpen(true)}}>
                   <Printer size={16} />Werkstatt
                 </button>

@@ -205,8 +205,8 @@ export function CaptureSheet({
   }, [audioRef])
 
   useEffect(() => {
-    if (step === 'input') inputRef.current?.focus()
-  }, [step])
+    if (step === 'input' && tab === 'capture') inputRef.current?.focus()
+  }, [step, tab])
 
   useEffect(() => {
     const viewport = window.visualViewport
@@ -694,7 +694,7 @@ export function CaptureSheet({
   if (tab === 'ask' && step === 'input') {
     return createPortal(
       <div
-        className={keyboardInset > 0 ? 'modal-backdrop capture-sheet-backdrop is-keyboard' : 'modal-backdrop capture-sheet-backdrop'}
+        className={`modal-backdrop capture-sheet-backdrop yo-chat-backdrop${keyboardInset > 0 ? ' is-keyboard' : ''}`}
         role="presentation"
         style={{ '--capture-keyboard-inset': `${keyboardInset}px` } as CSSProperties}
         onPointerDown={event => { if (event.target === event.currentTarget) onClose() }}
