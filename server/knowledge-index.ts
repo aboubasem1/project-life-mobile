@@ -1,5 +1,6 @@
 import { databaseConfigured, databaseQuery, databaseTransaction } from './database.js'
 import { documentsFromLifeOs, indexPlanFromDeviceSnapshot, rankKnowledge, type KnowledgeDoc } from '../projectdashboardv1/src/lib/lifeos/knowledgeRank.js'
+import { mergeDeletions } from '../projectdashboardv1/src/lib/lifeos/deletions.js'
 import { sanitizeJsonValue } from './json-text.js'
 import { upsertKnowledgeEmbeddings } from './knowledge-embeddings.js'
 
@@ -36,6 +37,13 @@ export async function reindexRoomKnowledge(roomId: string, lifeOs: unknown): Pro
           search_vector = EXCLUDED.search_vector
       `, [roomId, doc.id, doc.title.slice(0, 160), body, JSON.stringify(doc.topics), doc.updatedAt, body])
     }
+    // Only what the owner deleted. An entry that is merely missing from a snapshot stays searchable.
+    const present = new Set(next.map(doc => doc.id))
+    const gone = Object.keys(mergeDeletions((lifeOs as { deleted?: unknown } | null | undefined)?.deleted))
+      .flatMap(key => key.startsWith('knowledge:') ? [key.slice('knowledge:'.length)] : []).filter(id => !present.has(id))
+    if (!gone.length) return
+    await query('DELETE FROM lifeos_knowledge_documents WHERE room_id = $1 AND knowledge_id = ANY($2::text[])', [roomId, gone])
+    await query('DELETE FROM lifeos_knowledge_chunks WHERE room_id = $1 AND knowledge_id = ANY($2::text[])', [roomId, gone])
   })
 }
 

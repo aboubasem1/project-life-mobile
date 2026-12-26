@@ -1,4 +1,5 @@
 import { preserveReelKnowledgeItems } from '../projectdashboardv1/src/lib/reels/preserveKnowledge.js'
+import { mergeDeletions, withoutDeleted, type DeletableKind } from '../projectdashboardv1/src/lib/lifeos/deletions.js'
 
 /** Server-safe Life OS snapshot merge. Avoid importing the client store into Vercel functions. */
 
@@ -13,16 +14,19 @@ export function mergeLifeOsSnapshots(local: unknown, remote: unknown): unknown {
     return mergeById(left, right)
   }
 
+  const deleted = mergeDeletions(local.deleted, remote.deleted)
+  const kept = (kind: DeletableKind) => withoutDeleted(kind, pick(kind), deleted)
+
   return {
     ...local,
     ...remote,
     version: typeof remote.version === 'number' ? remote.version : local.version,
-    captures: pick('captures'),
-    knowledge: preserveReelKnowledgeItems(
+    captures: kept('captures'),
+    knowledge: withoutDeleted('knowledge', preserveReelKnowledgeItems(
       Array.isArray(local.knowledge) ? local.knowledge : [],
-      pick('knowledge'),
-    ),
-    decisions: pick('decisions'),
+      kept('knowledge'),
+    ), deleted),
+    decisions: kept('decisions'),
     signals: pick('signals'),
     reviews: pick('reviews'),
     insights: pick('insights'),
@@ -38,6 +42,7 @@ export function mergeLifeOsSnapshots(local: unknown, remote: unknown): unknown {
     },
     run: pickNewerRecord(local.run, remote.run),
     knowledgeReviews: pick('knowledgeReviews'),
+    deleted,
   }
 }
 

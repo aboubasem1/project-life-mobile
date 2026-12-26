@@ -15,7 +15,7 @@ import {
   saveDailyEvents,
   type DailyEvent,
 } from './dailyEvents'
-import { LIFE_OS_KEY, loadLifeOsState, mergeLifeOsState, normalizeLifeOsState, saveLifeOsState, type LifeOsState } from './lifeos'
+import { LIFE_OS_KEY, loadLifeOsState, mergeLifeOsState, normalizeLifeOsState, reviveBackup, saveLifeOsState, type LifeOsState } from './lifeos'
 import { normalizeEveningGateState } from './eveningGate'
 import {
   PRIVATE_VAULT_KEY,
@@ -265,7 +265,8 @@ export function applyBackupExtras(result: ImportResult): void {
     saveDailyEvents(mergeDailyEvents(loadDailyEvents(), result.dailyEvents))
   }
   if (result.lifeOs) {
-    saveLifeOsState(mergeLifeOsState(loadLifeOsState(), result.lifeOs))
+    const current = loadLifeOsState()
+    saveLifeOsState(mergeLifeOsState(current, reviveBackup(normalizeLifeOsState(result.lifeOs), current.deleted)))
   }
   if (result.privateVault) {
     const merged = mergePrivateVaultEnvelopes(parseStoredJson(PRIVATE_VAULT_KEY), result.privateVault)

@@ -1,4 +1,5 @@
 import { preserveReelKnowledgeItems } from '../reels/preserveKnowledge'
+import { mergeDeletions, withoutDeleted, type DeletableKind } from './deletions.js'
 import { normalizeGenerationalRun } from '../generationalRun/logic.js'
 import {
   normalizeAreaIntentions,
@@ -102,6 +103,7 @@ export function emptyLifeOsState(): LifeOsState {
     areaIntentions: {},
     run: normalizeGenerationalRun(undefined),
     knowledgeReviews: [],
+    deleted: {},
   }
 }
 
@@ -503,11 +505,13 @@ export function normalizeLifeOsState(raw: unknown): LifeOsState {
   const seed = emptyLifeOsState()
   if (!raw || typeof raw !== 'object') return seed
   const item = raw as Partial<LifeOsState>
+  const deleted = mergeDeletions(item.deleted)
+  const kept = (kind: DeletableKind) => Array.isArray(item[kind]) ? withoutDeleted<unknown>(kind, item[kind], deleted) : []
   return {
     version: LIFE_OS_STORE_VERSION,
-    captures: list(item.captures, normalizeCapture),
-    knowledge: list(item.knowledge, normalizeKnowledge),
-    decisions: list(item.decisions, normalizeDecision).map(decision => refreshDecisionStatus(decision)),
+    captures: list(kept('captures'), normalizeCapture),
+    knowledge: list(kept('knowledge'), normalizeKnowledge),
+    decisions: list(kept('decisions'), normalizeDecision).map(decision => refreshDecisionStatus(decision)),
     signals: list(item.signals, normalizeSignal).slice(-MAX_SIGNALS),
     reviews: list(item.reviews, normalizeReview),
     insights: list(item.insights, normalizeInsight).slice(-MAX_INSIGHTS),
@@ -520,6 +524,7 @@ export function normalizeLifeOsState(raw: unknown): LifeOsState {
     areaIntentions: normalizeAreaIntentions(item.areaIntentions),
     run: normalizeGenerationalRun(item.run),
     knowledgeReviews: list(item.knowledgeReviews, normalizeKnowledgeReview),
+    deleted,
   }
 }
 
@@ -580,6 +585,7 @@ export function mergeLifeOsState(localRaw: unknown, remoteRaw: unknown): LifeOsS
     areaIntentions: { ...local.areaIntentions, ...remote.areaIntentions },
     run: remote.run.updatedAt >= local.run.updatedAt ? remote.run : local.run,
     knowledgeReviews: mergeKnowledgeReviews(local.knowledgeReviews, remote.knowledgeReviews),
+    deleted: mergeDeletions(local.deleted, remote.deleted),
   })
 }
 

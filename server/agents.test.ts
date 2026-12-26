@@ -165,6 +165,19 @@ describe.skipIf(!url)('agents with database', () => {
     expect((await rpc(key, 'ping')).status).toBe(401)
   })
 
+  it('removes a deleted entry from the search even when an old device still sends it', async () => {
+    const { key } = (await owner('/key', { name: 'Hermes', ...rights })).body
+    const push = (lifeOs: unknown) => send('/api/sync/push', { method: 'POST', body: JSON.stringify({ roomId, deviceToken: `${roomId}-token`, snapshot: { revision: 1, updatedAt: '2026-12-26T00:00:00Z', entries: [], lifeOs } }) })
+    const found = async () => JSON.parse((await tool(key, 'memory_search', { query: 'Kühlkonzept' })).result.content[0].text).map((item: { id: string }) => item.id)
+    const indexed = async () => (await databaseQuery<{ id: string }>('SELECT knowledge_id AS id FROM lifeos_knowledge_documents WHERE room_id = $1 ORDER BY 1', [roomId])).rows.map(row => row.id)
+    expect((await push({ version: 1, knowledge, note: 1 })).status).toBe(200)
+    expect(await indexed()).toContain('cool')
+    expect((await push({ version: 1, knowledge: [], deleted: { 'knowledge:cool': '2026-12-26T01:00:00.000Z' } })).status).toBe(200)
+    expect((await push({ version: 1, knowledge, note: 2 })).status).toBe(200)
+    expect(await found()).toEqual(['song'])
+    expect(await indexed()).toEqual(['loose', 'sleep', 'song'])
+  })
+
   it('imports pasted memories once and separates rooms', async () => {
     expect((await owner('/import', { origin: 'ChatGPT', items: ['Mag Tee', 'mag  tee', 'Wohnt am See'] })).body.added).toBe(2)
     const { proposals } = (await owner('/import', { origin: 'ChatGPT', items: ['Mag Tee'] })).body

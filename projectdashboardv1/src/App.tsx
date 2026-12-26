@@ -246,6 +246,7 @@ import { ProjectDetailView } from './views/lifeos/ProjectDetailView'
 import { ReviewView } from './views/lifeos/ReviewView'
 import { SignalsView } from './views/lifeos/SignalsView'
 import { LIFE_AREAS } from './lib/lifeos/areas'
+import { deleteLifeOsItem } from './lib/lifeos/deletions'
 import { LifeAreaFilter, LifeAreaMark, LifeAreaSelect } from './views/lifeos/lifeosUi'
 import { MorningGate } from './components/MorningGate'
 import { EveningGate } from './components/EveningGate'
@@ -2993,10 +2994,7 @@ function App() {
         showToast('Gespeichert')
       } else {
         showToast('Gespeichert', 'Rückgängig', () => {
-          lifeOs.commit(current => ({
-            ...current,
-            captures: current.captures.filter(item => item.id !== captureId),
-          }))
+          lifeOs.commit(current => deleteLifeOsItem(current, 'captures', captureId))
           showToast('Capture entfernt')
         })
       }
@@ -3677,7 +3675,7 @@ function App() {
                   knowledge: current.knowledge.map(item => item.id === id ? { ...item, ...patch, updatedAt: nowIso() } : item),
                 }))
               }}
-              onDelete={id => lifeOs.commit(current => ({ ...current, knowledge: current.knowledge.filter(item => item.id !== id) }))}
+              onDelete={id => lifeOs.commit(current => deleteLifeOsItem(current, 'knowledge', id))}
               onPublished={drafts => {
                 let created = 0
                 lifeOs.commit(current => {
@@ -3780,7 +3778,7 @@ function App() {
                   decisions: current.decisions.map(item => item.id === id ? refreshDecisionStatus({ ...item, ...patch, updatedAt: nowIso() }, today) : item),
                 }))
               }}
-              onDelete={id => lifeOs.commit(current => ({ ...current, decisions: current.decisions.filter(item => item.id !== id) }))}
+              onDelete={id => lifeOs.commit(current => deleteLifeOsItem(current, 'decisions', id))}
             />
           )}
           {view === 'reviews' && (
