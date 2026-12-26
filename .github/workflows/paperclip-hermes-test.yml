@@ -24,6 +24,7 @@ jobs:
           OVH_PORT: ${{ vars.OVH_SSH_PORT || '22' }}
           SSH_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
           HOST_KEYS: ${{ secrets.OVH_KNOWN_HOSTS }}
+          MODEL_KEY: ${{ secrets.PAPERCLIP_DEEPINFRA_API_KEY }}
           DEPLOY_PATH: ${{ vars.OVH_DEPLOY_PATH || '/opt/lifeos' }}
         run: |
           set -euo pipefail
@@ -37,8 +38,9 @@ jobs:
           trap 'rm -rf -- "$sshdir"' EXIT
           printf '%s\n' "$SSH_KEY" > "$sshdir/key"
           printf '%s\n' "$HOST_KEYS" > "$sshdir/known_hosts"
-          unset SSH_KEY HOST_KEYS
-          tar -czf - -C infrastructure/paperclip hermes-test.py approval.pub.pem -C ../hermes hermes-reels-agent.json |
+          printf '%s' "$MODEL_KEY" > "$sshdir/model-key"
+          unset SSH_KEY HOST_KEYS MODEL_KEY
+          tar -czf - -C infrastructure/paperclip hermes-test.py approval.pub.pem -C ../hermes hermes-reels-agent.json -C "$sshdir" model-key |
             ssh -T -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$sshdir/known_hosts" -i "$sshdir/key" -p "$OVH_PORT" "$OVH_USER@$OVH_HOST" \
             "set -eu; umask 077; work=\$(mktemp -d); trap 'rm -rf -- \"\$work\"' EXIT; tar -xzf - -C \"\$work\"; LIFEOS_ENV='$DEPLOY_PATH/shared/.env' python3 \"\$work/hermes-test.py\" request </dev/null"
   run:
@@ -56,6 +58,7 @@ jobs:
           OVH_PORT: ${{ vars.OVH_SSH_PORT || '22' }}
           SSH_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
           HOST_KEYS: ${{ secrets.OVH_KNOWN_HOSTS }}
+          MODEL_KEY: ${{ secrets.PAPERCLIP_DEEPINFRA_API_KEY }}
           DEPLOY_PATH: ${{ vars.OVH_DEPLOY_PATH || '/opt/lifeos' }}
         run: |
           set -euo pipefail
@@ -69,7 +72,8 @@ jobs:
           trap 'rm -rf -- "$sshdir"' EXIT
           printf '%s\n' "$SSH_KEY" > "$sshdir/key"
           printf '%s\n' "$HOST_KEYS" > "$sshdir/known_hosts"
-          unset SSH_KEY HOST_KEYS
-          tar -czf - -C infrastructure/paperclip hermes-test.py approval.pub.pem -C ../hermes hermes-reels-agent.json |
+          printf '%s' "$MODEL_KEY" > "$sshdir/model-key"
+          unset SSH_KEY HOST_KEYS MODEL_KEY
+          tar -czf - -C infrastructure/paperclip hermes-test.py approval.pub.pem -C ../hermes hermes-reels-agent.json -C "$sshdir" model-key |
             ssh -T -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$sshdir/known_hosts" -i "$sshdir/key" -p "$OVH_PORT" "$OVH_USER@$OVH_HOST" \
             "set -eu; umask 077; work=\$(mktemp -d); trap 'rm -rf -- \"\$work\"' EXIT; tar -xzf - -C \"\$work\"; LIFEOS_ENV='$DEPLOY_PATH/shared/.env' python3 \"\$work/hermes-test.py\" run </dev/null"

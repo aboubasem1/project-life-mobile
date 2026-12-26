@@ -49,6 +49,9 @@ def rows(value, key):
 
 
 def model_key():
+    own = HERE / "model-key"  # GitHub secret PAPERCLIP_DEEPINFRA_API_KEY
+    if own.is_file() and own.read_text().strip():
+        return own.read_text().strip()
     for line in LIFEOS_ENV.read_text().splitlines():
         name, _, value = line.partition("=")
         if name.strip() == "DEEPINFRA_API_KEY" and value.strip().strip("\"'"):
