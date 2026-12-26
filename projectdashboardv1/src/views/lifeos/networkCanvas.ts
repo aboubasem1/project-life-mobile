@@ -14,7 +14,7 @@ type Point = { x: number; y: number; z: number }
 type Dot = Point & { node: NetworkNode; color: string; radius: number }
 const tau = Math.PI * 2
 
-export function mountNetwork(root: HTMLElement, graph: Network, open: (node: NetworkNode) => void, suggestions?: Suggestions) {
+export function mountNetwork(root: HTMLElement, graph: Network, open: (node: NetworkNode) => void, suggestions?: Suggestions, initialKey = '') {
   const events = new AbortController()
   const options = { signal: events.signal }
   const element = <K extends keyof HTMLElementTagNameMap>(tag: K, parent: HTMLElement, text = '') => {
@@ -324,6 +324,7 @@ export function mountNetwork(root: HTMLElement, graph: Network, open: (node: Net
   groups.addEventListener('change', () => { layout(); reset() },options)
   picker.addEventListener('change', () => select(graph.nodes.get(picker.value)),options)
   reset()
+  if (initialKey) select(graph.nodes.get(initialKey))
   resize.observe(canvas)
   return () => { pending?.abort(); events.abort(); resize.disconnect(); root.replaceChildren() }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { loadSyncCredentials } from '../../lib/deviceSync'
 import { buildNetwork, type NetworkInput, type NetworkNode } from '../../lib/lifeos/network'
 import { networkMatches, type MatchItem, type SemanticHit } from '../../lib/lifeos/networkMatches'
@@ -38,12 +38,19 @@ async function existingEmbeddings(item: MatchItem, signal: AbortSignal): Promise
 }
 
 export function KnowledgeNetwork({ items, projects, goals, decisions, relations, onOpen, onConnect }: Props) {
+  // The app projects these reference lists into fresh arrays on every render.
+  // Keep the canvas and any pending selection alive across unrelated updates.
+  const referenceData = JSON.stringify({ projects, goals, decisions })
+  const entities = useMemo(() => JSON.parse(referenceData) as Pick<NetworkInput, 'projects' | 'goals' | 'decisions'>, [referenceData])
   const root = useRef<HTMLDivElement>(null)
+  const restore = useRef('')
   const actions = useRef({ onOpen, onConnect })
   useEffect(() => { actions.current = { onOpen, onConnect } }, [onOpen,onConnect])
   useEffect(() => {
     if (!root.current) return
-    const graph = buildNetwork({ items, projects, goals, decisions, relations })
+    const graph = buildNetwork({ items, ...entities, relations })
+    const previous = restore.current
+    restore.current = ''
     return mountNetwork(root.current, graph, node => actions.current.onOpen(node), {
       async find(node, signal) {
         const item = items.find(row => row.id === node.id)
@@ -51,8 +58,11 @@ export function KnowledgeNetwork({ items, projects, goals, decisions, relations,
         const hits = await existingEmbeddings(item,signal)
         return signal.aborted ? [] : networkMatches(graph,items,item,hits)
       },
-      connect: (from,to) => actions.current.onConnect(from.id,to.id),
-    })
-  }, [items, projects, goals, decisions, relations])
+      connect: (from,to) => {
+        restore.current = from.key
+        actions.current.onConnect(from.id,to.id)
+      },
+    }, previous)
+  }, [items, entities, relations])
   return <div ref={root} className="knowledge-network" role="region" aria-label="Wissensnetz" />
 }
