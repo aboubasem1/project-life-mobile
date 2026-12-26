@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Search, X } from 'lucide-react'
-import { searchLifeOs, type LifeOsState, type SearchHit } from '../../lib/lifeos'
+import { searchLifeOs, type EntityKind, type LifeOsState, type SearchHit } from '../../lib/lifeos'
 import type { AppView } from '../../lib/routing'
 
 type Command = {
@@ -12,17 +12,30 @@ type Command = {
 }
 
 const COMMANDS: Command[] = [
-  { id: 'capture', title: 'Neu erfassen', hint: 'Capture', action: 'capture' },
+  { id: 'capture', title: 'Neu erfassen', hint: 'Aufgabe, Notiz oder Idee', action: 'capture' },
   { id: 'inbox', title: 'Eingang öffnen', hint: 'Organisieren', view: 'inbox' },
-  { id: 'knowledge', title: 'Wissen', hint: 'Knowledge', view: 'knowledge' },
-  { id: 'decisions', title: 'Entscheidungen', hint: 'Decision Journal', view: 'decisions' },
-  { id: 'reviews', title: 'Reviews', hint: 'Daily bis Yearly', view: 'reviews' },
+  { id: 'knowledge', title: 'Wissen', hint: 'Gespeichertes Wissen', view: 'knowledge' },
+  { id: 'decisions', title: 'Entscheidungen', hint: 'Entscheidungstagebuch', view: 'decisions' },
+  { id: 'reviews', title: 'Reviews', hint: 'Täglich bis jährlich', view: 'reviews' },
   { id: 'signals', title: 'Signale', hint: 'Messen', view: 'signals' },
   { id: 'insights', title: 'Insights', hint: 'Nur belegte Muster', view: 'insights' },
-  { id: 'integrations', title: 'Integrationen', hint: 'Agenten, Claude, ChatGPT, Connectoren', view: 'integrations' },
+  { id: 'integrations', title: 'Integrationen', hint: 'Agenten, Claude, ChatGPT, Verbindungen', view: 'integrations' },
   { id: 'labor', title: 'Lab / Daten', hint: 'Projekte, Ziele und Bestände', view: 'dashboardPlus' },
   { id: 'run', title: 'Generational Run', hint: 'Heute, Experimente, Review', view: 'run' },
 ]
+
+const KIND_LABELS: Record<EntityKind, string> = {
+  capture: 'Eingang',
+  task: 'Aufgabe',
+  project: 'Projekt',
+  goal: 'Ziel',
+  note: 'Notiz',
+  knowledge: 'Wissen',
+  decision: 'Entscheidung',
+  signal: 'Signal',
+  review: 'Review',
+  activity: 'Aktivität',
+}
 
 export function CommandPalette({
   state,
@@ -69,8 +82,7 @@ export function CommandPalette({
       <div className="modal modal--small lifeos-palette" role="dialog" aria-modal="true" aria-labelledby="palette-title">
         <div className="modal-header">
           <div>
-            <span className="eyebrow">Suche</span>
-            <h2 id="palette-title">Command</h2>
+            <h2 id="palette-title">Suche</h2>
           </div>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Schließen"><X size={18} /></button>
         </div>
@@ -119,7 +131,7 @@ export function CommandPalette({
               onClick={() => onOpenHit(hit)}
             >
               <strong>{hit.title}</strong>
-              <span>{hit.kind} · {hit.snippet}</span>
+              <span>{hit.snippet === KIND_LABELS[hit.kind] ? hit.snippet : `${KIND_LABELS[hit.kind]} · ${hit.snippet}`}</span>
             </button>
           ))}
         </div>
