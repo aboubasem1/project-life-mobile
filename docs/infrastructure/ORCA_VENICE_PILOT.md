@@ -23,3 +23,9 @@ Select the model ID from the first command and use OpenCode's installed major ve
 LifeOS Jo currently has a separate owner-approved paid-model cap and a free-only switch; this pilot does not alter either or silently route to Venice. A future UI selection must extend that existing budget and privacy gate, not bypass it.
 
 Sources: https://orca.dev/docs/remote-servers ; https://orca.dev/docs/agents/supported ; https://docs.venice.ai/guides/getting-started/openai-migration ; https://opencode.ai/docs/providers
+
+## Activation status
+- OVH isolated loopback Orca service verified in GitHub Actions run 51952306983.
+- Venice key validated: 149 text models; synthetic Mistral 5 Nano inference succeeded (1566 input, 28 output tokens). Key provisioned only in the isolated account's mode-0600 file, not in production env or source.
+- OpenCode 2.6.7 installed only for `lifeos-orca` (run 51956310089). Explicit entry point: `~/.local/bin/venice-opencode`; no automatic model switch or agent loop. The per-model output setting is not a hard spend cap. Do not run hands-off agents until account credits/provider budget, permission prompts and access scopes are reviewed.
+- Existing DeepInfra, Jo's free switch, and production containers are untouched. For LifeOS UI use, extend the shared paid budget and private-data policy before enabling Venice. The iPhone route still requires separate tailnet authorization.
