@@ -9,7 +9,7 @@
 # venice: connect OpenCode to Venice behind approvals, see install-opencode.sh. No model call.
 # project: give Orca its own copy of the public LifeOS repository. No GitHub access.
 # status: which agents are signed in and which connectors they see. No model call.
-# help:   installed agents and the balance of the Venice account. Sealed.
+# help:   where backups end up. Read only, sealed, no values.
 # login:  start both sign-ins in visible Orca terminals. Only the owner can approve them.
 # screen: read the open terminals once, for example a sign-in link. Sealed.
 # try:    small live test of both agents with the owner's subscriptions, see try-agents.sh.
@@ -160,12 +160,13 @@ status)
   echo "PHONES_PAIRED=$(as_orca "$bin" pair devices --json 2>/dev/null | field 'sum(x.get("scope") == "mobile" for x in d["result"]["devices"])')"
   echo "CONNECTIONS=$(ss -Htn state established "sport = :$port" | wc -l)" ;;
 help)
-  # Sealed. Installed agents and the balance of the Venice account. No model call, never the key.
+  # Sealed, read only: where backups end up. Names and sizes, never values.
   {
-    as_orca "$bin" agent installed 2>&1 || true
-    as_orca sh -c 'printf "Authorization: Bearer %s" "$(cat ~/.config/lifeos-venice/key)" | curl -sS --max-time 20 -H @- https://api.venice.ai/api/v1/api_keys/rate_limits' 2>&1 | python3 -c '
-import json, sys
-print(json.load(sys.stdin).get("data", {}).get("balances"))' || true
+    docker exec lifeos-backup-1 sh -c 'for v in R2_ENDPOINT R2_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do eval "x=\${$v:-}"; [ -n "$x" ] && echo "$v set" || echo "$v MISSING"; done; ls -lR /backups 2>/dev/null | tail -40' 2>&1 || true
+    docker logs --since 80h lifeos-backup-1 2>&1 | tail -8 || true
+    docker exec lifeos-api-1 sh -c 'for v in R2_ENDPOINT R2_ACCOUNT_ID R2_ACCESS_KEY_ID; do eval "x=\${$v:-}"; [ -n "$x" ] && echo "api $v set" || echo "api $v MISSING"; done' 2>&1 || true
+    docker inspect -f '{{range .Mounts}}{{.Type}} {{.Destination}}{{"\n"}}{{end}}' lifeos-backup-1 2>&1 || true
+    sudo -n sh -c 'ls -ld /opt/*/backups/* /opt/*/*/backups/* 2>/dev/null | tail -30; crontab -l 2>/dev/null | grep -c . ; ls /etc/cron.d; journalctl --disk-usage; du -xh --max-depth=1 /var/log | sort -rh | head -4' 2>&1 || true
   } | seal DISK ;;
 login)
   repo=/var/lib/lifeos-orca/projects/project-life-mobile
