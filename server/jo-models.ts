@@ -95,12 +95,16 @@ export async function assessQuestion(question: string, fetchImpl: typeof fetch =
   }
 }
 
-/* ---------- Free: OpenRouter, zero price and zero data retention only ---------- */
+/* ---------- Free: OpenRouter, zero price and no training on the data ---------- */
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1'
-const MAX_FREE_MODELS = 3
-type FreeEndpoint = { model: string; provider: string }
-let catalog: { endpoints: FreeEndpoint[]; until: number } | null = null
+const MAX_FREE_MODELS = 6
+/** Strict zero retention first, then general models that write good German. Others follow. */
+const PREFERRED_FREE = [
+  'z-ai/glm-5.3:free', 'google/gemma-4-31b-it:free', 'prime-intellect/intellect-4:free', 'google/gemma-4-26b-a4b-it:free',
+  'particle-ai/particle-1:free', 'nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3.5-lightning:free',
+]
+let catalog: { ids: string[]; until: number } | null = null
 let freeLocked = false
 
 export function resetFreeState(): void {
@@ -112,39 +116,36 @@ export function freeConfigured(): boolean {
   return Boolean(env('OPENROUTER_API_KEY')) && !freeLocked
 }
 
-/**
- * Each row is one model at one provider. The request flag `zdr` also admits endpoints with
- * "safety retention" unless the account forbids it, so the strict choice is made here.
- */
-function strictFreeEndpoint(raw: unknown): FreeEndpoint | null {
+function isFreeTextModel(raw: unknown): boolean {
   const row = record(raw)
   const { discount: _discount, ...prices } = record(row.pricing)
+  const modalities = record(row.architecture).output_modalities
   const parameters = Array.isArray(row.supported_parameters) ? row.supported_parameters : []
-  const usable = typeof row.model_id === 'string'
-    && typeof row.tag === 'string'
-    && row.safety_retention === false
+  return typeof row.id === 'string'
     && 'prompt' in prices && 'completion' in prices
     && Object.values(prices).every(price => Number(price) === 0)
     && Number(row.context_length) >= 16_000
-    && Number(row.status ?? 0) >= 0
+    && Array.isArray(modalities) && modalities.length === 1 && modalities[0] === 'text'
     && ['max_tokens', 'temperature'].every(name => parameters.includes(name))
-  return usable ? { model: String(row.model_id), provider: String(row.tag) } : null
 }
 
-async function freeEndpoints(fetchImpl: typeof fetch): Promise<FreeEndpoint[]> {
-  if (catalog && catalog.until > Date.now()) return catalog.endpoints
-  const { status, payload } = await request(`${OPENROUTER_URL}/endpoints/zdr`, {
+/**
+ * `zdr=true` lists models without routine storage and models with "safety retention": the provider may
+ * keep text to detect abuse, but not train on it. The owner allowed the second group on 2026-12-26.
+ */
+async function freeModels(fetchImpl: typeof fetch): Promise<string[]> {
+  if (catalog && catalog.until > Date.now()) return catalog.ids
+  const { status, payload } = await request(`${OPENROUTER_URL}/models?zdr=true`, {
     headers: { Authorization: `Bearer ${env('OPENROUTER_API_KEY')}` },
   }, 10_000, fetchImpl)
   if (status !== 200) throw new SyncHttpError(502, 'Die Liste der Gratis-Modelle ist nicht erreichbar.')
-  const available = (Array.isArray(payload.data) ? payload.data : []).map(strictFreeEndpoint).filter(item => item !== null)
-  // JO_FREE_MODELS sets the order. It cannot add a model that costs money or keeps data.
-  const wanted = env('JO_FREE_MODELS').split(',').map(id => id.trim()).filter(Boolean)
-  const rank = (item: FreeEndpoint) => wanted.includes(item.model) ? wanted.indexOf(item.model) : wanted.length
-  const endpoints = available.sort((left, right) => rank(left) - rank(right)).slice(0, MAX_FREE_MODELS)
-  if (!endpoints.length) throw new SyncHttpError(503, 'Zurzeit gibt es kein passendes Gratis-Modell ohne Datenspeicherung.')
-  catalog = { endpoints, until: Date.now() + 3_600_000 }
-  return endpoints
+  const available = (Array.isArray(payload.data) ? payload.data : []).filter(isFreeTextModel).map(row => String(record(row).id))
+  // JO_FREE_MODELS sets the order. It cannot add a model that costs money or trains on data.
+  const wanted = [...env('JO_FREE_MODELS').split(',').map(id => id.trim()), ...PREFERRED_FREE].filter(id => available.includes(id))
+  const ids = [...new Set([...wanted, ...available])].slice(0, MAX_FREE_MODELS)
+  if (!ids.length) throw new SyncHttpError(503, 'Zurzeit gibt es kein passendes Gratis-Modell.')
+  catalog = { ids, until: Date.now() + 3_600_000 }
+  return ids
 }
 
 /** Says who refused, because the remedies differ. Only fixed codes are shown, never provider text. */
@@ -159,18 +160,16 @@ function freeRefusal(status: number, payload: Record<string, unknown>): string {
   return `Das Gratis-Modell hat keine Antwort geliefert.${suffix}`
 }
 
-async function askFreeEndpoint(endpoint: FreeEndpoint, messages: JoMessage[], fetchImpl: typeof fetch): Promise<{ content: string; model: string }> {
+async function askFreeModel(model: string, messages: JoMessage[], fetchImpl: typeof fetch): Promise<{ content: string; model: string }> {
   const { status, payload } = await request(`${OPENROUTER_URL}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env('OPENROUTER_API_KEY')}` },
     body: JSON.stringify({
-      model: endpoint.model,
+      model,
       messages,
       max_tokens: 4_000,
       reasoning: { effort: 'low' },
       provider: {
-        only: [endpoint.provider],
-        allow_fallbacks: false,
         data_collection: 'deny',
         zdr: true,
         max_price: { prompt: 0, completion: 0, request: 0 },
@@ -183,23 +182,27 @@ async function askFreeEndpoint(endpoint: FreeEndpoint, messages: JoMessage[], fe
   }
   if (status === 404) {
     catalog = null
-    throw new SyncHttpError(503, 'Zurzeit gibt es kein passendes Gratis-Modell ohne Datenspeicherung.')
+    throw new SyncHttpError(503, 'Zurzeit gibt es kein passendes Gratis-Modell.')
   }
   const content = contentOf(payload)
   if (status !== 200) throw new SyncHttpError(status === 429 ? 429 : 502, freeRefusal(status, payload))
   // Some providers report their refusal inside a successful response.
   if (!content) throw new SyncHttpError(502, freeRefusal(Number(record(payload.error).code) || 200, payload))
-  return { content, model: typeof payload.model === 'string' ? payload.model : endpoint.model }
+  return { content, model: typeof payload.model === 'string' ? payload.model : model }
 }
 
 export async function askFree(messages: JoMessage[], fetchImpl: typeof fetch = fetch): Promise<{ content: string; model: string }> {
   if (!freeConfigured()) throw new SyncHttpError(503, 'Kein Gratis-Modell eingerichtet.')
   let failure: unknown
-  for (const endpoint of await freeEndpoints(fetchImpl)) {
+  const started = Date.now()
+  for (const model of [...await freeModels(fetchImpl)]) {
+    if (Date.now() - started > 30_000) break
     try {
-      return await askFreeEndpoint(endpoint, messages, fetchImpl)
+      return await askFreeModel(model, messages, fetchImpl)
     } catch (error) {
       failure = error
+      // Ask a busy model last until the list is loaded again.
+      if (catalog) catalog.ids = [...catalog.ids.filter(id => id !== model), model]
       // After a timeout the user has waited long enough. A reported cost locks the route.
       if (freeLocked || (error instanceof SyncHttpError && error.status === 504)) break
     }
