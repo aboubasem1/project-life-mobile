@@ -1,4 +1,4 @@
-// Checks Jo Chat and the agent access on the running server after a deployment. Runs inside the api container:
+// Checks YO Chat and the agent access on the running server after a deployment. Runs inside the api container:
 //   docker compose exec -T api node --input-type=module - < infrastructure/scripts/jo-check.mjs
 // It uses a throwaway room with invented entries, never confirms a paid answer and deletes the room at the end.
 // Exit code 1 means a protection rule is broken. An unavailable free model is only a warning.
@@ -60,7 +60,7 @@ try {
   const free = await ask('Was steht im Testkonzept Lagerraum?')
   expect('shareable entry is found', free?.private === false && free.sources?.[0]?.id === 'work')
   if (free?.route === 'free') console.log(`ok     free model answers: ${free.model}`)
-  else console.log(`::warning title=Jo Chat::Free model gives no answer. ${free?.notice ?? ''}`)
+  else console.log(`::warning title=YO Chat::Free model gives no answer. ${free?.notice ?? ''}`)
   const end = await call('GET', '')
   expect('nothing was paid', end.body.turns?.length === 3 && end.body.turns.every(turn => turn.costEur === 0 && turn.route !== 'paid'))
 

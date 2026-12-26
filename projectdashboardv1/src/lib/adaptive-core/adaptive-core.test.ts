@@ -169,7 +169,7 @@ describe('apply + undo + history', () => {
   })
 })
 
-describe('Jo CHANGE routing', () => {
+describe('YO CHANGE routing', () => {
   it('routes energy NOW request as CHANGE', () => {
     const classification = classifyJoIntent(
       'Energy only belongs in Morning and Evening Gate. Remove it from NOW.',
@@ -190,7 +190,7 @@ describe('Jo CHANGE routing', () => {
     }
   })
 
-  it('keeps metric logs as CAPTURE — does not hijack Jo', () => {
+  it('keeps metric logs as CAPTURE — does not hijack YO', () => {
     const samples = [
       'energy low',
       'Energie hoch',

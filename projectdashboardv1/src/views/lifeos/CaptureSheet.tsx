@@ -367,7 +367,7 @@ export function CaptureSheet({
       return
     }
     if (offline) {
-      setError('Offline — Jo speichert lokal ohne Cloud-Einordnung.')
+      setError('Offline — YO speichert lokal ohne Cloud-Einordnung.')
       await commit({ classifyAs: target === 'inbox' ? (initialClassifyAs ?? 'inbox') : target })
       return
     }
@@ -704,7 +704,7 @@ export function CaptureSheet({
           onOpenSource={onOpenSource}
           onClose={onClose}
           onMemo={turn => {
-            // Imported text goes to the inbox as it is. Jo must not read it as a command or a question.
+            // Imported text goes to the inbox as it is. YO must not read it as a command or a question.
             setRaw(memoText(turn))
             setDocumentText(true)
             setPreview(undefined)
@@ -745,8 +745,8 @@ export function CaptureSheet({
             <span className="capture-sheet__chrome-spacer" />
           )}
           {step === 'input' && captureMode === 'default' && !initialClassifyAs ? <><h2 id={titleId} className="sr-only">Erfassen</h2>{tabs}</> : <p id={titleId} className="capture-sheet__eyebrow">
-            {step === 'recording' && 'Jo hört zu'}
-            {step === 'processing' && 'Jo ordnet ein'}
+            {step === 'recording' && 'YO hört zu'}
+            {step === 'processing' && 'YO ordnet ein'}
             {step === 'suggest' && 'Vorschlag'}
             {(step === 'adjust-type' || step === 'adjust-when' || step === 'adjust-where') && 'Anpassen'}
             {step === 'adjust-details' && 'Details'}
@@ -812,7 +812,7 @@ export function CaptureSheet({
           {step === 'processing' && (
             <div className="capture-sheet__status" role="status">
               <Sparkles size={18} className="capture-sheet__spin" />
-              <span>Jo liest mit…</span>
+              <span>YO liest mit…</span>
             </div>
           )}
 
@@ -968,7 +968,7 @@ export function CaptureSheet({
 
         {error && <p className="capture-sheet__error" role="alert">{error}</p>}
         {offline && step === 'input' && (
-          <p className="capture-sheet__hint">Offline — Speichern möglich, Jo-Einordnung später.</p>
+          <p className="capture-sheet__hint">Offline — Speichern möglich, YO-Einordnung später.</p>
         )}
 
         {step !== 'recording' && step !== 'saved' && (

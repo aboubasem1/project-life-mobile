@@ -20,7 +20,7 @@ const knowledge = [
   { id: 'sleep', title: 'Schlafprotokoll', summary: 'GEHEIMWERT', lifeArea: 'health', updatedAt: '2026-12-26T00:00:00Z' },
 ]
 
-describe.skipIf(!url)('Jo chat', () => {
+describe.skipIf(!url)('YO chat', () => {
   let roomId = ''
   let calls: Array<{ url: string; body: string }> = []
   let fail: string[] = []
@@ -193,7 +193,7 @@ describe.skipIf(!url)('Jo chat', () => {
     expect((await ask('Was steht im Schlafprotokoll?')).body.turns.at(-1)).toMatchObject({ route: 'sources', private: true })
     expect(paidCalls()).toBe(1)
   })
-  it('never spends more than the monthly limit for Jo, even in parallel', async () => {
+  it('never spends more than the monthly limit for YO, even in parallel', async () => {
     fail = ['openrouter.ai/api/v1/chat']
     await call('PUT', '/settings', { freeOnly: false })
     const { body } = await ask('Was ist das Kühlkonzept?')

@@ -58,7 +58,7 @@ function decide(text: string) {
   })
 }
 
-describe('Jo AI pen — adversarial decide/apply', () => {
+describe('YO AI pen — adversarial decide/apply', () => {
   it.each(ADVERSARIAL.filter(text => text.trim() && text !== '?' && text !== '??'))(
     'does not crash decide/apply for: %s',
     (text) => {
@@ -133,7 +133,7 @@ describe('Jo AI pen — adversarial decide/apply', () => {
   })
 })
 
-describe('Jo AI pen — transcription hardening', () => {
+describe('YO AI pen — transcription hardening', () => {
   it('rejects missing audioRef', async () => {
     await expect(transcribeCaptureAudio({})).rejects.toBeInstanceOf(TranscriptionError)
   })
@@ -259,7 +259,7 @@ describe('Jo AI pen — transcription hardening', () => {
   })
 })
 
-describe('Jo AI pen — idempotent confirm apply', () => {
+describe('YO AI pen — idempotent confirm apply', () => {
   it('second confirm of same batch does not duplicate focus todos when keys remembered', () => {
     const batch = decide('Milch kaufen')
     const first = applyDecisionBatch({

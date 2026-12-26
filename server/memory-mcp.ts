@@ -52,7 +52,7 @@ async function authenticate(request: Request): Promise<AgentRow | undefined> {
   return result.rows[0]
 }
 
-/** Same privacy rule as Jo Chat. An entry the agent may not see is treated as if it did not exist. */
+/** Same privacy rule as YO Chat. An entry the agent may not see is treated as if it did not exist. */
 export function visibleTo(agent: Pick<AgentRow, 'allow_private' | 'areas'>, docs: KnowledgeDoc[]): KnowledgeDoc[] {
   return docs.filter(doc => (agent.allow_private || !isPrivateDoc(doc)) && (!agent.areas || (!!doc.lifeArea && agent.areas.includes(doc.lifeArea))))
 }

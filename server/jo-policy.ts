@@ -1,7 +1,7 @@
 import { normalizeToken, normalizeTopic, rankKnowledge, type KnowledgeDoc } from '../projectdashboardv1/src/lib/lifeos/knowledgeRank.js'
 
 /**
- * Fixed privacy rules for Jo Chat. They run before Jev and no model can lift them.
+ * Fixed privacy rules for YO Chat. They run before Jev and no model can lift them.
  * When unsure, the answer is "private".
  */
 

@@ -14,6 +14,6 @@ describe('jo chat labels', () => {
     expect(formatEur(0.0123).replace(/\s/g, ' ')).toBe('0,01 €')
   })
   it('keeps the origin in a memo', () => {
-    expect(memoText(turn)).toBe('Frage an Jo: Wie lange?\n\nSechs Stunden [1]\n\nQuellen:\n[1] Kühlkonzept\n\nAntwort von: m:free')
+    expect(memoText(turn)).toBe('Frage an YO: Wie lange?\n\nSechs Stunden [1]\n\nQuellen:\n[1] Kühlkonzept\n\nAntwort von: m:free')
   })
 })

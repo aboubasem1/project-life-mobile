@@ -34,7 +34,7 @@ export function tryOpenSystemChange(
   if (!flags.adaptiveCore || !flags.joSystemChange) return null
 
   const result = orchestrateJoRequest({ text, settings })
-  adaptiveLog('info', 'intent', 'Jo classified', {
+  adaptiveLog('info', 'intent', 'YO classified', {
     route: result.route,
     confidence: result.classification.confidence,
   })

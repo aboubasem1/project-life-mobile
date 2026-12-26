@@ -332,7 +332,7 @@ export function createChatGptService(options: { dir: string; fetchImpl?: typeof 
         return run()
       }
     },
-    /** Keeps the 30-day session alive when Jo is not used for weeks. Sends no question. */
+    /** Keeps the 30-day session alive when YO is not used for weeks. Sends no question. */
     async renew(): Promise<void> {
       const stored = await load()
       if (stored.room && stored.active && stored.accounts[stored.active]?.refreshToken) await freshAccount(stored.room, undefined, RENEW_AFTER_MS)

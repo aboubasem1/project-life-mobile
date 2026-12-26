@@ -6,7 +6,7 @@ const docs = Array.from({ length: 45 }, (_, i) => ({
   tags: i === 44 ? ['Labor', '#CoolPod'] : [], source: '', updatedAt: '2026-12-24',
 }))
 
-test('library retains matches past page one while Jo stays bounded', () => {
+test('library retains matches past page one while YO stays bounded', () => {
   expect(rankKnowledge(docs, 'Resin')).toHaveLength(20)
   expect(searchLibrary(docs, 'Resin')).toHaveLength(45)
   expect(searchLibrary(docs, 'resin #labor')).toEqual([docs[44]])

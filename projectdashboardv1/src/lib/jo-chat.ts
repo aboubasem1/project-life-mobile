@@ -50,7 +50,7 @@ async function call(path: string, method = 'GET', body?: unknown): Promise<JoSta
   }
   const payload = await response.json().catch(() => null) as (JoState & { error?: string }) | null
   if (!response.ok || !payload || !Array.isArray(payload.turns)) {
-    throw new Error(payload?.error || `Jo ist gerade nicht erreichbar (${response.status}).`)
+    throw new Error(payload?.error || `YO ist gerade nicht erreichbar (${response.status}).`)
   }
   return payload
 }
@@ -81,6 +81,6 @@ export function routeLabel(turn: JoTurn): string {
 /** Text for the normal capture flow. Nothing is saved before the user confirms it there. */
 export function memoText(turn: JoTurn): string {
   const sources = turn.sources.map((source, index) => `[${index + 1}] ${source.title}`).join('\n')
-  return [`Frage an Jo: ${turn.question}`, turn.answer, sources && `Quellen:\n${sources}`, `Antwort von: ${turn.model ?? 'Jo'}`]
+  return [`Frage an YO: ${turn.question}`, turn.answer, sources && `Quellen:\n${sources}`, `Antwort von: ${turn.model ?? 'YO'}`]
     .filter(Boolean).join('\n\n')
 }
