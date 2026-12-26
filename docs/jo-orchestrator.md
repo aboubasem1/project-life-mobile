@@ -59,3 +59,21 @@ Claude, ChatGPT und eigene Agenten lesen das LifeOS-Wissen und schlagen Neues vo
 - Vorhandene Erinnerungen lassen sich als Text einfügen und werden ebenfalls Vorschläge.
 - Datenbanktests: `JO_TEST_DATABASE_URL=postgres://… npx vitest run ../server/agents.test.ts`. Nach jedem Deployment prüft `jo-check.mjs` die Zugriffsregeln am laufenden Server.
 - Noch offen: LifeOS holt Ergebnisse aus Paperclip nicht selbst ab. Der Hermes-Agent ist pausiert.
+
+## ChatGPT-Abo in Jo (Stufe 3)
+
+Jo nutzt das ChatGPT-Abo (Plus oder Pro) des Inhabers über „Sign in with ChatGPT“. Verwaltung unter „Einstellungen → Integrationen → ChatGPT-Abo“.
+
+| Frage | Weg |
+|---|---|
+| Schwierig (Jev: `hard`) | Abo, dann Gratis-Modell, dann bezahlt (nur wenn „Kostenlos“ aus ist) |
+| Andere, nicht privat | Gratis-Modell, dann Abo, dann bezahlt (nur wenn „Kostenlos“ aus ist) |
+| Privat | Nur Fundstellen. Nach einmaliger Zustimmung das Abo, nie ein anderer Anbieter |
+
+- Der Container `chatgpt` (`server/chatgpt-http.ts`, `server/chatgpt-service.ts`) hält die Anmeldung im Volume `chatgpt_data`. Er hat keinen öffentlichen Port, keinen Zugang zur Datenbank und keine Schlüssel. Das Volume ist absichtlich in keiner Sicherung: Nach einem Verlust genügt eine neue Anmeldung.
+- Die Anmeldung läuft einmal auf einem Computer mit `chatgpt-login.mjs` und einem 15 Minuten gültigen Code. Das Programm verschlüsselt das Ergebnis für den Dienst. Die LifeOS-API leitet es nur weiter und kann es nicht lesen.
+- Ein Server gehört zu einem LifeOS-Raum. Der erste verbundene Raum behält das Abo, bis er es trennt. Andere Räume erreichen es nicht. OpenAI verbietet, ein Abo für andere zu nutzen.
+- Bei erreichtem Limit pausiert Jo 15 Minuten. LifeOS wechselt nicht selbst auf Credits. Ob ChatGPT nach dem Limit Credits verwendet, stellt der Inhaber unter https://chatgpt.com/settings/usage ein.
+- Modell: das erste, das OpenAI für das Konto anbietet. `CHATGPT_MODEL` in der geschützten Server-Umgebung wählt ein anderes aus derselben Liste.
+- Grundlagen: https://developers.openai.com/siwc/token-sharing-open-source und https://openai.com/policies/sign-in-with-chatgpt-terms/
+- Trennen beendet die Sitzung bei OpenAI, löscht die Zugangsdaten und nimmt die Zustimmung für Privates zurück.

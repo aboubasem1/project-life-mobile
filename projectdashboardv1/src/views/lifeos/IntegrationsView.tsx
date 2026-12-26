@@ -11,6 +11,7 @@ import {
 } from '../../lib/lifeos'
 import { Field, LifeOsEmpty, LifeOsPage } from './lifeosUi'
 import { AgentAccess } from './AgentAccess'
+import { ChatGptAccess } from './ChatGptAccess'
 
 const EVENT_OPTIONS: DomainEventType[] = [
   'task.completed',
@@ -50,6 +51,7 @@ export function IntegrationsView({
 
   return (
     <LifeOsPage eyebrow="Einstellungen" title="Integrationen">
+      <ChatGptAccess />
       <AgentAccess />
       <AvenkinAccess />
       <section className="card">

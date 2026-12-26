@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "build:server": "../node_modules/.bin/esbuild ../server/http.ts --bundle --platform=node --format=esm --target=node22 --outfile=../dist-server/server.mjs --packages=external",
+    "build:server": "../node_modules/.bin/esbuild server=../server/http.ts chatgpt=../server/chatgpt-http.ts --bundle --platform=node --format=esm --target=node22 --outdir=../dist-server --out-extension:.js=.mjs --packages=external",
     "typecheck": "tsc -b && tsc -p tsconfig.server.json",
     "test": "vitest run",
     "lint": "eslint .",

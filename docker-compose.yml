@@ -86,6 +86,7 @@ services:
       AI_EMBEDDINGS_ENABLED: ${AI_EMBEDDINGS_ENABLED:-false}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       JO_FREE_MODELS: ${JO_FREE_MODELS:-}
+      CHATGPT_SERVICE_URL: http://chatgpt:3200
       JEV_API_KEY: ${JEV_API_KEY:-}
       TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
       JEV_API_URL: ${JEV_API_URL:-}
@@ -112,8 +113,35 @@ services:
       start_period: 10s
     networks:
       - internal
+      - chatgpt
     volumes:
       - object_data:/data/object-storage
+
+  # Holds the owner's ChatGPT sign-in. No public port, no database access, no API keys. Its volume is in no backup.
+  chatgpt:
+    image: lifeos-api:${LIFEOS_IMAGE_TAG:-local}
+    command: ["node", "chatgpt.mjs"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    environment:
+      NODE_ENV: production
+      PORT: 3200
+      CHATGPT_MODEL: ${CHATGPT_MODEL:-}
+    depends_on:
+      - api
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3200/health',{method:'POST'}).then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - chatgpt
+    volumes:
+      - chatgpt_data:/data/chatgpt
 
   web:
     image: lifeos-web:${LIFEOS_IMAGE_TAG:-local}
@@ -180,8 +208,11 @@ volumes:
   caddy_data:
   caddy_config:
   object_data:
+  chatgpt_data:
   backup_data:
 
 networks:
   internal:
+    driver: bridge
+  chatgpt:
     driver: bridge

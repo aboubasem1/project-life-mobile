@@ -48,6 +48,15 @@ jobs:
           docker build --target api --tag lifeos-api:verify .
           docker build --target web --tag lifeos-web:verify .
           docker build --target backup --tag lifeos-backup:verify .
+      - name: Verify that the ChatGPT service starts with a new volume and locked-down rights
+        run: |
+          docker run --detach --name chatgpt-verify --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+            --volume chatgpt-verify:/data/chatgpt lifeos-api:verify node chatgpt.mjs
+          sleep 4
+          docker exec chatgpt-verify node -e "
+            fetch('http://127.0.0.1:3200/status', { method: 'POST', body: '{\"room\":\"check\"}' })
+              .then(r => r.json()).then(s => { if (s.connected !== false) process.exit(1) }).catch(() => process.exit(1))"
+          docker rm --force --volumes chatgpt-verify && docker volume rm chatgpt-verify
       - name: Verify Creative Studio FFmpeg filters in the API image
         run: |
           docker run --rm --network none --entrypoint sh lifeos-api:verify -ec '

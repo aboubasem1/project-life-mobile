@@ -34,7 +34,10 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev \
   && npm cache clean --force
 
-COPY --from=build /src/dist-server/server.mjs ./server.mjs
+COPY --from=build /src/dist-server/server.mjs /src/dist-server/chatgpt.mjs ./
+
+# A new volume takes over this owner, so the ChatGPT service can write without root.
+RUN mkdir -p -m 0700 /data/chatgpt && chown node:node /data/chatgpt
 
 USER node
 EXPOSE 3000

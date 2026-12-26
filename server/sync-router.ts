@@ -20,7 +20,8 @@ import { handleStorageRequest } from './storage-api.js'
 import { handleReelRequest } from './reel-api.js'
 import { searchRoomKnowledge } from './knowledge-index.js'
 import { handleKnowledgeQuizRequest } from './knowledge-quiz.js'
-import { handleJoChatRequest } from './jo-chat.js'
+import { authorizeDevice, handleJoChatRequest } from './jo-chat.js'
+import { handleChatGptLogin, handleChatGptOwner } from './chatgpt-client.js'
 import { handleAgentAccess } from './agent-access.js'
 import { handleAgentOAuth, isAgentOAuthPath } from './agent-oauth.js'
 import { handleMemoryMcp } from './memory-mcp.js'
@@ -45,6 +46,12 @@ export async function handleSyncRequest(request: Request): Promise<Response> {
     if (pathname === '/api/integrations/avenkin/mcp') return await handleAvenkin(request)
 
     if (pathname === '/api/jo' || pathname.startsWith('/api/jo/')) return await handleJoChatRequest(request)
+
+    if (pathname.startsWith('/api/chatgpt/login/')) return await handleChatGptLogin(request)
+    if (pathname === '/api/chatgpt' || pathname.startsWith('/api/chatgpt/')) {
+      const room = await authorizeDevice(request)
+      return await handleChatGptOwner(room.roomId, pathname, request.method, request) ?? syncJson({ error: 'Not found' }, 404)
+    }
 
     if (pathname.endsWith('/api/health/live') && (request.method === 'GET' || request.method === 'HEAD')) {
       return syncJson({ service: 'life-os', status: 'ok', ok: true })

@@ -307,7 +307,7 @@ export async function ensureDatabaseSchema(): Promise<void> {
       question text NOT NULL,
       answer text NOT NULL DEFAULT '',
       status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done')),
-      route text NOT NULL DEFAULT 'sources' CHECK (route IN ('sources', 'free', 'paid')),
+      route text NOT NULL DEFAULT 'sources' CHECK (route IN ('sources', 'free', 'subscription', 'paid')),
       model text,
       cost_eur numeric(12,6) NOT NULL DEFAULT 0,
       private boolean NOT NULL DEFAULT true,
@@ -317,6 +317,9 @@ export async function ensureDatabaseSchema(): Promise<void> {
     );
 
     ALTER TABLE lifeos_jo_turns ADD COLUMN IF NOT EXISTS inherited boolean NOT NULL DEFAULT false;
+    ALTER TABLE lifeos_jo_settings ADD COLUMN IF NOT EXISTS subscription_private boolean NOT NULL DEFAULT false;
+    ALTER TABLE lifeos_jo_turns DROP CONSTRAINT IF EXISTS lifeos_jo_turns_route_check;
+    ALTER TABLE lifeos_jo_turns ADD CONSTRAINT lifeos_jo_turns_route_check CHECK (route IN ('sources', 'free', 'subscription', 'paid'));
 
     CREATE INDEX IF NOT EXISTS lifeos_jo_turns_room_created_idx
       ON lifeos_jo_turns (room_id, created_at DESC);
