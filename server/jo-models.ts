@@ -99,7 +99,8 @@ export async function assessQuestion(question: string, fetchImpl: typeof fetch =
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1'
 const MAX_FREE_MODELS = 3
-let catalog: { ids: string[]; until: number } | null = null
+type FreeEndpoint = { model: string; provider: string }
+let catalog: { endpoints: FreeEndpoint[]; until: number } | null = null
 let freeLocked = false
 
 export function resetFreeState(): void {
@@ -111,44 +112,57 @@ export function freeConfigured(): boolean {
   return Boolean(env('OPENROUTER_API_KEY')) && !freeLocked
 }
 
-function isFreeTextModel(raw: unknown): boolean {
+/**
+ * Each row is one model at one provider. The request flag `zdr` also admits endpoints with
+ * "safety retention" unless the account forbids it, so the strict choice is made here.
+ */
+function strictFreeEndpoint(raw: unknown): FreeEndpoint | null {
   const row = record(raw)
-  const pricing = record(row.pricing)
-  const modalities = record(row.architecture).output_modalities
-  return typeof row.id === 'string'
-    && Number(pricing.prompt ?? NaN) === 0
-    && Number(pricing.completion ?? NaN) === 0
-    && Number(pricing.request ?? 0) === 0
+  const { discount: _discount, ...prices } = record(row.pricing)
+  const parameters = Array.isArray(row.supported_parameters) ? row.supported_parameters : []
+  const usable = typeof row.model_id === 'string'
+    && typeof row.tag === 'string'
+    && row.safety_retention === false
+    && 'prompt' in prices && 'completion' in prices
+    && Object.values(prices).every(price => Number(price) === 0)
     && Number(row.context_length) >= 16_000
-    && Array.isArray(modalities) && modalities.length === 1 && modalities[0] === 'text'
+    && Number(row.status ?? 0) >= 0
+    && ['max_tokens', 'temperature'].every(name => parameters.includes(name))
+  return usable ? { model: String(row.model_id), provider: String(row.tag) } : null
 }
 
-async function freeModels(fetchImpl: typeof fetch): Promise<string[]> {
-  if (catalog && catalog.until > Date.now()) return catalog.ids
-  const { status, payload } = await request(`${OPENROUTER_URL}/models?zdr=true`, {
+async function freeEndpoints(fetchImpl: typeof fetch): Promise<FreeEndpoint[]> {
+  if (catalog && catalog.until > Date.now()) return catalog.endpoints
+  const { status, payload } = await request(`${OPENROUTER_URL}/endpoints/zdr`, {
     headers: { Authorization: `Bearer ${env('OPENROUTER_API_KEY')}` },
   }, 10_000, fetchImpl)
   if (status !== 200) throw new SyncHttpError(502, 'Die Liste der Gratis-Modelle ist nicht erreichbar.')
-  const available = (Array.isArray(payload.data) ? payload.data : []).filter(isFreeTextModel).map(row => String(record(row).id))
+  const available = (Array.isArray(payload.data) ? payload.data : []).map(strictFreeEndpoint).filter(item => item !== null)
   // JO_FREE_MODELS sets the order. It cannot add a model that costs money or keeps data.
-  const preferred = env('JO_FREE_MODELS').split(',').map(id => id.trim()).filter(id => available.includes(id))
-  const ids = [...new Set([...preferred, ...available])].slice(0, MAX_FREE_MODELS)
-  if (!ids.length) throw new SyncHttpError(503, 'Zurzeit gibt es kein passendes Gratis-Modell ohne Datenspeicherung.')
-  catalog = { ids, until: Date.now() + 3_600_000 }
-  return ids
+  const wanted = env('JO_FREE_MODELS').split(',').map(id => id.trim()).filter(Boolean)
+  const rank = (item: FreeEndpoint) => wanted.includes(item.model) ? wanted.indexOf(item.model) : wanted.length
+  const endpoints = available.sort((left, right) => rank(left) - rank(right)).slice(0, MAX_FREE_MODELS)
+  if (!endpoints.length) throw new SyncHttpError(503, 'Zurzeit gibt es kein passendes Gratis-Modell ohne Datenspeicherung.')
+  catalog = { endpoints, until: Date.now() + 3_600_000 }
+  return endpoints
 }
 
-export async function askFree(messages: JoMessage[], fetchImpl: typeof fetch = fetch): Promise<{ content: string; model: string }> {
-  if (!freeConfigured()) throw new SyncHttpError(503, 'Kein Gratis-Modell eingerichtet.')
-  const models = await freeModels(fetchImpl)
+async function askFreeEndpoint(endpoint: FreeEndpoint, messages: JoMessage[], fetchImpl: typeof fetch): Promise<{ content: string; model: string }> {
   const { status, payload } = await request(`${OPENROUTER_URL}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env('OPENROUTER_API_KEY')}` },
     body: JSON.stringify({
-      models,
+      model: endpoint.model,
       messages,
-      max_tokens: 2_000,
-      provider: { data_collection: 'deny', zdr: true, max_price: { prompt: 0, completion: 0, request: 0 } },
+      max_tokens: 4_000,
+      reasoning: { effort: 'low' },
+      provider: {
+        only: [endpoint.provider],
+        allow_fallbacks: false,
+        data_collection: 'deny',
+        zdr: true,
+        max_price: { prompt: 0, completion: 0, request: 0 },
+      },
     }),
   }, 60_000, fetchImpl)
   if (Number(record(payload.usage).cost ?? 0) > 0) {
@@ -162,7 +176,22 @@ export async function askFree(messages: JoMessage[], fetchImpl: typeof fetch = f
   }
   const content = contentOf(payload)
   if (status !== 200 || !content) throw new SyncHttpError(502, 'Das Gratis-Modell hat keine Antwort geliefert.')
-  return { content, model: typeof payload.model === 'string' ? payload.model : models[0] }
+  return { content, model: typeof payload.model === 'string' ? payload.model : endpoint.model }
+}
+
+export async function askFree(messages: JoMessage[], fetchImpl: typeof fetch = fetch): Promise<{ content: string; model: string }> {
+  if (!freeConfigured()) throw new SyncHttpError(503, 'Kein Gratis-Modell eingerichtet.')
+  let failure: unknown
+  for (const endpoint of await freeEndpoints(fetchImpl)) {
+    try {
+      return await askFreeEndpoint(endpoint, messages, fetchImpl)
+    } catch (error) {
+      failure = error
+      // After a timeout the user has waited long enough. A reported cost locks the route.
+      if (freeLocked || (error instanceof SyncHttpError && error.status === 504)) break
+    }
+  }
+  throw failure
 }
 
 /* ---------- Paid: only after a confirmation, always inside the monthly budget ---------- */

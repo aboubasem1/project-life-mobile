@@ -13,8 +13,8 @@ import { askFree, askPaid, assessQuestion, freeConfigured, paidCeilingEur, paidC
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status })
 const messages = [{ role: 'user' as const, content: 'Hallo' }]
 const model = (id: string, patch: Record<string, unknown> = {}) => ({
-  id, context_length: 64_000, pricing: { prompt: '0', completion: '0', request: '0' },
-  architecture: { output_modalities: ['text'] }, ...patch,
+  model_id: id, tag: `${id.split('/')[0]}/fp8`, context_length: 64_000, status: 0, safety_retention: false,
+  pricing: { prompt: '0', completion: '0', discount: 0 }, supported_parameters: ['max_tokens', 'temperature'], ...patch,
 })
 
 beforeEach(() => {
@@ -57,26 +57,44 @@ describe('free model', () => {
     model('paid/one', { pricing: { prompt: '0.0000001', completion: '0' } }),
     model('fee/one:free', { pricing: { prompt: '0', completion: '0', request: '0.01' } }),
     model('dynamic/router', { pricing: { prompt: '-1', completion: '-1' } }),
-    model('image/one:free', { architecture: { output_modalities: ['image'] } }),
+    model('image/one:free', { pricing: { prompt: '0', completion: '0', image: '0.02' } }),
+    model('tools/one:free', { supported_parameters: ['tools', 'tool_choice'] }),
+    model('keeps/one:free', { safety_retention: true }),
+    model('unknown/one:free', { safety_retention: undefined }),
+    model('down/one:free', { status: -5 }),
     model('small/one:free', { context_length: 4_000 }),
     model('good/one:free'),
   ] }
   function provider(answer: unknown, status = 200) {
-    return vi.fn(async (url: string, _init?: RequestInit) => url.includes('/models') ? json(catalog) : json(answer, status))
+    return vi.fn(async (url: string, _init?: RequestInit) => url.includes('/endpoints/zdr') ? json(catalog) : json(answer, status))
   }
   it('asks only zero-price models that neither keep nor train on data', async () => {
     const fetchImpl = provider({ model: 'good/one:free', choices: [{ message: { content: ' Antwort ' } }], usage: { cost: 0 } })
     expect(await askFree(messages, fetchImpl as never)).toEqual({ content: 'Antwort', model: 'good/one:free' })
-    expect(fetchImpl.mock.calls[0][0]).toContain('zdr=true')
+    expect(fetchImpl.mock.calls[0][0]).toMatch(/\/endpoints\/zdr$/)
     const body = JSON.parse(fetchImpl.mock.calls[1][1]!.body as string)
-    expect(body.models).toEqual(['good/one:free'])
-    expect(body.provider).toEqual({ data_collection: 'deny', zdr: true, max_price: { prompt: 0, completion: 0, request: 0 } })
+    expect(body.model).toBe('good/one:free')
+    expect(body.provider).toEqual({ only: ['good/fp8'], allow_fallbacks: false, data_collection: 'deny', zdr: true, max_price: { prompt: 0, completion: 0, request: 0 } })
     expect(budget.reserved).toEqual([])
   })
   it('locks the route when the provider reports a cost', async () => {
     const fetchImpl = provider({ choices: [{ message: { content: 'x' } }], usage: { cost: 0.01 } })
     await expect(askFree(messages, fetchImpl as never)).rejects.toThrow(/Kosten/)
     expect(freeConfigured()).toBe(false)
+  })
+  it('tries the next model in the wanted order, but not after a reported cost', async () => {
+    vi.stubEnv('JO_FREE_MODELS', 'b/two:free')
+    const asked: string[] = []
+    const run = (first: () => Response) => (async (url: string, init?: RequestInit) => {
+      if (url.includes('/endpoints/zdr')) return json({ data: [model('a/one:free'), model('b/two:free')] })
+      asked.push(JSON.parse(init!.body as string).model)
+      return asked.length === 1 ? first() : json({ choices: [{ message: { content: 'ok' } }] })
+    }) as never
+    expect(await askFree(messages, run(() => json({}, 429)))).toEqual({ content: 'ok', model: 'a/one:free' })
+    expect(asked).toEqual(['b/two:free', 'a/one:free'])
+    asked.length = 0
+    await expect(askFree(messages, run(() => json({ usage: { cost: 0.01 } })))).rejects.toThrow(/Kosten/)
+    expect(asked).toEqual(['b/two:free'])
   })
   it('explains a used-up allowance and a missing model', async () => {
     await expect(askFree(messages, provider({}, 429) as never)).rejects.toThrow(/Kontingent/)
