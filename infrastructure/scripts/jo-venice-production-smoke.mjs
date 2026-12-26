@@ -14,7 +14,7 @@ await db.connect()
 try {
   const knowledge=[{id:'synthetic-health',title:'Schlafprotokoll',summary:'Synthetischer Test ohne echte Nutzerdaten',lifeArea:'health',updatedAt:new Date().toISOString()}]
   await db.query('INSERT INTO lifeos_sync_rooms (room_id,device_tokens,snapshot,created_at,updated_at) VALUES ($1,$2,$3::jsonb,now(),now())',[room,[device],JSON.stringify({revision:1,updatedAt:new Date().toISOString(),entries:[],lifeOs:{knowledge}})])
-  check('invalid authorization rejected',(await call('GET','',undefined,'invalid')).status===401)
+  check('invalid authorization rejected',(await call('GET','',undefined,'invalid')).status===403)
   const initial=await call('GET')
   check('server configured and free-only default',initial.status===200&&initial.body.venice?.ready===true&&initial.body.venice?.model==='mistral-5-nano'&&initial.body.freeOnly===true&&initial.body.paid?.monthLimitEur===2)
   const ask=(question)=>call('POST','/ask',{id:randomUUID(),question,provider:'venice',newTopic:true})

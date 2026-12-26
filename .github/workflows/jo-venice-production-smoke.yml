@@ -2,7 +2,7 @@ name: Jo Venice production smoke
 on:
   push:
     branches: [infra/orca-venice-pilot]
-    paths: ['.github/workflows/jo-venice-production-smoke.yml']
+    paths: ['.github/workflows/jo-venice-production-smoke.yml', 'infrastructure/scripts/jo-venice-production-smoke.mjs']
 permissions:
   contents: read
   actions: read
