@@ -3,6 +3,9 @@ services:
   paperclip:
     # Come back after a host reboot. compose.yaml has restart "no".
     restart: unless-stopped
+    # LifeOS runs on the same host, which resolves its own public name to loopback.
+    extra_hosts:
+      - "vps-01d88277.vps.ovh.net:host-gateway"
     volumes:
       - ./hermes/lib:/opt/hermes:ro
       - ./hermes/hermes:/usr/local/bin/hermes:ro
