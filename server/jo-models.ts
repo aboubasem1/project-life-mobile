@@ -242,7 +242,7 @@ export function paidCeilingEur(): number {
 }
 
 export function paidSpentEur(): Promise<number> {
-  return stepSpendEur('jo', PAID_MODEL.id)
+  return stepSpendEur('jo')
 }
 
 export async function askPaid(messages: JoMessage[], roomId: string, fetchImpl: typeof fetch = fetch): Promise<{ content: string; model: string; costEur: number }> {
@@ -277,6 +277,41 @@ export async function askPaid(messages: JoMessage[], roomId: string, fetchImpl: 
         inputTokens,
         outputTokens,
       }
+    },
+  })
+}
+
+/** Explicit Venice selection only: no web, tools, stored knowledge or conversation history. */
+export const VENICE_MODEL = { id: 'mistral-5-nano', inputUsdPerMTok: 0.042, outputUsdPerMTok: 0.12 } as const
+const VENICE_URL = 'https://api.venice.ai/api/v1/chat/completions'
+const VENICE_MAX_OUTPUT = 1024
+// Includes a conservative allowance for provider-side prompt framing.
+const VENICE_RESERVED_INPUT = 32000
+const veniceUsd = (input: number, output: number) => (input * VENICE_MODEL.inputUsdPerMTok + output * VENICE_MODEL.outputUsdPerMTok) / 1_000_000
+export function veniceConfigured(): boolean { return Boolean(env('VENICE_API_KEY')) }
+export function veniceCeilingEur(): number { return usdToBudgetEur(veniceUsd(VENICE_RESERVED_INPUT, VENICE_MAX_OUTPUT)) }
+export async function askVenice(question: string, roomId: string, fetchImpl: typeof fetch = fetch): Promise<{ content: string; model: string; costEur: number }> {
+  if (!veniceConfigured()) throw new SyncHttpError(503, 'Venice ist nicht eingerichtet.')
+  if (Buffer.byteLength(question) > 8000) throw new SyncHttpError(413, 'Die Frage ist zu lang.')
+  const estimatedUsd = veniceUsd(VENICE_RESERVED_INPUT, VENICE_MAX_OUTPUT)
+  return withReservation({
+    ctx: { roomId, step: 'jo', kind: 'interactive' },
+    provider: 'venice', model: VENICE_MODEL.id, estimatedUsd, stepLimitEur: PAID_MONTHLY_EUR,
+    inputTokens: VENICE_RESERVED_INPUT, outputTokens: VENICE_MAX_OUTPUT,
+    run: async () => {
+      const { status, payload } = await request(VENICE_URL, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env('VENICE_API_KEY')}` },
+        body: JSON.stringify({ model: VENICE_MODEL.id, messages: [{ role: 'user', content: question }],
+          max_completion_tokens: VENICE_MAX_OUTPUT, reasoning_effort: 'low', venice_parameters: { enable_web_search: 'off' } }),
+      }, 45000, fetchImpl)
+      if (status === 429) throw new SyncHttpError(429, 'Venice ist gerade ausgelastet.')
+      if (status !== 200) throw new SyncHttpError(502, 'Venice hat die Anfrage abgelehnt.')
+      const usage = record(payload.usage)
+      const inputTokens = Number(usage.prompt_tokens) || VENICE_RESERVED_INPUT
+      const outputTokens = Number(usage.completion_tokens) || VENICE_MAX_OUTPUT
+      const actualUsd = veniceUsd(inputTokens, outputTokens)
+      return { value: { content: contentOf(payload), model: VENICE_MODEL.id, costEur: usdToBudgetEur(actualUsd) },
+        actualUsd, inputTokens, outputTokens, requestId: typeof payload.id === 'string' ? payload.id : null }
     },
   })
 }

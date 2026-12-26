@@ -25,7 +25,7 @@ import { rememberPublishedKnowledge } from './knowledge-index.js'
 import { sanitizeJsonValue } from './json-text.js'
 import { SyncHttpError, readSyncJson, syncJson } from './sync-core.js'
 import { getRoom } from './sync-store.js'
-import { transcribeAudioBytes } from './transcription-core.js'
+import { resolveTranscriptionProvider, transcriptionConfig, transcribeAudioBytes } from './transcription-core.js'
 
 type ReelStatus =
   | 'UPLOADED' | 'PROCESSING' | 'EXTRACTED' | 'CLASSIFIED' | 'FACT_CHECK_PENDING'
@@ -418,27 +418,32 @@ export async function runReelPipeline(input: {
           transcriptionError = audioResult.message
         } else {
           let reservationId: string | null = null
+          let localTranscription = false
           try {
             await assertBackgroundBudgetAvailable()
             const durationMs = (await probeVideoDurationMs(videoPath)) || Math.max(1_000, Math.round(audioResult.bytes.length / 6))
-            const reservation = await reserveBudget({
-              roomId: input.roomId,
-              step: 'transcription',
-              kind: 'background',
-              provider: 'deepinfra',
-              model: process.env.DEEPINFRA_TRANSCRIPTION_MODEL?.trim() || 'openai/whisper-large-v3-turbo',
-              estimatedUsd: estimateWhisperUsd(durationMs),
-              jobId: input.jobId,
-              reelId: input.reelId,
-              audioMs: durationMs,
-            })
-            reservationId = reservation.id
+            const provider = resolveTranscriptionProvider(transcriptionConfig())
+            localTranscription = provider === 'huggingface-local'
+            if (!localTranscription) {
+              const reservation = await reserveBudget({
+                roomId: input.roomId,
+                step: 'transcription',
+                kind: 'background',
+                provider: 'deepinfra',
+                model: process.env.DEEPINFRA_TRANSCRIPTION_MODEL?.trim() || 'openai/whisper-large-v3-turbo',
+                estimatedUsd: estimateWhisperUsd(durationMs),
+                jobId: input.jobId,
+                reelId: input.reelId,
+                audioMs: durationMs,
+              })
+              reservationId = reservation.id
+            }
             const transcription = await transcribeAudioBytes(audioResult.bytes, 'audio/mpeg', fetch, {
               includeSegments: true,
-              provider: 'auto',
+              provider,
             })
-            await settleReservation({
-              reservationId: reservation.id,
+            if (reservationId) await settleReservation({
+              reservationId,
               actualUsd: transcription.cost ?? null,
               requestId: transcription.requestId ?? null,
               audioMs: transcription.durationMs ?? durationMs,
@@ -467,6 +472,7 @@ export async function runReelPipeline(input: {
             // Provider outages / bad keys / empty audio must not skip OCR fallback.
             // Permanent auth failures still bubble so the job dies instead of looping.
             if (!(error instanceof SyncHttpError)) throw error
+            if (localTranscription && [429, 502, 503, 504].includes(error.status)) throw error
             if ([401, 403].includes(error.status) || /falsch konfiguriert/i.test(error.message)) throw error
             transcriptionStatus = 'failed'
             transcriptionError = error.message.slice(0, 240)

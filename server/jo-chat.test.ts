@@ -70,7 +70,7 @@ describe.skipIf(!url)('Jo chat', () => {
   beforeAll(async () => {
     await new Promise<void>(done => plan.listen(0, '127.0.0.1', done))
     vi.stubEnv('CHATGPT_SERVICE_URL', `http://127.0.0.1:${(plan.address() as AddressInfo).port}`)
-    for (const [name, value] of Object.entries({ OPENROUTER_API_KEY: 'or', OPENAI_API_KEY: 'oa', TYPESAFE_API_KEY: 'jev', JEV_ENABLED: 'true', JEV_API_URL: '', JO_FREE_MODELS: '', AI_BUDGET_MONTHLY_EUR: '20' })) vi.stubEnv(name, value)
+    for (const [name, value] of Object.entries({ OPENROUTER_API_KEY: 'or', OPENAI_API_KEY: 'oa', VENICE_API_KEY: 've', TYPESAFE_API_KEY: 'jev', JEV_ENABLED: 'true', JEV_API_URL: '', JO_FREE_MODELS: '', AI_BUDGET_MONTHLY_EUR: '20' })) vi.stubEnv(name, value)
   })
   beforeEach(async () => {
     resetFreeState(); fail = []; roomId = await newRoom(); calls = []
@@ -78,6 +78,27 @@ describe.skipIf(!url)('Jo chat', () => {
     await databaseQuery('DELETE FROM lifeos_ai_budget_periods')
   })
   afterAll(async () => { vi.unstubAllEnvs(); plan.close(); await closeDatabase() })
+
+  it('requires explicit paid consent and sends Venice only the current non-private question', async () => {
+    const venice = (question: string) => call('POST', '/ask', { id: randomUUID(), question, provider: 'venice' })
+    expect((await venice('Wie weit ist der Mond entfernt?')).status).toBe(409)
+    expect(calls).toEqual([])
+    await call('PUT', '/settings', { freeOnly: false })
+    expect((await venice('Was steht im Schlafprotokoll?')).status).toBe(409)
+    expect(calls).toEqual([])
+    await ask('Was wissen wir über das Kühlkonzept?')
+    calls = []
+    const { body } = await venice('Wie weit ist der Mond entfernt?')
+    expect(body.turns.at(-1)).toMatchObject({ route: 'paid', model: 'mistral-5-nano', private: false, sources: [] })
+    expect(calls).toHaveLength(1)
+    expect(calls[0].url).toContain('api.venice.ai')
+    expect(JSON.parse(calls[0].body).messages).toEqual([{ role: 'user', content: 'Wie weit ist der Mond entfernt?' }])
+    expect(body.paid.monthEur).toBeCloseTo(body.turns.at(-1)!.costEur, 5)
+    await databaseQuery('UPDATE lifeos_ai_spend SET settled_eur = 2 WHERE room_id = $1', [roomId])
+    calls = []
+    expect((await venice('Was ist ein Stern?')).body.turns.at(-1)?.notice).toMatch(/Monatslimit von 2 €/)
+    expect(calls).toEqual([])
+  })
 
   it('answers from a shareable entry with its source and no cost', async () => {
     const { body } = await ask('Was wissen wir über das Kühlkonzept?')

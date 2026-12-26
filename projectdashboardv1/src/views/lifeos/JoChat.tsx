@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowUp, LockKeyhole, Mic, Sparkles, Trash2, X } from 'lucide-react'
 import {
-  askJo, askJoPaid, askJoSubscription, clearJo, formatEur, joChatPaired, loadJo, routeLabel, setJoFreeOnly, type JoState, type JoTurn,
+  askJo, askJoVenice, askJoPaid, askJoSubscription, clearJo, formatEur, joChatPaired, loadJo, routeLabel, setJoFreeOnly, type JoState, type JoTurn,
 } from '../../lib/jo-chat'
 import { CHATGPT_USAGE_URL } from '../../lib/chatgpt'
 
@@ -30,6 +30,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
   const [busy, setBusy] = useState<'' | 'ask' | 'paid' | 'setting'>('')
   const [asked, setAsked] = useState('')
   const [confirmPaid, setConfirmPaid] = useState('')
+  const [useVenice, setUseVenice] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const endRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
@@ -74,7 +75,8 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
     if (!text || busy || waiting) return
     setAsked(text)
     onQuestion('')
-    if (!await run('ask', () => askJo(text))) onQuestion(text)
+    if (!await run('ask', () => useVenice ? askJoVenice(text) : askJo(text))) onQuestion(text)
+    setUseVenice(false)
     setAsked('')
     inputRef.current?.focus()
   }
@@ -165,7 +167,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
               ? `${state.paid.model} springt ein · ${formatEur(state.paid.monthEur)} von ${formatEur(state.paid.monthLimitEur)} im Monat`
               : 'Bezahlte Modelle gesperrt'}</span>
             <input type="checkbox" role="switch" checked={state?.freeOnly ?? true} disabled={!state || busy !== ''}
-              onChange={event => { setConfirmPaid(''); void run('setting', () => setJoFreeOnly(event.target.checked)) }} />
+              onChange={event => { setConfirmPaid(''); setUseVenice(false); void run('setting', () => setJoFreeOnly(event.target.checked)) }} />
           </label>
 
           {(state?.subscription.connected || state?.subscription.needsLogin) && (
@@ -224,6 +226,12 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
           </div>
 
           {error && <p className="capture-sheet__error" role="alert">{error}</p>}
+          {state?.venice?.ready && !state.freeOnly && (
+            <label className="jo-chat__switch">
+              <span><strong>Venice für diese Frage</strong> · {useVenice ? 'Nur Fragetext, kein LifeOS-Wissen oder Verlauf. Keine vertraulichen Angaben. Bis zu ' + formatEur(state.venice.maxEur) + ' aus dem gemeinsamen Monatsbudget.' : 'Optional: Mistral 5 Nano'}</span>
+              <input type="checkbox" role="switch" checked={useVenice} disabled={busy !== '' || waiting} onChange={event => setUseVenice(event.target.checked)} />
+            </label>
+          )}
           <div className="jo-chat__composer">
             <button type="button" className="icon-button" onClick={onVoice} aria-label="Frage sprechen" disabled={busy !== ''}><Mic size={18} /></button>
             <textarea ref={inputRef} rows={1} maxLength={2000} value={question} onChange={event => onQuestion(event.target.value)}
