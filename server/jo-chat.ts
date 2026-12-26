@@ -1,7 +1,7 @@
 import { askSubscription, readSubscription, setSubscriptionPrivate } from './chatgpt-client.js'
 import { databaseConfigured, databaseQuery } from './database.js'
 import { SyncHttpError } from './http-error.js'
-import { chooseRoute, isPrivateDoc, selectContext } from './jo-policy.js'
+import { chooseRoute, isPrivateDoc, isPrivateText, selectContext } from './jo-policy.js'
 import {
   PAID_MODEL, PAID_MONTHLY_EUR, VENICE_MODEL, askVenice, veniceConfigured, veniceCeilingEur, askFree, askPaid, assessQuestion, freeConfigured, paidCeilingEur, paidConfigured, paidSpentEur, type JoMessage,
 } from './jo-models.js'
@@ -347,6 +347,24 @@ async function askAgain(room: Room, request: Request, via: 'subscription' | 'pai
   return state(room.roomId)
 }
 
+/** Explicit context-free paid call. No stored conversation, model routing, tools, or LifeOS retrieval. */
+async function askIncognito(roomId: string, request: Request, fetchImpl: typeof fetch): Promise<Response> {
+  const body = await readSyncJson<{ question?: unknown; consent?: unknown }>(request)
+  const question = typeof body?.question === 'string' ? body.question.replaceAll('\0', '').trim() : ''
+  if (!question) throw new SyncHttpError(422, 'Stell bitte eine Frage.')
+  if (question.length > MAX_QUESTION) throw new SyncHttpError(413, 'Bitte höchstens 2000 Zeichen.')
+  if (body.consent !== true) throw new SyncHttpError(409, 'Externe Anfrage ausdrücklich erlauben.')
+  if (await readFreeOnly(roomId)) throw new SyncHttpError(409, '„Kostenlos“ ist an. Bezahlte Modelle sind gesperrt.')
+  if (isPrivateText(question) || /\b(?:VENICE_(?:INFERENCE|ADMIN)_KEY_|Bearer\s+|tskey-|github_pat_)[A-Za-z0-9_-]{8,}/i.test(question)) throw new SyncHttpError(409, 'Möglicherweise vertrauliche Frage. Bitte lokal suchen.')
+  try {
+    const result = await askVenice(question, roomId, fetchImpl)
+    return syncJson({ answer: result.content || 'Das Modell hat keinen Text geliefert.', model: result.model, costEur: result.costEur })
+  } catch (error) {
+    // Do not surface or log provider errors that might contain request content.
+    throw new SyncHttpError(error instanceof SyncHttpError ? error.status : 503, 'Venice ist gerade nicht verfügbar oder das Budget ist erreicht.')
+  }
+}
+
 export async function handleJoChatRequest(request: Request, fetchImpl: typeof fetch = fetch): Promise<Response> {
   const room = await authorizeDevice(request)
   if (!databaseConfigured()) throw new SyncHttpError(503, 'Jo Chat braucht die LifeOS-Datenbank.')
@@ -365,6 +383,7 @@ export async function handleJoChatRequest(request: Request, fetchImpl: typeof fe
     `, [room.roomId, body.freeOnly])
     return state(room.roomId)
   }
+  if (pathname === '/api/jo/incognito' && request.method === 'POST') return askIncognito(room.roomId, request, fetchImpl)
   if (pathname === '/api/jo/ask' && request.method === 'POST') return ask(room, request, fetchImpl)
   if (pathname === '/api/jo/paid' && request.method === 'POST') return askAgain(room, request, 'paid', fetchImpl)
   if (pathname === '/api/jo/subscription' && request.method === 'POST') return askAgain(room, request, 'subscription', fetchImpl)

@@ -4,6 +4,7 @@ import {
   askJo, askJoVenice, askJoPaid, askJoSubscription, clearJo, formatEur, joChatPaired, loadJo, routeLabel, setJoFreeOnly, type JoState, type JoTurn,
 } from '../../lib/jo-chat'
 import { CHATGPT_USAGE_URL } from '../../lib/chatgpt'
+import { JoPrivateChat } from './JoPrivateChat'
 
 export function JoTabs({ value, onChange }: { value: 'capture' | 'ask'; onChange: (next: 'capture' | 'ask') => void }) {
   return (
@@ -14,7 +15,7 @@ export function JoTabs({ value, onChange }: { value: 'capture' | 'ask'; onChange
   )
 }
 
-export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSource, onClose }: {
+type JoChatProps = {
   tabs: ReactNode
   question: string
   onQuestion: (next: string) => void
@@ -22,7 +23,16 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
   onMemo: (turn: JoTurn) => void
   onOpenSource: (id: string) => void
   onClose: () => void
-}) {
+  localKnowledge?: unknown
+}
+
+export function JoChat(props: JoChatProps) {
+  const [privateMode, setPrivateMode] = useState(false)
+  if (privateMode) return <JoPrivateChat knowledge={props.localKnowledge} onClose={props.onClose} onExit={() => setPrivateMode(false)} />
+  return <JoOnlineChat {...props} onPrivateMode={() => { props.onQuestion(''); setPrivateMode(true) }} />
+}
+
+function JoOnlineChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSource, onClose, onPrivateMode }: JoChatProps & { onPrivateMode: () => void }) {
   const titleId = useId()
   const paired = joChatPaired()
   const [state, setState] = useState<JoState | null>(null)
@@ -149,6 +159,11 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
         {tabs}
         <button type="button" className="icon-button" onClick={onClose} aria-label="Schließen"><X size={18} /></button>
       </div>
+
+      <label className="jo-chat__switch">
+        <span><strong>Inkognito / Privacy</strong> · Ohne Verlauf, lokal oder bewusst ohne Kontext</span>
+        <input type="checkbox" role="switch" checked={false} disabled={busy !== '' || waiting} onChange={onPrivateMode} />
+      </label>
 
       {confirmClear && (
         <div className="jo-chat__confirm" role="alert">
