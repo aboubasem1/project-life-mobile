@@ -31,7 +31,8 @@ if child.returncode:
     sys.exit(child.returncode if child.returncode > 0 else 1)
 if not any(line.strip() and not line.startswith("session_id:") for line in answer.splitlines()):
     sys.exit("Hermes returned no answer.")
-api = env["PAPERCLIP_API_URL"].rstrip("/").removesuffix("/api")
+# Hermes runs in the Paperclip container, which cannot resolve the private public URL.
+api = "http://127.0.0.1:" + env.get("PAPERCLIP_LISTEN_PORT", "3100")
 request = urllib.request.Request(
     f"{api}/api/issues/{task}",
     json.dumps({"status": "done"}).encode(),

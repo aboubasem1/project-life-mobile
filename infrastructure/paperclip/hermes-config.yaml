@@ -5,3 +5,5 @@ model:
   max_tokens: 1200
 security:
   tirith_enabled: false
+display:
+  show_reasoning: false

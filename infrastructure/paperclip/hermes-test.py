@@ -111,6 +111,10 @@ def run():
         if known:
             agent_id = known[0]["id"]
             earlier = {r["id"] for r in rows(api("GET", root + "/heartbeat-runs?agentId=" + agent_id), "runs")}
+            # An unfinished earlier test must not start a second paid run.
+            for old in rows(api("GET", root + "/issues?assigneeAgentId=" + agent_id), "issues"):
+                if old["title"] == TITLE and old["status"] not in ("done", "cancelled"):
+                    api("PATCH", "/issues/" + old["id"], {"status": "cancelled"})
             api("POST", "/agents/" + agent_id + "/resume", {})
         else:
             earlier = set()
