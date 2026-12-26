@@ -18,6 +18,9 @@ jobs:
       OVH_SSH_PRIVATE_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
       OVH_KNOWN_HOSTS: ${{ secrets.OVH_KNOWN_HOSTS }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Install official OpenCode CLI as unprivileged user only
         shell: bash
         run: |
@@ -27,6 +30,9 @@ jobs:
           trap 'rm -rf "$tmp"' EXIT
           printf '%s\n' "$OVH_SSH_PRIVATE_KEY" > "$tmp/key"
           printf '%s\n' "$OVH_KNOWN_HOSTS" > "$tmp/known_hosts"
+          script="$(base64 -w0 infrastructure/scripts/install-venice-opencode.py)"
+          printf '%s\n' "$script" > "$tmp/setup64"
+          ssh -T -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o ConnectTimeout=15 -p "$OVH_SSH_PORT" "$OVH_USER@$OVH_HOST" "sudo -n -u lifeos-orca -H python3 -c 'import base64;exec(base64.b64decode(\"$script\"))' --reuse-key"
           ssh -T -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o ConnectTimeout=15 -p "$OVH_SSH_PORT" "$OVH_USER@$OVH_HOST" 'sudo -n -u lifeos-orca -H bash -s' <<'REMOTE'
           set -euo pipefail
           umask 077
@@ -49,5 +55,14 @@ jobs:
           echo "OPENCODE_VERSION=$version"
           test -x "$HOME/.local/bin/venice-opencode"
           test "$(stat -c %a "$HOME/.config/lifeos-venice/key")" = 600
-          echo "OPENCODE_INSTALL_OK: no agent session or inference launched."
+          echo "OPENCODE_INSTALL_OK"
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          cd "$work"
+          if timeout 60s "$HOME/.local/bin/venice-opencode" run "Reply OK only. Do not use tools." > "$work/result" 2>&1 && grep -q "OK" "$work/result"; then
+            echo "VENICE_OPENCODE_OK: one synthetic test completed."
+          else
+            echo "VENICE_OPENCODE_TEST_FAILED: config/CLI integration needs review; raw output withheld."
+            exit 1
+          fi
           REMOTE
