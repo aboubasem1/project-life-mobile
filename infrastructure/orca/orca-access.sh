@@ -182,6 +182,13 @@ walk(json.load(sys.stdin))' | sort -u | while read -r handle; do
   check_neighbours ;;
 memory)
   db=$(docker ps -q --filter label=com.docker.compose.project=lifeos --filter label=com.docker.compose.service=db)
+  # Only method, sync path, status and time. No bodies, addresses or tokens.
+  for service in api caddy; do
+    box=$(docker ps -q --filter label=com.docker.compose.project=lifeos --filter "label=com.docker.compose.service=$service")
+    [[ -n $box ]] || continue
+    echo "== $service"
+    docker logs --since 25m --timestamps "$box" 2>&1 | grep -iE 'sync|agents/decide' | grep -oE '^[^ ]+|"(event|scope|code|status|method|uri)": ?("[^"?]{0,60}"?|[0-9]+)' | paste -sd' ' | sed 's/ 2026-/\n2026-/g' | cut -c1-260 | tail -25
+  done 2>&1 | seal LOGIN || true
   docker exec -i "$db" sh -c 'PGOPTIONS="-c default_transaction_read_only=on" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -P pager=off' <<'SQL' 2>&1 | seal DISK
 \echo rooms
 SELECT dense_rank() OVER (ORDER BY room_id) room, cardinality(device_tokens) devices, updated_at::timestamptz(0),
