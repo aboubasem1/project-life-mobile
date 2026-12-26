@@ -10,6 +10,7 @@
 # status: which agents are signed in and which connectors they see. No model call.
 # help:   print Orca's own help for terminals and workspaces.
 # login:  start both sign-ins in visible Orca terminals. Only the owner can approve them.
+# screen: read the open terminals once, for example a sign-in link. Sealed.
 # Orca stays on loopback and Paperclip's own device is not touched. The workflow
 # log is public, so links are sealed and no account data is printed.
 set -euo pipefail
@@ -153,5 +154,9 @@ login)
   sleep 15
   { as_orca "$bin" terminal read --terminal "$claude" --json; echo; echo =====; as_orca "$bin" terminal read --terminal "$codex" --json; } 2>&1 | seal DISK
   echo LOGIN=started ;;
-*) echo "Usage: $0 enroll|pair|disk|clean|agents|project|status|help|login"; exit 2 ;;
+screen)
+  for handle in $(as_orca "$bin" terminal list --json | grep -oE 'term_[0-9a-f-]{36}' | sort -u); do
+    as_orca "$bin" terminal read --terminal "$handle" --screen --json || true
+  done 2>&1 | seal DISK ;;
+*) echo "Usage: $0 enroll|pair|disk|clean|agents|project|status|help|login|screen"; exit 2 ;;
 esac
