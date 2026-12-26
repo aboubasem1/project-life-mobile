@@ -158,3 +158,7 @@ mv -Tf "$next_link" "$current"
 rm -f "$incoming"
 
 echo "LifeOS deployment healthy at revision $revision."
+
+# The release stays active, but a broken protection rule marks the deployment as failed.
+compose_release "$release" "$revision" exec -T api node --input-type=module - \
+  < "$release/infrastructure/scripts/jo-check.mjs"

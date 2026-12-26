@@ -45,3 +45,4 @@ Erreichbar über „Mehr → Jo fragen“, die Suche oder den Reiter „Fragen�
 - Secret `OPENROUTER_API_KEY`. Ohne Schlüssel zeigt Jo nur Fundstellen. Optional Variable `JO_FREE_MODELS` mit Modell-IDs in Wunschreihenfolge.
 - Modell und Preise für bezahlte Antworten stehen in `PAID_MODEL` in `server/jo-models.ts` und müssen zusammen geändert werden.
 - Ablauftests brauchen eine leere PostgreSQL-Datenbank: `JO_TEST_DATABASE_URL=postgres://… npx vitest run ../server/jo-chat.test.ts`. Ohne diese Variable werden sie übersprungen.
+- Nach jedem Deployment prüft `infrastructure/scripts/jo-check.mjs` den laufenden Chat in einem Wegwerfraum: Privates bleibt auf dem Server, „Kostenlos“ sperrt bezahlte Modelle, fremde Geräte werden abgewiesen. Ein Verstoß lässt das Deployment rot werden, die Version bleibt aktiv. Fehlt das Gratis-Modell, gibt es nur eine Warnung.
