@@ -23,10 +23,12 @@ jobs:
           set -euo pipefail
           if [[ -z "$VENICE_API_KEY" ]]; then
             echo 'VENICE_KEY_MISSING: add the repository secret before activating.'
-            exit 0
+            exit 1
           fi
           umask 077
           tmp="$(mktemp)"
           trap 'rm -f "$tmp"' EXIT
           python3 infrastructure/scripts/venice-pilot.py > "$tmp"
           echo "VENICE_CATALOG_OK: $(wc -l < "$tmp") text models. No inference calls."
+
+# Recheck after owner added the API credential.
