@@ -24,6 +24,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
   onClose: () => void
 }) {
   const titleId = useId()
+  const dialogRef = useRef<HTMLElement | null>(null)
   const paired = joChatPaired()
   const [state, setState] = useState<JoState | null>(null)
   const [error, setError] = useState('')
@@ -37,6 +38,32 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
 
   const waiting = busy === '' && Boolean(state?.turns.some(turn => turn.status === 'pending'))
   const lastId = state?.turns.at(-1)?.id
+
+  useEffect(() => {
+    const previous = document.activeElement
+    dialogRef.current?.focus({ preventScroll: true })
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true })
+    }
+  }, [])
+
+  const trapTab = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Tab') return
+    const controls = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), textarea:not(:disabled), input:not(:disabled), a[href], select:not(:disabled)',
+    ) ?? []).filter(element => element.getClientRects().length > 0)
+    const first = controls[0]
+    const last = controls.at(-1)
+    if (!first || !last) { event.preventDefault(); return }
+    const active = document.activeElement
+    if (event.shiftKey && (active === first || active === dialogRef.current)) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && (active === last || active === dialogRef.current)) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
 
   useEffect(() => {
     if (!paired) return
@@ -140,7 +167,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
   }
 
   return (
-    <section className="capture-sheet jo-chat" role="dialog" aria-modal="true" aria-labelledby={titleId} onPointerDown={event => event.stopPropagation()}>
+    <section ref={dialogRef} tabIndex={-1} onKeyDown={trapTab} className="capture-sheet jo-chat" role="dialog" aria-modal="true" aria-labelledby={titleId} onPointerDown={event => event.stopPropagation()}>
       <div className="capture-sheet__chrome">
         {state?.turns.length ? (
           <button type="button" className="icon-button" onClick={() => setConfirmClear(true)} aria-label="Verlauf löschen" disabled={busy !== ''}><Trash2 size={17} /></button>

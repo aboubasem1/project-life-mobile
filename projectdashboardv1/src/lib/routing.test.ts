@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hashFromView, isProgressHubView, viewFromHash, VIEW_LABELS } from './routing'
+import { hashFromView, isProgressHubView, viewFromHash, VIEW_LABELS, peekAppAction, viewForAction, SHORTCUT_RECIPES } from './routing'
 
 describe('progress hub routes', () => {
   it('uses Lab as the single home for overview, data and plan', () => {
@@ -25,5 +25,15 @@ describe('progress hub routes', () => {
     expect(VIEW_LABELS.run).toBe('Generational Run')
     expect(isProgressHubView('run')).toBe(false)
     expect(isProgressHubView('progress')).toBe(true)
+  })
+})
+
+describe('YO shortcut', () => {
+  it('opens the chat from the home route without auto-submitting a question', () => {
+    const action = peekAppAction('#/heute?action=yo&text=Hallo', '')
+    expect(action?.kind).toBe('yo')
+    expect(action?.text).toBe('Hallo')
+    expect(viewForAction(action!)).toBe('today')
+    expect(SHORTCUT_RECIPES.some(recipe => recipe.kind === 'yo')).toBe(true)
   })
 })
