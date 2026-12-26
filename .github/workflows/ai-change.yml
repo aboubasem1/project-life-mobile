@@ -25,6 +25,19 @@ on:
         required: false
         default: /
         type: string
+      model:
+        description: Venice model
+        required: false
+        type: choice
+        default: z-ai-glm-5-3-flash
+        options:
+          - z-ai-glm-5-3-flash
+          - deepseek-v4-pro-0813
+      open_pr:
+        description: Open a pull request (otherwise only a branch)
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -33,121 +46,102 @@ concurrency:
   group: ai-change-${{ inputs.request_id }}
   cancel-in-progress: false
 
+# Three machines on purpose: the agent runs commands without asking, so its machine never holds
+# a GitHub token. The finished patch is checked on a second one and published from a third.
 jobs:
   change:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-
+    timeout-minutes: 25
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
         with:
-          ref: main
-          fetch-depth: 0
           persist-credentials: false
 
       - name: Validate request
         shell: bash
         env:
           REQUEST_ID: ${{ inputs.request_id }}
+          VENICE_API_KEY: ${{ secrets.VENICE_API_KEY }}
         run: |
           set -euo pipefail
           if [[ ! "$REQUEST_ID" =~ ^chg-[a-z0-9-]{8,64}$ ]]; then
             echo "Invalid request ID"
             exit 1
           fi
-
-      - name: Create work branch
-        shell: bash
-        env:
-          REQUEST_ID: ${{ inputs.request_id }}
-        run: |
-          set -euo pipefail
-          git switch -c "ai/$REQUEST_ID"
+          [[ -n "$VENICE_API_KEY" ]] || { echo "VENICE_API_KEY is missing"; exit 1; }
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: projectdashboardv1/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            projectdashboardv1/package-lock.json
 
-      - name: Install frontend dependencies
-        working-directory: projectdashboardv1
-        run: npm ci
+      - name: Install dependencies and OpenCode
+        run: |
+          set -euo pipefail
+          npm ci --silent & npm --prefix projectdashboardv1 ci --silent & wait
+          curl -fsSL --max-time 120 -o "$RUNNER_TEMP/opencode.tgz" https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-x64.tar.gz
+          echo "528ca8f31e1260ac12e3a1898227637fec5254fd0286f0b56dbe740b8ba87217  $RUNNER_TEMP/opencode.tgz" | sha256sum -c --quiet
+          mkdir "$RUNNER_TEMP/opencode" && tar -xzf "$RUNNER_TEMP/opencode.tgz" -C "$RUNNER_TEMP/opencode"
 
-      - name: Prepare Codex prompt
+      - name: Apply change with OpenCode and Venice
         shell: bash
         env:
+          VENICE_API_KEY: ${{ secrets.VENICE_API_KEY }}
           USER_TASK: ${{ inputs.task }}
           TARGET_VIEWPORT: ${{ inputs.viewport }}
           PAGE_URL: ${{ inputs.page_url }}
-          REQUEST_ID: ${{ inputs.request_id }}
+          MODEL: ${{ inputs.model }}
+        run: bash infrastructure/delegate/run-agent.sh
+
+      - name: Pack the change
         run: |
-          node <<'NODE'
-          const fs = require('node:fs')
-
-          const task = process.env.USER_TASK || ''
-          const viewport = process.env.TARGET_VIEWPORT || 'all'
-          const pageUrl = process.env.PAGE_URL || '/'
-          const requestId = process.env.REQUEST_ID || ''
-
-          const prompt = `You are modifying the public Project Life React/Vite application in this repository.
-
-          REQUEST ID: ${requestId}
-          AFFECTED PAGE OR ROUTE: ${pageUrl}
-          TARGET VIEWPORT: ${viewport}
-          
-          USER REQUEST
-          ---
-          ${task}
-          ---
-          
-          IMPLEMENTATION RULES
-          1. Work only inside projectdashboardv1/.
-          2. Do not modify .github/, api/, server/, vercel.json, any environment file, package.json, package-lock.json, index.html, vite.config.ts, the developer console, or developer-launcher.js.
-          3. Do not add dependencies. Use the existing React, TypeScript, CSS and lucide-react stack.
-          4. Inspect the current implementation before changing it. Make the smallest complete change that fulfills the request.
-          5. Preserve existing stored user data, routes, Supabase behavior, PWA behavior and unrelated features.
-          6. For mobile requests, test the layout conceptually at 390px width. For desktop requests, test at 1440px width. For all, cover both.
-          7. Every visible control must work. Add accessible labels, keyboard behavior and reduced-motion handling where relevant.
-          8. Do not leave preview, demo, beta, placeholder, TODO or mock labels in user-facing UI.
-          9. Do not add new analytics, third-party network requests, credentials, remote scripts, eval, or dynamic code execution.
-          10. Do not output a plan only. Apply the edits to the repository files.
-          11. Keep the final response brief: changed files, behavior implemented and any limitation.
-          `
-
-          fs.writeFileSync('.codex-task.md', prompt)
-          NODE
-
-      - name: Apply change with Codex
-        id: codex
-        uses: openai/codex-action@v1
+          git add -A
+          git diff --cached --binary > "$RUNNER_TEMP/change.patch"
+          git diff --cached --stat
+          test -s "$RUNNER_TEMP/change.patch"
+      - uses: actions/upload-artifact@v4
         with:
-          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          prompt-file: .codex-task.md
-          output-file: .codex-output.md
-          sandbox: workspace-write
-          safety-strategy: drop-sudo
-          allow-users: aboubasem1
-          effort: medium
+          name: change
+          path: ${{ runner.temp }}/change.patch
+          retention-days: 7
 
-      - name: Remove runtime prompt files
-        run: rm -f .codex-task.md .codex-output.md
+  check:
+    needs: change
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: change
+          path: ${{ runner.temp }}
+      - name: Load the change
+        run: git apply --index --whitespace=error-all "$RUNNER_TEMP/change.patch"
 
       - name: Enforce protected paths
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t changed < <({ git diff --name-only; git ls-files --others --exclude-standard; } | sort -u)
+          mapfile -t changed < <(git diff --cached --name-only | sort -u)
 
           if [[ ${#changed[@]} -eq 0 ]]; then
-            echo "Codex produced no file changes."
+            echo "The agent produced no file changes."
             exit 1
           fi
 
           printf '%s\n' "${changed[@]}"
 
+          if git diff --cached --raw | awk '{print $2}' | grep -vqE '^(100644|000000)$'; then
+            echo "Blocked link, program or submodule."
+            exit 1
+          fi
           for file in "${changed[@]}"; do
             if [[ ! "$file" =~ ^projectdashboardv1/ ]]; then
               echo "Blocked change outside projectdashboardv1: $file"
@@ -166,31 +160,91 @@ jobs:
             fi
           done
 
-      - name: Validate diff
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            projectdashboardv1/package-lock.json
+      - name: Type check, tests and build
+        run: |
+          set -euo pipefail
+          npm ci --silent & npm --prefix projectdashboardv1 ci --silent & wait
+          npm --prefix projectdashboardv1 run typecheck & types=$!
+          npm --prefix projectdashboardv1 test & tests=$!
+          wait $types; wait $tests
+          npm --prefix projectdashboardv1 run build
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: change
+          path: ${{ runner.temp }}
+      - name: Load the change
+        run: git apply --index "$RUNNER_TEMP/change.patch"
+
+      - name: Enforce protected paths
         shell: bash
         run: |
-          git add --intent-to-add projectdashboardv1
-          git diff --check
+          set -euo pipefail
+          mapfile -t changed < <(git diff --cached --name-only | sort -u)
 
-      - name: Build application
-        working-directory: projectdashboardv1
-        run: npm run build
+          if [[ ${#changed[@]} -eq 0 ]]; then
+            echo "The agent produced no file changes."
+            exit 1
+          fi
+
+          printf '%s\n' "${changed[@]}"
+
+          if git diff --cached --raw | awk '{print $2}' | grep -vqE '^(100644|000000)$'; then
+            echo "Blocked link, program or submodule."
+            exit 1
+          fi
+          for file in "${changed[@]}"; do
+            if [[ ! "$file" =~ ^projectdashboardv1/ ]]; then
+              echo "Blocked change outside projectdashboardv1: $file"
+              exit 1
+            fi
+
+            if [[ "$file" =~ ^projectdashboardv1/public/developer/ ]] ||
+               [[ "$file" == "projectdashboardv1/public/developer-launcher.js" ]] ||
+               [[ "$file" == "projectdashboardv1/index.html" ]] ||
+               [[ "$file" == "projectdashboardv1/vite.config.ts" ]] ||
+               [[ "$file" == "projectdashboardv1/package.json" ]] ||
+               [[ "$file" == "projectdashboardv1/package-lock.json" ]] ||
+               [[ "$file" =~ (^|/)\.env ]]; then
+              echo "Blocked protected file: $file"
+              exit 1
+            fi
+          done
 
       - name: Commit and push change
         shell: bash
         env:
           REQUEST_ID: ${{ inputs.request_id }}
-          GH_TOKEN: ${{ secrets.REPO_ADMIN_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           gh auth setup-git
           git config user.name "Project Life AI"
           git config user.email "project-life-ai@users.noreply.github.com"
-          git add projectdashboardv1
-          git -c core.hooksPath=/dev/null commit -m "AI change: $REQUEST_ID"
+          git switch -c "ai/$REQUEST_ID"
+          git -c core.hooksPath=/dev/null commit -qm "AI change: $REQUEST_ID"
           git -c core.hooksPath=/dev/null push --set-upstream origin "ai/$REQUEST_ID"
 
       - name: Create pull request
+        if: ${{ inputs.open_pr }}
         id: pull_request
         shell: bash
         env:
@@ -199,7 +253,6 @@ jobs:
           USER_TASK: ${{ inputs.task }}
           TARGET_VIEWPORT: ${{ inputs.viewport }}
           PAGE_URL: ${{ inputs.page_url }}
-          CODEX_SUMMARY: ${{ steps.codex.outputs.final-message }}
         run: |
           node <<'NODE'
           const fs = require('node:fs')
@@ -213,14 +266,9 @@ jobs:
           - Ansicht: ${process.env.TARGET_VIEWPORT || 'all'}
           - Request: ${process.env.REQUEST_ID || ''}
           
-          ## Codex-Zusammenfassung
-          
-          ${process.env.CODEX_SUMMARY || 'Änderung umgesetzt und Build erfolgreich geprüft.'}
-          
           ## Prüfung
           
-          - npm ci
-          - npm run build
+          - Typprüfung, Tests und Build
           - geschützte Pfade unverändert
           `
           fs.writeFileSync('/tmp/pr-body.md', body)
