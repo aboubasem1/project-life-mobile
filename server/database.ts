@@ -293,6 +293,31 @@ export async function ensureDatabaseSchema(): Promise<void> {
 
     CREATE INDEX IF NOT EXISTS lifeos_knowledge_chunks_room_knowledge_idx
       ON lifeos_knowledge_chunks (room_id, knowledge_id);
+
+    CREATE TABLE IF NOT EXISTS lifeos_jo_settings (
+      room_id text PRIMARY KEY REFERENCES lifeos_sync_rooms(room_id) ON DELETE CASCADE,
+      free_only boolean NOT NULL DEFAULT true,
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS lifeos_jo_turns (
+      id uuid PRIMARY KEY,
+      room_id text NOT NULL REFERENCES lifeos_sync_rooms(room_id) ON DELETE CASCADE,
+      parent_id uuid UNIQUE REFERENCES lifeos_jo_turns(id) ON DELETE CASCADE,
+      question text NOT NULL,
+      answer text NOT NULL DEFAULT '',
+      status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done')),
+      route text NOT NULL DEFAULT 'sources' CHECK (route IN ('sources', 'free', 'paid')),
+      model text,
+      cost_eur numeric(12,6) NOT NULL DEFAULT 0,
+      private boolean NOT NULL DEFAULT true,
+      sources jsonb NOT NULL DEFAULT '[]'::jsonb,
+      notice text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+
+    CREATE INDEX IF NOT EXISTS lifeos_jo_turns_room_created_idx
+      ON lifeos_jo_turns (room_id, created_at DESC);
   `).then(() => undefined).catch(error => {
     schemaPromise = null
     throw error

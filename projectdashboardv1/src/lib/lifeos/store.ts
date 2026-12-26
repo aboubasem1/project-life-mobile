@@ -269,6 +269,7 @@ export function normalizeKnowledge(raw: unknown): KnowledgeItem | null {
     confidence: boundedUnit(item.confidence),
     sourceReelId: asOptionalString(item.sourceReelId),
     areaLocked: item.areaLocked === true ? true : undefined,
+    privacy: item.privacy === 'private' || item.privacy === 'shareable' ? item.privacy : undefined,
     createdAt: isoOrNow(item.createdAt),
     updatedAt: isoOrNow(item.updatedAt),
   }

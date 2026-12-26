@@ -101,6 +101,8 @@ export type KnowledgeItem = {
   confidence?: number
   sourceReelId?: string
   areaLocked?: boolean
+  /** Jo Chat: may this entry go to a free model? Unset means the server's rules decide. */
+  privacy?: 'private' | 'shareable'
   createdAt: string
   updatedAt: string
 }
