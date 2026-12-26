@@ -32,6 +32,7 @@ export function CommandPalette({
   onClose,
   onNavigate,
   onOpenCapture,
+  onAskJo,
   onOpenHit,
 }: {
   state: LifeOsState
@@ -41,6 +42,7 @@ export function CommandPalette({
   onClose: () => void
   onNavigate: (view: AppView, entityId?: string) => void
   onOpenCapture: (preset?: string) => void
+  onAskJo: (question: string) => void
   onOpenHit: (hit: SearchHit) => void
 }) {
   const [query, setQuery] = useState('')
@@ -91,6 +93,10 @@ export function CommandPalette({
           </div>
         </label>
         <div className="lifeos-palette-list">
+          <button type="button" className="lifeos-palette-item" onClick={() => onAskJo(query.trim())}>
+            <strong>Jo fragen</strong>
+            <span>{query.trim() ? `„${query.trim()}“` : 'Antwort aus deinem Wissen'}</span>
+          </button>
           {commands.map(item => (
             <button
               key={item.id}

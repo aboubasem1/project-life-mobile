@@ -1,6 +1,6 @@
 # Jo Chat: ein Chat mit gemeinsamem Gedächtnis und Modellwahl
 
-Status: Entwurf, wartet auf Freigabe. Es ist noch nichts gebaut.
+Status: freigegeben am 26.12.2026. Stufe 1 ist umgesetzt, siehe `docs/jo-orchestrator.md`. Stufe 2 und 3 sind offen.
 
 ## Zweck
 

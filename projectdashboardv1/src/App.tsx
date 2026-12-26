@@ -1625,6 +1625,7 @@ function App() {
   const [phoneMoreOpen, setPhoneMoreOpen] = useState(false)
   const [captureOpen, setCaptureOpen] = useState(false)
   const [capturePreset, setCapturePreset] = useState('')
+  const [captureTab, setCaptureTab] = useState<'capture' | 'ask'>('capture')
   const [captureClassifyAs, setCaptureClassifyAs] = useState<CaptureTargetType | undefined>(undefined)
   const [captureMode, setCaptureMode] = useState<'default' | 'shopping' | 'stock' | 'med-log' | 'goal' | 'finance' | 'list'>('default')
   const [labDataSection, setLabDataSection] = useState<LabDataSection>(() => labDataSectionFromHash())
@@ -2577,8 +2578,10 @@ function App() {
     raw?: string
     classifyAs?: CaptureTargetType
     mode?: typeof captureMode
+    tab?: 'capture' | 'ask'
   }) => {
     setCapturePreset(options?.raw ?? '')
+    setCaptureTab(options?.tab ?? 'capture')
     setCaptureClassifyAs(options?.classifyAs)
     setCaptureMode(options?.mode ?? 'default')
     setCaptureOpen(true)
@@ -3863,6 +3866,10 @@ function App() {
                 </IconButton>
               </div>
               <div className="phone-more-list">
+                <button type="button" className="secondary-button secondary-button--full" onClick={() => { setPhoneMoreOpen(false); openUniversalCapture({ tab: 'ask' }) }}>
+                  <Sparkles size={16} />
+                  Jo fragen
+                </button>
                 <button type="button" className="secondary-button secondary-button--full" onClick={() => {setPhoneMoreOpen(false); setWorkshopOpen(true)}}>
                   <Printer size={16} />Werkstatt
                 </button>
@@ -3939,6 +3946,10 @@ function App() {
             setPaletteOpen(false)
             openUniversalCapture({ raw: preset ?? '' })
           }}
+          onAskJo={question => {
+            setPaletteOpen(false)
+            openUniversalCapture({ raw: question, tab: 'ask' })
+          }}
           onOpenHit={hit => {
             setPaletteOpen(false)
             if (hit.kind === 'project') navigateTo('project', hit.id)
@@ -3968,6 +3979,7 @@ function App() {
       {captureOpen && (
         <CaptureSheet
           initialRaw={capturePreset}
+          initialTab={captureTab}
           initialClassifyAs={captureClassifyAs}
           initialMode={captureMode}
           inactive={privateNotesOpen}
@@ -4070,6 +4082,11 @@ function App() {
               }
             }
             return handleLifeOsCapture(input)
+          }}
+          onOpenSource={id => {
+            setCaptureOpen(false)
+            setCapturePreset('')
+            navigateTo('knowledge', id)
           }}
           onOpenPrivateNotes={text => {
             openPrivateNotes(text, () => {
