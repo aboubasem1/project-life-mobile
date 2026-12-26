@@ -1,6 +1,6 @@
 # Jo Chat: ein Chat mit gemeinsamem Gedächtnis und Modellwahl
 
-Status: freigegeben am 26.12.2026. Stufe 1 und das gemeinsame Gedächtnis aus Stufe 2 sind umgesetzt, siehe `docs/jo-orchestrator.md`. Stufe 3 ist gebaut; der erste Lauf mit der echten Anmeldung des Inhabers steht aus. Offen ist die automatische Übernahme von Paperclip-Ergebnissen.
+Status: freigegeben am 26.12.2026. Stufe 1 und das gemeinsame Gedächtnis aus Stufe 2 sind umgesetzt, siehe `docs/jo-orchestrator.md`. Stufe 3 ist umgesetzt; der Testlauf mit der echten Anmeldung des Inhabers war am 26.12.2026 erfolgreich. Offen ist die automatische Übernahme von Paperclip-Ergebnissen.
 
 ## Zweck
 
