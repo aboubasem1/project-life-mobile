@@ -159,6 +159,11 @@ rm -f "$incoming"
 
 echo "LifeOS deployment healthy at revision $revision."
 
+# Backups must also exist off this server. Without a recent copy there, make one now.
+compose_release "$release" "$revision" exec -T backup backup-database.sh --check < /dev/null \
+  || compose_release "$release" "$revision" exec -T backup backup-database.sh < /dev/null \
+  || echo "::warning title=Backup::The off-server backup failed. The copy on the server is kept."
+
 # The release stays active, but a broken protection rule marks the deployment as failed.
 compose_release "$release" "$revision" exec -T api node --input-type=module - \
   < "$release/infrastructure/scripts/jo-check.mjs"
