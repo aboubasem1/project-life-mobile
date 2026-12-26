@@ -66,8 +66,11 @@ def model_key():
     try:
         with request.urlopen(request.Request(KEY_INFO, headers={"Authorization": "Bearer " + key}), timeout=20) as response:
             info = json.loads(response.read())["data"]
+    except error.HTTPError as problem:
+        shape = "openrouter" if key.startswith("sk-or-") else "not_openrouter"
+        raise SystemExit("MODEL_KEY=refused_by_openrouter http=" + str(problem.code) + " format=" + shape) from None
     except error.URLError:
-        raise SystemExit("MODEL_KEY=refused_by_openrouter") from None
+        raise SystemExit("MODEL_KEY=openrouter_unreachable") from None
     limit = info.get("limit")
     if not isinstance(limit, (int, float)) or not 0 < limit <= MAX_LIMIT_USD:
         raise SystemExit("MODEL_KEY=needs_limit_up_to_" + str(MAX_LIMIT_USD) + "_usd")
