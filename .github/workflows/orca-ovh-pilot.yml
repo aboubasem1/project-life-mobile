@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
       - name: Validate installer
         run: bash -n infrastructure/scripts/install-orca-pilot.sh
-      - name: Install loopback-only pilot via existing SSH bridge
+      - name: Diagnose Orca startup without exposing pairing credentials
         shell: bash
         run: |
           set -euo pipefail
@@ -36,4 +36,4 @@ jobs:
           trap 'rm -rf "$tmp"' EXIT
           printf '%s\n' "$OVH_SSH_PRIVATE_KEY" > "$tmp/key"
           printf '%s\n' "$OVH_KNOWN_HOSTS" > "$tmp/known_hosts"
-          ssh -T -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o ConnectTimeout=15 -p "$OVH_SSH_PORT" "$OVH_USER@$OVH_HOST" 'if [ "$(id -u)" = 0 ]; then bash -s -- --install-loopback; else sudo -n bash -s -- --install-loopback; fi' < infrastructure/scripts/install-orca-pilot.sh
+          ssh -T -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o ConnectTimeout=15 -p "$OVH_SSH_PORT" "$OVH_USER@$OVH_HOST" 'sudo -n systemctl show lifeos-orca -p ActiveState -p SubState -p Result -p ExecMainCode -p ExecMainStatus; sudo -n journalctl -u lifeos-orca -n 80 --no-pager | grep -Ei "error|failed|cannot|permission|unknown|invalid|glibc|require|start|listen|exit|address" | grep -Eiv "pair|token|secret|key|://|credential" || true; printf "Binary: "; test -x /opt/lifeos-orca/bin/orca-ide && echo present; sudo -n -u lifeos-orca -H /opt/lifeos-orca/bin/orca-ide serve --help 2>&1 | head -n 40'
