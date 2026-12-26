@@ -7,6 +7,8 @@ const DEFAULT_OPENAI_URL = 'https://api.openai.com/v1/audio/transcriptions'
 const DEFAULT_OPENAI_MODEL = 'gpt-transcribe'
 const DEFAULT_DEEPINFRA_URL = 'https://api.deepinfra.com/v1/inference/openai/whisper-large-v3-turbo'
 const DEFAULT_DEEPINFRA_MODEL = 'openai/whisper-large-v3-turbo'
+export const LOCAL_WHISPER_MODEL = 'Systran/faster-whisper-small'
+const LOCAL_WHISPER_URL = 'http://huggingface-whisper:8765/transcribe'
 
 export type TranscriptionRequestBody = {
   audioBase64?: unknown
@@ -19,7 +21,7 @@ export type TranscriptSegment = {
   text: string
 }
 
-export type TranscriptionProviderId = 'deepinfra' | 'openai' | 'whisper'
+export type TranscriptionProviderId = 'deepinfra' | 'openai' | 'whisper' | 'huggingface-local'
 
 export type TranscriptionResult = {
   transcript: string
@@ -37,7 +39,7 @@ export type TranscribeAudioOptions = {
   /** Prefer timed segments when the provider supports them. */
   includeSegments?: boolean
   /** Force a provider; default prefers DeepInfra when its key is present. */
-  provider?: 'auto' | 'deepinfra' | 'openai'
+  provider?: 'auto' | 'deepinfra' | 'openai' | 'huggingface-local'
 }
 
 function readEnv(name: string): string | undefined {
@@ -68,14 +70,16 @@ export function transcriptionConfig() {
   const providerPref = (readEnv('TRANSCRIPTION_PROVIDER') || 'auto').toLowerCase()
   const deepinfraEnabled = Boolean(deepinfraKey) && !isOff(readEnv('DEEPINFRA_TRANSCRIPTION_ENABLED'))
   const openaiEnabled = Boolean(openaiKey)
-  const anyProvider = deepinfraEnabled || openaiEnabled
+  const localEnabled = readEnv('HF_LOCAL_WHISPER_ENABLED')?.toLowerCase() === 'true'
+  const anyProvider = deepinfraEnabled || openaiEnabled || localEnabled
   return {
     enabled: !isOff(readEnv('TRANSCRIPTION_ENABLED')) && anyProvider,
     deepinfraKey,
     openaiKey,
     deepinfraEnabled,
     openaiEnabled,
-    providerPref: providerPref === 'deepinfra' || providerPref === 'openai' ? providerPref : 'auto' as const,
+    localEnabled,
+    providerPref: providerPref === 'deepinfra' || providerPref === 'openai' || providerPref === 'huggingface-local' ? providerPref : 'auto' as const,
     deepinfraUrl: readEnv('DEEPINFRA_TRANSCRIPTION_URL') || DEFAULT_DEEPINFRA_URL,
     deepinfraModel: readEnv('DEEPINFRA_TRANSCRIPTION_MODEL') || DEFAULT_DEEPINFRA_MODEL,
     apiUrl: readEnv('TRANSCRIPTION_API_URL') || DEFAULT_OPENAI_URL,
@@ -89,10 +93,14 @@ export function transcriptionConfig() {
 export function resolveTranscriptionProvider(
   config: ReturnType<typeof transcriptionConfig>,
   options: TranscribeAudioOptions = {},
-): 'deepinfra' | 'openai' {
+): 'deepinfra' | 'openai' | 'huggingface-local' {
   const forced = options.provider && options.provider !== 'auto'
     ? options.provider
     : config.providerPref === 'auto' ? null : config.providerPref
+  if (forced === 'huggingface-local') {
+    if (!config.localEnabled) throw new SyncHttpError(503, 'Lokales Whisper ist nicht aktiviert.')
+    return 'huggingface-local'
+  }
   if (forced === 'deepinfra') {
     if (!config.deepinfraEnabled) throw new SyncHttpError(503, 'DeepInfra-Transkription ist nicht konfiguriert.')
     return 'deepinfra'
@@ -104,6 +112,7 @@ export function resolveTranscriptionProvider(
   // Auto: prefer DeepInfra for reel/batch work (segments + scale), else OpenAI.
   if (config.deepinfraEnabled) return 'deepinfra'
   if (config.openaiEnabled) return 'openai'
+  if (config.localEnabled) return 'huggingface-local'
   throw new SyncHttpError(503, 'Transkription ist gerade nicht verfügbar.')
 }
 
@@ -380,6 +389,38 @@ async function transcribeWithOpenAi(
   }
 }
 
+async function transcribeWithLocalWhisper(
+  bytes: Buffer,
+  config: ReturnType<typeof transcriptionConfig>,
+  fetchImpl: typeof fetch,
+): Promise<TranscriptionResult> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), config.timeoutMs)
+  try {
+    const response = await fetchImpl(LOCAL_WHISPER_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        ...(config.language ? { 'X-Language': config.language } : {}),
+      },
+      body: new Uint8Array(bytes),
+      signal: controller.signal,
+      redirect: 'error',
+    })
+    if (response.status === 422) throw new SyncHttpError(422, 'Kein Text erkannt.')
+    if (response.status === 413) throw new SyncHttpError(413, 'Audio überschreitet das lokale Limit.')
+    if (response.status === 429) throw new SyncHttpError(429, 'Lokales Whisper ist ausgelastet.', { retryAfterMs: 15000 })
+    if (!response.ok) throw new SyncHttpError(502, 'Lokales Whisper ist gerade nicht verfügbar.')
+    const result = normalizeDeepInfraTranscription(await response.json(), LOCAL_WHISPER_MODEL)
+    return { ...result, provider: 'huggingface-local', cost: 0 }
+  } catch (error) {
+    if (error instanceof SyncHttpError) throw error
+    throw new SyncHttpError(controller.signal.aborted ? 504 : 502, 'Lokales Whisper ist gerade nicht verfügbar.')
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export async function transcribeAudioPayload(
   raw: unknown,
   fetchImpl: typeof fetch = fetch,
@@ -406,6 +447,7 @@ export async function transcribeAudioBytes(
   }
 
   const provider = resolveTranscriptionProvider(config, options)
+  if (provider === 'huggingface-local') return transcribeWithLocalWhisper(bytes, config, fetchImpl)
   if (provider === 'deepinfra') {
     return transcribeWithDeepInfra(bytes, mimeType, config, fetchImpl)
   }
