@@ -2,6 +2,7 @@
 # Private Tailscale access to the isolated Orca service. Runs on the OVH host.
 # enroll: check Orca and register a separate device. The owner signs in.
 # pair:   publish Orca inside the tailnet only and create one phone link.
+# disk:   read only. Shows what fills the disk. The result is sealed as well.
 # Orca stays on loopback and Paperclip's own device is not touched. The workflow
 # log is public, so links are sealed and no account data is printed.
 set -euo pipefail
@@ -72,5 +73,14 @@ pair)
   check_orca
   check_neighbours
   echo PAIR=created ;;
-*) echo "Usage: $0 enroll|pair"; exit 2 ;;
+disk)
+  {
+    df -h --output=size,used,avail,pcent / | tail -1
+    docker system df
+    echo "-- images"; docker image ls --format '{{.Size}} {{.Repository}}:{{.Tag}} {{.ID}} {{.CreatedSince}}'
+    echo "-- used by containers"; docker ps -a --format '{{.Names}} {{.State}} {{.Image}}'
+    echo "-- folders"; sudo -n timeout 60 du -xhd2 --threshold=200M / 2>/dev/null | sort -rh | head -30
+  } 2>&1 | seal DISK
+  echo DISK=sealed ;;
+*) echo "Usage: $0 enroll|pair|disk"; exit 2 ;;
 esac
