@@ -1,3 +1,4 @@
+import { taskPlanTime } from '../decision-engine/decisions/task.js'
 import {
   areaLabel,
   buildAreaDistribution,
@@ -118,7 +119,7 @@ export type ConvertResult = {
   decision?: Decision
   signal?: Signal
   activity?: ActivityRecord
-  task?: { id: string; title: string; projectId?: string; lifeArea?: LifeAreaKey }
+  task?: { id: string; title: string; projectId?: string; lifeArea?: LifeAreaKey; time?: string }
   goal?: { id: string; title: string; lifeArea?: LifeAreaKey }
   relations: Relation[]
   events: DomainEvent[]
@@ -183,7 +184,10 @@ export function convertCapture(capture: Capture): ConvertResult {
 
   switch (type) {
     case 'task': {
-      const task = { id: createId(), title, projectId: capture.projectId, lifeArea: capture.lifeArea }
+      // With several suggestions it is unclear which date belongs to this one task.
+      const suggestions = capture.decisionPreview?.items ?? []
+      const time = suggestions.length === 1 ? taskPlanTime(capture.raw, suggestions[0].due) : ''
+      const task = { id: createId(), title, projectId: capture.projectId, lifeArea: capture.lifeArea, time }
       events.push(event('task.created', 'task', task.id, { title, ...(capture.lifeArea ? { lifeArea: capture.lifeArea } : {}) }))
       events.push(...assignAreaEvents('task', task.id, capture.lifeArea))
       linkConverted('task', task.id)

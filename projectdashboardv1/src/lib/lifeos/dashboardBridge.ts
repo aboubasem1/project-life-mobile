@@ -46,7 +46,7 @@ export function applyConvertToDashboard(dashboard: BridgeState, result: ConvertR
       id: result.task.id,
       title: result.task.title,
       tag: '',
-      time: '',
+      time: result.task.time ?? '',
       done: false,
       priority: 'p3',
       lifeArea: result.task.lifeArea,
