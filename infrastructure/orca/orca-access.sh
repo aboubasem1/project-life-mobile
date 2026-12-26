@@ -12,6 +12,7 @@
 # login:  start both sign-ins in visible Orca terminals. Only the owner can approve them.
 # screen: read the open terminals once, for example a sign-in link. Sealed.
 # try:    small live test of both agents with the owner's subscriptions, see try-agents.sh.
+# memory: read-only check why an accepted proposal is not visible to agents. Sealed, no entry text.
 # Orca stays on loopback and Paperclip's own device is not touched. The workflow
 # log is public, so links are sealed and no account data is printed.
 set -euo pipefail
@@ -179,5 +180,23 @@ walk(json.load(sys.stdin))' | sort -u | while read -r handle; do
   free -m | awk '/Mem/{print "MEMORY_MB_FREE=" $7 " OF " $2}'
   check_orca
   check_neighbours ;;
-*) echo "Usage: $0 enroll|pair|disk|clean|agents|project|status|help|login|screen|try"; exit 2 ;;
+memory)
+  db=$(docker ps -q --filter label=com.docker.compose.project=lifeos --filter label=com.docker.compose.service=postgres)
+  docker exec -i "$db" sh -c 'PGOPTIONS="-c default_transaction_read_only=on" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -P pager=off' <<'SQL' 2>&1 | seal DISK
+\echo rooms
+SELECT dense_rank() OVER (ORDER BY room_id) room, cardinality(device_tokens) devices, updated_at::timestamptz(0),
+  jsonb_array_length(coalesce(snapshot->'lifeOs'->'knowledge','[]')) knowledge FROM lifeos_sync_rooms ORDER BY room_id;
+\echo agents
+SELECT (SELECT count(DISTINCT r.room_id) FROM lifeos_sync_rooms r WHERE r.room_id <= a.room_id) room, name, can_propose, allow_private, areas, last_used_at::timestamptz(0) FROM lifeos_agents a;
+\echo proposals
+SELECT (SELECT count(DISTINCT r.room_id) FROM lifeos_sync_rooms r WHERE r.room_id <= p.room_id) room, agent_name, status, created_at::timestamptz(0),
+  (SELECT count(*) FROM lifeos_sync_rooms r, jsonb_array_elements(coalesce(r.snapshot->'lifeOs'->'knowledge','[]')) k WHERE k->>'id' = 'proposal-' || p.id) in_snapshots,
+  (SELECT string_agg(concat_ws('/', 'area=' || coalesce(k->>'lifeArea','none'), 'privacy=' || coalesce(k->>'privacy','auto'), k->>'updatedAt'), ' ') FROM lifeos_sync_rooms r, jsonb_array_elements(coalesce(r.snapshot->'lifeOs'->'knowledge','[]')) k WHERE k->>'id' = 'proposal-' || p.id) state
+FROM lifeos_memory_proposals p ORDER BY created_at DESC LIMIT 5;
+\echo areas
+SELECT coalesce(k->>'lifeArea','none') area, count(*) FROM lifeos_sync_rooms r, jsonb_array_elements(coalesce(r.snapshot->'lifeOs'->'knowledge','[]')) k GROUP BY 1;
+SELECT now()::timestamptz(0);
+SQL
+  ;;
+*) echo "Usage: $0 enroll|pair|disk|clean|agents|project|status|help|login|screen|try|memory"; exit 2 ;;
 esac
