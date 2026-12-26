@@ -185,6 +185,7 @@ import {
   type MorningRitualStepId,
 } from './lib/morningGate'
 import { useLifeOs } from './hooks/useLifeOs'
+import { delayedPush } from './lib/delayedPush'
 import {
   LIFE_OS_CHANGE_EVENT,
   applyConvertResult,
@@ -2019,22 +2020,17 @@ function App() {
   }, [])
 
   useEffect(() => {
-    let pushTimer: number | null = null
+    const upload = delayedPush(() => { void pushDeviceSync().catch(() => {}) }, 600)
     const onChange = (event: Event) => {
       const origin = event instanceof CustomEvent
         ? (event.detail as { origin?: string } | null)?.origin
         : undefined
-      if (origin === 'sync') return
-      if (pushTimer !== null) window.clearTimeout(pushTimer)
-      pushTimer = window.setTimeout(() => {
-        pushTimer = null
-        void pushDeviceSync().catch(() => {})
-      }, 600)
+      if (origin !== 'sync') upload.schedule()
     }
     window.addEventListener(LIFE_OS_CHANGE_EVENT, onChange)
     return () => {
       window.removeEventListener(LIFE_OS_CHANGE_EVENT, onChange)
-      if (pushTimer !== null) window.clearTimeout(pushTimer)
+      upload.stop()
     }
   }, [])
 

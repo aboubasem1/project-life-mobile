@@ -3,6 +3,7 @@ import type { DashboardEntry } from '../types/DashboardEntry'
 import { ENTRIES_KEY, loadAllEntries, pruneDayBackups, upsertEntry } from '../lib/storage'
 import { calculateScore } from '../lib/score'
 import { awardDailyXP } from '../lib/xp-store'
+import { delayedPush } from '../lib/delayedPush'
 import {
   isDeviceSyncEnabled,
   pullDeviceSync,
@@ -34,7 +35,7 @@ export function useEntries(): UseEntriesReturn {
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle')
   const [isOnline, setIsOnline] = useState(() => navigator.onLine)
   const resetTimer = useRef<number | null>(null)
-  const pushTimer = useRef<number | null>(null)
+  const upload = useRef<ReturnType<typeof delayedPush> | null>(null)
 
   const markStatus = useCallback((status: SyncStatus, resetMs = 2000) => {
     setSyncStatus(status)
@@ -46,15 +47,22 @@ export function useEntries(): UseEntriesReturn {
     )
   }, [])
 
-  const schedulePush = useCallback(() => {
-    if (!isDeviceSyncEnabled() || !navigator.onLine) return
-    if (pushTimer.current !== null) window.clearTimeout(pushTimer.current)
-    pushTimer.current = window.setTimeout(() => {
+  useEffect(() => {
+    const pending = delayedPush(() => {
       void pushDeviceSync()
         .then(() => markStatus('synced', 1800))
         .catch(() => markStatus('error', 4000))
     }, 700)
+    upload.current = pending
+    return () => {
+      upload.current = null
+      pending.stop()
+    }
   }, [markStatus])
+
+  const schedulePush = useCallback(() => {
+    if (isDeviceSyncEnabled() && navigator.onLine) upload.current?.schedule()
+  }, [])
 
   const syncNow = useCallback(async () => {
     if (!isDeviceSyncEnabled()) {
@@ -120,7 +128,6 @@ export function useEntries(): UseEntriesReturn {
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
       window.clearInterval(interval)
-      if (pushTimer.current !== null) window.clearTimeout(pushTimer.current)
     }
   }, [syncNow])
 
