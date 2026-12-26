@@ -54,6 +54,7 @@ jobs:
           python tools/creative_gl_browser_check.py
           python tools/test_document_import.py
           python tools/mobile_document_check.py projectdashboardv1/dist --mixed-pdf
+          python tools/yo_browser_check.py projectdashboardv1/dist
       - run: npm run build:server
       - name: Build production container images
         working-directory: .
