@@ -9978,3 +9978,63 @@ button.status-chip.status-chip--good {
 .run-stack .card p[role='status'] {
   color: var(--danger);
 }
+
+.agent-item {
+  display: grid;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.agent-item p {
+  margin: 0;
+}
+
+.agent-item__text {
+  max-height: 240px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.agent-item summary {
+  min-height: 44px;
+  align-content: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.agent-item[open] > * + * {
+  margin-top: 10px;
+}
+
+.agent-item .lifeos-check-row {
+  min-height: 44px;
+  margin: 0;
+}
+
+.agent-item .lifeos-check-row input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.agent-item .lifeos-chip-row,
+.agent-item .lifeos-actions {
+  margin: 0;
+}
+
+.agent-access__code {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  font-size: 13px;
+  user-select: all;
+}
+
+.agent-access > .field-hint,
+[aria-label="Vorschläge von Agenten"] > .field-hint {
+  margin: 8px 0 14px;
+}

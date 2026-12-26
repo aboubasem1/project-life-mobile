@@ -162,7 +162,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,ico,png,svg,woff2}'],
         navigateFallback: null,
         runtimeCaching: [{
-          urlPattern: ({ request }) => request.mode === 'navigate',
+          // Server pages such as the agent sign-in must never be cached or replaced by the app.
+          urlPattern: ({ request, url }) => request.mode === 'navigate' && !url.pathname.startsWith('/api/'),
           handler: 'NetworkFirst',
           options: {
             cacheName: 'lifeos-navigation',

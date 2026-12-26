@@ -19,7 +19,7 @@ const COMMANDS: Command[] = [
   { id: 'reviews', title: 'Reviews', hint: 'Daily bis Yearly', view: 'reviews' },
   { id: 'signals', title: 'Signale', hint: 'Messen', view: 'signals' },
   { id: 'insights', title: 'Insights', hint: 'Nur belegte Muster', view: 'insights' },
-  { id: 'integrations', title: 'Integrationen', hint: 'Connectoren', view: 'integrations' },
+  { id: 'integrations', title: 'Integrationen', hint: 'Agenten, Claude, ChatGPT, Connectoren', view: 'integrations' },
   { id: 'labor', title: 'Lab / Daten', hint: 'Projekte, Ziele und Bestände', view: 'dashboardPlus' },
   { id: 'run', title: 'Generational Run', hint: 'Heute, Experimente, Review', view: 'run' },
 ]

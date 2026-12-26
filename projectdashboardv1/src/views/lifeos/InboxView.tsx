@@ -9,6 +9,7 @@ import {
 import { getLifeOsFileUrl } from '../../lib/objectStorage'
 import { reviewDocument } from '../../lib/lifeos/documentReview'
 import { ChipRow, LifeAreaSelect, LifeOsEmpty, LifeOsPage } from './lifeosUi'
+import { MemoryProposals } from './MemoryProposals'
 
 const TARGETS: CaptureTargetType[] = ['task', 'note', 'knowledge', 'goal', 'event', 'decision', 'reference']
 
@@ -73,6 +74,7 @@ export function InboxView({
       title="Eingang"
       action={<button type="button" className="small-button" onClick={onCapture}>Erfassen</button>}
     >
+      <MemoryProposals />
       {items.length === 0 ? (
         <section className="card">
           <LifeOsEmpty
