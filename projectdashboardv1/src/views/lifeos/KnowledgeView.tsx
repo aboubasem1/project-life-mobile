@@ -507,6 +507,7 @@ export function KnowledgeView({
           <Suspense fallback={<p role="status">Wissensnetz wird geladen…</p>}>
             <KnowledgeNetwork items={filtered} relations={relations} projects={projects}
               goals={goals} decisions={decisions}
+              onConnect={(id, targetId) => onLink(id, { kind:'knowledge', targetId, role:'related_to' })}
               onOpen={node => node.kind === 'knowledge' ? openDetail(node.id) : onOpenEntity(node.kind, node.id)} />
           </Suspense>
         ) : (

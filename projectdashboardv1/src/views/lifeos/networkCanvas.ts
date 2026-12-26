@@ -1,5 +1,12 @@
 import type { Network, NetworkNode } from '../../lib/lifeos/network.js'
 
+import type { NetworkMatch } from '../../lib/lifeos/networkMatches.js'
+
+type Suggestions = {
+  find: (node: NetworkNode, signal: AbortSignal) => Promise<NetworkMatch[]>
+  connect: (from: NetworkNode, to: NetworkNode) => void
+}
+
 const palette = ['#52e3ca','#b698ff','#ffbf75','#65b7ff','#f88fae','#c3eb83','#f2d375','#93d2ee']
 const kinds = { knowledge: 'Wissen', goal: 'Ziel', decision: 'Entscheidung', project: 'Projekt' }
 const roles = new Map([['related_to','verwandt mit'], ['supports','stützt'], ['contradicts','widerspricht'], ['applicable_to','passend für']])
@@ -7,7 +14,7 @@ type Point = { x: number; y: number; z: number }
 type Dot = Point & { node: NetworkNode; color: string; radius: number }
 const tau = Math.PI * 2
 
-export function mountNetwork(root: HTMLElement, graph: Network, open: (node: NetworkNode) => void) {
+export function mountNetwork(root: HTMLElement, graph: Network, open: (node: NetworkNode) => void, suggestions?: Suggestions) {
   const events = new AbortController()
   const options = { signal: events.signal }
   const element = <K extends keyof HTMLElementTagNameMap>(tag: K, parent: HTMLElement, text = '') => {
@@ -61,7 +68,59 @@ export function mountNetwork(root: HTMLElement, graph: Network, open: (node: Net
   info.className = 'net-info'
   info.setAttribute('aria-live','polite')
 
+  let pending: AbortController | undefined
+  let matches: NetworkMatch[] = []
+  function follow(other: NetworkNode) {
+    if (groups.value && groups.value !== other.group) {
+      groups.value = other.group
+      layout()
+      reset()
+    }
+    select(other)
+  }
+
+  function addSuggestions(node: NetworkNode, service: Suggestions) {
+    const panel = element('div',info)
+    panel.className = 'net-suggestions'
+    const trigger = button(panel,'Ähnliche Einträge finden', () => {
+      const request = new AbortController()
+      pending = request
+      trigger.disabled = true
+      trigger.textContent = 'Suche läuft…'
+      void service.find(node,request.signal).then(result => {
+        if (request.signal.aborted) return
+        matches = result
+        panel.replaceChildren()
+        element('strong',panel,result.length ? 'Vorschläge · noch nicht verknüpft' : 'Keine weiteren Treffer in der Auswahl.')
+        if (matches.length && groups.value && matches.some(m => m.node.group !== groups.value)) {
+          groups.value = ''
+          layout()
+          zoom = 1
+          yaw = pitch = panX = panY = 0
+        }
+        for (const match of matches) {
+          const row = element('div',panel)
+          row.className = 'net-match'
+          const link = button(row,match.node.title,() => follow(match.node))
+          element('small',link,match.reason)
+          const save = button(row,'Verknüpfen',() => {
+            save.disabled = true
+            service.connect(node,match.node)
+          })
+          save.setAttribute('aria-label',node.title + ' mit ' + match.node.title + ' verknüpfen')
+        }
+        draw()
+      }).catch(() => {
+        if (request.signal.aborted) return
+        trigger.disabled = false
+        trigger.textContent = 'Erneut versuchen'
+      })
+    })
+  }
+
   function select(node?: NetworkNode) {
+    pending?.abort()
+    matches = []
     selected = node
     picker.value = node?.key ?? ''
     action.disabled = !node
@@ -74,17 +133,11 @@ export function mountNetwork(root: HTMLElement, graph: Network, open: (node: Net
       if (topics) element('div',info,topics)
       const related = graph.edges.filter(e => e.from === node || e.to === node)
       if (!related.length) element('div',info,'Keine gespeicherte Verbindung in dieser Auswahl.')
+      if (node.kind === 'knowledge' && suggestions) addSuggestions(node,suggestions)
       for (const e of related) {
         const other = e.from === node ? e.to : e.from
         const caption = e.from.title + ' → ' + (roles.get(e.role) ?? e.role) + ' → ' + e.to.title
-        button(info,caption,() => {
-          if (groups.value && groups.value !== other.group) {
-            groups.value = other.group
-            layout()
-            reset()
-          }
-          select(other)
-        })
+        button(info,caption,() => follow(other))
       }
     }
     draw()
@@ -159,11 +212,20 @@ export function mountNetwork(root: HTMLElement, graph: Network, open: (node: Net
       const active = selected === e.from || selected === e.to
       line(points.get(e.from.key)!,points.get(e.to.key)!, active ? '#fff' : '#9eb6d9',active ? .96 : selected ? .12 : .52,active ? 1.8 : 1)
     }
+    const origin = selected && points.get(selected.key)
+    if (origin && matches.length) {
+      ctx.setLineDash([6,4])
+      for (const match of matches) {
+        const target = points.get(match.node.key)
+        if (target) line(origin,target,'#f8cb76',1,1.8)
+      }
+      ctx.setLineDash([])
+    }
     const adjacent = selected && graph.neighbors.get(selected.key)
     for (const dot of hits) {
       const active = selected === dot.node
       const r = dot.radius * Math.min(1.65, Math.sqrt(zoom)) + (active ? 2 : 0)
-      ctx.globalAlpha = selected && !active && !adjacent?.has(dot.node) ? .34 : 1
+      ctx.globalAlpha = selected && !active && !adjacent?.has(dot.node) && !matches.some(m => m.node === dot.node) ? .34 : 1
       ctx.fillStyle = dot.color
       ctx.beginPath()
       ctx.arc(dot.x,dot.y,r,0,tau)
@@ -263,5 +325,5 @@ export function mountNetwork(root: HTMLElement, graph: Network, open: (node: Net
   picker.addEventListener('change', () => select(graph.nodes.get(picker.value)),options)
   reset()
   resize.observe(canvas)
-  return () => { events.abort(); resize.disconnect(); root.replaceChildren() }
+  return () => { pending?.abort(); events.abort(); resize.disconnect(); root.replaceChildren() }
 }

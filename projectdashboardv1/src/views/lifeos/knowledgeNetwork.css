@@ -73,3 +73,9 @@
   .knowledge-network .net-legend span:last-child { margin-left: 0; }
   .knowledge-network canvas { height: clamp(280px, 43svh, 420px); }
 }
+.knowledge-network .net-suggestions { margin: 12px 0; }
+.knowledge-network .net-suggestions strong { color: #f8cb76; }
+.knowledge-network .net-match { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
+.knowledge-network .net-match button:first-child { flex: 1 1 170px; min-width: 0; }
+.knowledge-network .net-match button:last-child { color: #96f2db; }
+.knowledge-network .net-match small { display: block; color: #d3dae7; margin-top: 3px; }

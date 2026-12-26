@@ -18,6 +18,7 @@ import { runDecisionRequest } from './decision-core.js'
 import { runTranscriptionRequest } from './transcription-core.js'
 import { handleStorageRequest } from './storage-api.js'
 import { handleReelRequest } from './reel-api.js'
+import { similarKnowledge } from './network-similarity.js'
 import { searchRoomKnowledge } from './knowledge-index.js'
 import { handleKnowledgeQuizRequest } from './knowledge-quiz.js'
 import { authorizeDevice, handleJoChatRequest } from './jo-chat.js'
@@ -74,6 +75,15 @@ export async function handleSyncRequest(request: Request): Promise<Response> {
 
     if (pathname.includes('/api/reels')) {
       return await handleReelRequest(request)
+    }
+    if (pathname === '/api/knowledge/similar' && request.method === 'POST') {
+      const room = await authorizeDevice(request)
+      const input = await readSyncJson<{ id?: unknown; version?: unknown }>(request)
+      if (typeof input?.id !== 'string' || !input.id || input.id.length > 256
+        || typeof input.version !== 'string' || !input.version || input.version.length > 64) {
+        return syncJson({ error: 'Eintrag und Version erforderlich.' }, 400)
+      }
+      return syncJson({ hits: await similarKnowledge(room, input.id, input.version) })
     }
     if (pathname.endsWith('/api/knowledge/search') && request.method === 'GET') {
       const roomId = request.headers.get('x-life-os-room')?.trim() ?? ''
