@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowUp, LockKeyhole, Mic, Sparkles, Trash2, X } from 'lucide-react'
 import {
-  askJo, askJoPaid, clearJo, formatEur, joChatPaired, loadJo, routeLabel, setJoFreeOnly, type JoState, type JoTurn,
+  askJo, askJoPaid, askJoSubscription, clearJo, formatEur, joChatPaired, loadJo, routeLabel, setJoFreeOnly, type JoState, type JoTurn,
 } from '../../lib/jo-chat'
+import { CHATGPT_USAGE_URL } from '../../lib/chatgpt'
 
 export function JoTabs({ value, onChange }: { value: 'capture' | 'ask'; onChange: (next: 'capture' | 'ask') => void }) {
   return (
@@ -85,7 +86,31 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
   }
 
   const better = (turn: JoTurn) => {
-    if (!state?.paid.ready || turn.parentId || turn.route === 'paid' || state.turns.some(item => item.parentId === turn.id)) return null
+    if (!state || turn.parentId || turn.route === 'paid' || turn.route === 'subscription' || state.turns.some(item => item.parentId === turn.id)) return null
+    if (state.subscription.ready) {
+      const askPlan = (allowPrivate: boolean) => void run('paid', () => askJoSubscription(turn.id, allowPrivate)).then(ok => { if (ok) setConfirmPaid('') })
+      if (confirmPaid !== turn.id) {
+        const consent = turn.private && !state.subscription.privateOk
+        return (
+          <button type="button" className="jo-chat__link" disabled={busy !== ''} onClick={() => consent ? setConfirmPaid(turn.id) : askPlan(false)}>
+            Mit ChatGPT-Abo beantworten
+          </button>
+        )
+      }
+      return (
+        <div className="jo-chat__confirm">
+          <p>
+            <LockKeyhole size={13} aria-hidden /> Private Fragen, passende Einträge und der Verlauf davor gehen dann an OpenAI, ab jetzt auch automatisch.
+            Du kannst das unter Einstellungen → Integrationen zurücknehmen.
+          </p>
+          <button type="button" className="jo-chat__link" disabled={busy !== ''} onClick={() => setConfirmPaid('')}>Abbrechen</button>
+          <button type="button" className="jo-chat__link is-strong" disabled={busy !== ''} onClick={() => askPlan(true)}>
+            {busy === 'paid' ? 'Einen Moment…' : 'Erlauben und beantworten'}
+          </button>
+        </div>
+      )
+    }
+    if (!state.paid.ready) return null
     if (confirmPaid !== turn.id) {
       return <button type="button" className="jo-chat__link" onClick={() => setConfirmPaid(turn.id)}>Genauer beantworten</button>
     }
@@ -142,6 +167,14 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
             <input type="checkbox" role="switch" checked={state?.freeOnly ?? true} disabled={!state || busy !== ''}
               onChange={event => { setConfirmPaid(''); void run('setting', () => setJoFreeOnly(event.target.checked)) }} />
           </label>
+
+          {(state?.subscription.connected || state?.subscription.needsLogin) && (
+            <p className="jo-chat__plan">
+              {state.subscription.needsLogin ? 'ChatGPT-Abo: bitte unter Einstellungen → Integrationen neu anmelden'
+                : state.subscription.limited ? 'ChatGPT-Abo: Limit erreicht' : 'ChatGPT-Abo ist verbunden'}
+              {state.subscription.connected && <> · <a href={CHATGPT_USAGE_URL} target="_blank" rel="noreferrer">Nutzung verwalten</a></>}
+            </p>
+          )}
 
           <div className="jo-chat__log" role="log" aria-live="polite">
             {!state && !error && <p className="capture-sheet__hint">Jo lädt…</p>}

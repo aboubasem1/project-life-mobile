@@ -9426,6 +9426,17 @@ button.status-chip.status-chip--good {
   flex: none;
 }
 
+.jo-chat__plan {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.jo-chat__plan a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .jo-chat__log {
   flex: 1 1 auto;
   min-height: 0;

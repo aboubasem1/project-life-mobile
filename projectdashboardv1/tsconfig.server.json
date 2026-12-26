@@ -16,6 +16,7 @@
     "../server/database.ts",
     "../server/health-status.ts",
     "../server/http.ts",
+    "../server/chatgpt-http.ts",
     "../server/hook-core.ts",
     "../server/health-ingest-core.ts",
     "../server/object-storage.ts",

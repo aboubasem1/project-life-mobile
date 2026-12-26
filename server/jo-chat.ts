@@ -1,3 +1,4 @@
+import { askSubscription, readSubscription, setSubscriptionPrivate } from './chatgpt-client.js'
 import { databaseConfigured, databaseQuery } from './database.js'
 import { SyncHttpError } from './http-error.js'
 import { chooseRoute, isPrivateDoc, selectContext } from './jo-policy.js'
@@ -15,7 +16,7 @@ export type JoTurn = {
   question: string
   answer: string
   status: 'pending' | 'done'
-  route: 'sources' | 'free' | 'paid'
+  route: 'sources' | 'free' | 'subscription' | 'paid'
   model: string | null
   costEur: number
   private: boolean
@@ -72,11 +73,11 @@ async function readFreeOnly(roomId: string): Promise<boolean> {
 async function closeInterrupted(roomId: string): Promise<void> {
   await databaseQuery(`
     DELETE FROM lifeos_jo_turns
-    WHERE room_id = $1 AND status = 'pending' AND parent_id IS NOT NULL AND created_at < now() - interval '5 minutes'
+    WHERE room_id = $1 AND status = 'pending' AND parent_id IS NOT NULL AND created_at < now() - interval '8 minutes'
   `, [roomId])
   await databaseQuery(`
     UPDATE lifeos_jo_turns SET status = 'done', notice = 'Die Antwort wurde unterbrochen. Bitte frag noch einmal.'
-    WHERE room_id = $1 AND status = 'pending' AND created_at < now() - interval '5 minutes'
+    WHERE room_id = $1 AND status = 'pending' AND created_at < now() - interval '8 minutes'
   `, [roomId])
 }
 
@@ -96,6 +97,7 @@ async function state(roomId: string): Promise<Response> {
     freeOnly: await readFreeOnly(roomId),
     freeReady: freeConfigured(),
     paid: { ready: paidConfigured(), maxEur: paidCeilingEur(), model: PAID_MODEL.id, monthEur: await paidSpentEur(), monthLimitEur: PAID_MONTHLY_EUR },
+    subscription: await readSubscription(roomId),
     turns: await readTurns(roomId),
   })
 }
@@ -166,7 +168,26 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
   `, [id, room.roomId, question, context.private, context.inherited])
   if (!inserted.rowCount) throw new SyncHttpError(409, 'Jo beantwortet gerade schon eine Frage.')
 
-  // Private questions stop here: neither Jev nor a free model sees them.
+  const general = 'Allgemeines Modellwissen, nicht aus LifeOS.'
+  const subscription = await readSubscription(room.roomId)
+  // Private questions leave the server only for the owner's own ChatGPT plan, and only after consent.
+  if (context.private && subscription.ready && subscription.privateOk) {
+    try {
+      const result = await askSubscription(room.roomId, buildMessages(question, context.hits, answered(turns).slice(-HISTORY_TURNS)))
+      await finish(id, {
+        answer: result.content, route: 'subscription', model: result.model, private: true, sources: context.hits.map(sourceOf),
+        notice: context.hits.length ? undefined : general,
+      })
+    } catch (error) {
+      await finish(id, {
+        answer: context.hits.length ? 'Dazu passen diese Einträge in LifeOS.' : 'Dazu habe ich in LifeOS nichts gefunden.',
+        route: 'sources', private: true, sources: context.hits.map(sourceOf), notice: `${messageOf(error)} Deshalb nur Fundstellen.`,
+      })
+    }
+    return state(room.roomId)
+  }
+
+  // Otherwise they stop here: neither Jev nor a free model sees them.
   const freeReady = freeConfigured()
   const assessment = context.private ? null : await assessQuestion(question, fetchImpl)
   const route = chooseRoute({
@@ -181,8 +202,10 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
     sources: context.hits.map(sourceOf),
   }
   // The owner allowed automatic paid answers for questions that are not private, once the switch is off.
-  const payable = !context.private && !(assessment?.need === 'lookup' && context.hits.length > 0) && paidConfigured()
-  if (route === 'sources' && !(payable && !await readFreeOnly(room.roomId))) {
+  const answerable = !context.private && !(assessment?.need === 'lookup' && context.hits.length > 0)
+  const payable = answerable && paidConfigured()
+  const included = answerable && subscription.ready
+  if (route === 'sources' && !included && !(payable && !await readFreeOnly(room.roomId))) {
     const notice = context.inherited
       ? 'Folgefrage zu etwas Privatem, deshalb nur Fundstellen.'
       : context.private
@@ -197,6 +220,19 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
   const messages = buildMessages(question, docs, history)
   const base = { private: false, sources: docs.map(sourceOf) }
   let refusal = 'Es ist kein Gratis-Modell eingerichtet.'
+  const trySubscription = async (): Promise<boolean> => {
+    try {
+      const result = await askSubscription(room.roomId, messages)
+      await finish(id, { ...base, answer: result.content, route: 'subscription', model: result.model, notice: docs.length ? undefined : general })
+      return true
+    } catch (error) {
+      refusal = messageOf(error)
+      return false
+    }
+  }
+  // Hard questions go to the owner's ChatGPT plan first. For all others it steps in when no free model answers.
+  const hard = included && assessment?.difficulty === 'hard'
+  if (hard && await trySubscription()) return state(room.roomId)
   if (route === 'free') {
     try {
       const result = await askFree(messages, fetchImpl)
@@ -207,13 +243,14 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
         model: result.model,
         notice: assessment?.difficulty === 'hard'
           ? 'Schwierige Frage. Prüfe die Antwort oder lass sie genauer beantworten.'
-          : docs.length ? undefined : 'Allgemeines Modellwissen, nicht aus LifeOS.',
+          : docs.length ? undefined : general,
       })
       return state(room.roomId)
     } catch (error) {
       refusal = messageOf(error)
     }
   }
+  if (included && !hard && await trySubscription()) return state(room.roomId)
   // Read the switch again: it may have been turned on while the free models were asked.
   if (payable && !await readFreeOnly(room.roomId)) {
     try {
@@ -224,7 +261,7 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
         route: 'paid',
         model: result.model,
         costEur: result.costEur,
-        notice: docs.length ? undefined : 'Allgemeines Modellwissen, nicht aus LifeOS.',
+        notice: docs.length ? undefined : general,
       })
       return state(room.roomId)
     } catch (error) {
@@ -235,33 +272,50 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
   return state(room.roomId)
 }
 
-async function askAgainPaid(room: Room, request: Request, fetchImpl: typeof fetch): Promise<Response> {
-  const body = await readSyncJson<{ id?: unknown; turnId?: unknown }>(request)
+/** One better answer per question, from the ChatGPT plan or from the paid model. */
+async function askAgain(room: Room, request: Request, via: 'subscription' | 'paid', fetchImpl: typeof fetch): Promise<Response> {
+  const body = await readSyncJson<{ id?: unknown; turnId?: unknown; allowPrivate?: unknown }>(request)
   const id = typeof body?.id === 'string' && UUID.test(body.id) ? body.id : ''
   const turnId = typeof body?.turnId === 'string' && UUID.test(body.turnId) ? body.turnId : ''
   if (!id || !turnId) throw new SyncHttpError(422, 'Die Frage fehlt.')
-  if (await readFreeOnly(room.roomId)) throw new SyncHttpError(409, '„Kostenlos“ ist an. Bezahlte Modelle sind gesperrt.')
-  if (!paidConfigured()) throw new SyncHttpError(503, 'Kein bezahltes Modell eingerichtet.')
+  if (via === 'paid') {
+    if (await readFreeOnly(room.roomId)) throw new SyncHttpError(409, '„Kostenlos“ ist an. Bezahlte Modelle sind gesperrt.')
+    if (!paidConfigured()) throw new SyncHttpError(503, 'Kein bezahltes Modell eingerichtet.')
+  }
+  const subscription = via === 'subscription' ? await readSubscription(room.roomId) : null
+  if (subscription && !subscription.ready) {
+    throw new SyncHttpError(409, subscription.limited ? 'Das Limit deines ChatGPT-Abos ist erreicht.' : 'Dein ChatGPT-Abo ist nicht verbunden.')
+  }
 
   await closeInterrupted(room.roomId)
   const turns = await readTurns(room.roomId)
-  const parent = turns.find(turn => turn.id === turnId && turn.status === 'done' && !turn.parentId && turn.route !== 'paid')
+  const parent = turns.find(turn => turn.id === turnId && turn.status === 'done' && !turn.parentId && (turn.route === 'sources' || turn.route === 'free'))
   if (!parent) throw new SyncHttpError(404, 'Die Frage ist nicht mehr vorhanden.')
+  if (subscription && parent.private && !subscription.privateOk) {
+    if (body.allowPrivate !== true) throw new SyncHttpError(409, 'Private Inhalte sind für dein ChatGPT-Abo noch nicht erlaubt.')
+    await setSubscriptionPrivate(room.roomId, true)
+  }
   // The unique parent makes a double tap or a repeated request pay only once.
   const inserted = await databaseQuery(`
     INSERT INTO lifeos_jo_turns (id, room_id, parent_id, question, private, route)
-    VALUES ($1, $2, $3, $4, $5, 'paid')
+    VALUES ($1, $2, $3, $4, $5, $6)
     ON CONFLICT DO NOTHING
-  `, [id, room.roomId, parent.id, parent.question, parent.private])
+  `, [id, room.roomId, parent.id, parent.question, parent.private, via])
   if (!inserted.rowCount) throw new SyncHttpError(409, 'Diese Frage wurde schon genauer beantwortet.')
 
-  const docs = selectContext(knowledgeOf(room), parent.question, false).hits
-  const history = answered(turns.slice(0, turns.indexOf(parent))).slice(-HISTORY_TURNS)
+  // Without consent the plan sees exactly what a free model may see. An entry may have become private since.
+  const open = !subscription || subscription.privateOk || parent.private
+  const context = selectContext(knowledgeOf(room), parent.question, false)
+  const docs = open ? context.hits : context.shareable
+  const history = answered(turns.slice(0, turns.indexOf(parent))).filter(turn => open || !turn.private).slice(-HISTORY_TURNS)
+  const messages = buildMessages(parent.question, docs, history)
   try {
-    const result = await askPaid(buildMessages(parent.question, docs, history), room.roomId, fetchImpl)
+    const result = via === 'paid'
+      ? await askPaid(messages, room.roomId, fetchImpl)
+      : { ...await askSubscription(room.roomId, messages), costEur: 0 }
     await finish(id, {
       answer: result.content || 'Das Modell hat keinen Text geliefert.',
-      route: 'paid',
+      route: via,
       model: result.model,
       costEur: result.costEur,
       private: parent.private || docs.some(isPrivateDoc) || history.some(turn => turn.private),
@@ -294,6 +348,7 @@ export async function handleJoChatRequest(request: Request, fetchImpl: typeof fe
     return state(room.roomId)
   }
   if (pathname === '/api/jo/ask' && request.method === 'POST') return ask(room, request, fetchImpl)
-  if (pathname === '/api/jo/paid' && request.method === 'POST') return askAgainPaid(room, request, fetchImpl)
+  if (pathname === '/api/jo/paid' && request.method === 'POST') return askAgain(room, request, 'paid', fetchImpl)
+  if (pathname === '/api/jo/subscription' && request.method === 'POST') return askAgain(room, request, 'subscription', fetchImpl)
   return syncJson({ error: 'Not found' }, 404)
 }

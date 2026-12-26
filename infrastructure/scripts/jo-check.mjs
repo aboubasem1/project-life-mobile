@@ -50,6 +50,13 @@ try {
   const paid = await call('POST', '/paid', { id: randomUUID(), turnId: hit?.id })
   expect('paid answer is blocked while the switch is on', paid.status === 409)
 
+  // This throwaway room is not the owner's room, so it must never reach the owner's ChatGPT plan.
+  expect('ChatGPT plan is closed for other rooms', word?.route === 'sources' && start.body.subscription?.connected === false && start.body.subscription.email === null)
+  const plan = await call('POST', '/subscription', { id: randomUUID(), turnId: hit?.id, allowPrivate: true })
+  expect('ChatGPT plan gives no answer to other rooms', plan.status === 409)
+  expect('ChatGPT sign-in needs a code', !(await call('POST', '/params', { code: 'wrong' }, 'none', '/api/chatgpt/login')).body.publicKey)
+  if (!start.body.subscription?.available) console.log('::warning title=ChatGPT::The ChatGPT service does not answer.')
+
   const free = await ask('Was steht im Testkonzept Lagerraum?')
   expect('shareable entry is found', free?.private === false && free.sources?.[0]?.id === 'work')
   if (free?.route === 'free') console.log(`ok     free model answers: ${free.model}`)

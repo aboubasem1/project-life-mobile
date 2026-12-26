@@ -1,6 +1,6 @@
 # Jo Chat: ein Chat mit gemeinsamem Gedächtnis und Modellwahl
 
-Status: freigegeben am 26.12.2026. Stufe 1 und das gemeinsame Gedächtnis aus Stufe 2 sind umgesetzt, siehe `docs/jo-orchestrator.md`. Offen sind die automatische Übernahme von Paperclip-Ergebnissen und Stufe 3.
+Status: freigegeben am 26.12.2026. Stufe 1 und das gemeinsame Gedächtnis aus Stufe 2 sind umgesetzt, siehe `docs/jo-orchestrator.md`. Stufe 3 ist gebaut; der erste Lauf mit der echten Anmeldung des Inhabers steht aus. Offen ist die automatische Übernahme von Paperclip-Ergebnissen.
 
 ## Zweck
 
@@ -77,7 +77,7 @@ Feste Regeln laufen vor Jev und können von Jev nicht aufgehoben werden.
 |---|---|---|
 | Nur Fundstellen | Direkter Treffer, kein Modell erlaubt oder alle Wege nicht verfügbar | 0 € |
 | Gratis-Modell | Nicht private, einfache bis mittlere Fragen | 0 € |
-| ChatGPT-Abo über Codex | Schwierige Fragen; private nur nach einmaliger Zustimmung | im Abo |
+| ChatGPT-Abo über „Sign in with ChatGPT“ | Schwierige Fragen; private nur nach einmaliger Zustimmung | im Abo |
 | Bezahltes Modell | Schalter aus, Preis angezeigt und bestätigt | Monatsbudget |
 
 - Fällt Jev aus, gilt: mittlere Schwierigkeit, Gratis-Modell oder nur Fundstellen.
@@ -100,7 +100,7 @@ Feste Regeln laufen vor Jev und können von Jev nicht aufgehoben werden.
 
 ## Abos
 
-- **ChatGPT:** Codex läuft in Paperclip mit eigener Anmeldung des Inhabers. LifeOS erhält die Anmeldung nicht. Vor dem Bau die OpenAI-Bedingungen für diese Nutzung prüfen. OpenAI empfiehlt für Automatisierung API-Schlüssel.
+- **ChatGPT (geändert und freigegeben am 26.12.2026):** offizielle Anmeldung „Sign in with ChatGPT“ statt Codex über Paperclip. Sie liegt in einem eigenen Dienst mit eigenem Speicher. App, API, Datenbank und Backups erhalten sie nicht. OpenAI beschreibt den Betrieb auf eigenen Servern ausdrücklich (https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms). Offen bleibt: Die Bedingungen verlangen Speicherung „local and under the user's control, not in a remote or managed environment“ (https://openai.com/policies/sign-in-with-chatgpt-terms/), und die Anleitung richtet sich an quelloffene und lokal betriebene Apps. Wir lesen das so, dass ein vom Inhaber allein kontrollierter Server erlaubt ist. Eine Zusage von OpenAI liegt nicht vor.
 - **Claude:** zuerst nur über den Connector in der Claude-App. Anthropic erlaubt die Anmeldung am unveränderten Claude Code, untersagt aber, Anfragen anderer Anwendungen im Namen von Nutzern über Abo-Zugänge zu leiten. Für eine private Einzelnutzung mit eigener App gibt der Text keine eindeutige Antwort (https://code.claude.com/docs/en/legal-and-compliance.md, gelesen am 26.12.2026).
 
 ## Stufen
@@ -109,7 +109,7 @@ Jede Stufe ist für sich nutzbar und wird einzeln freigegeben.
 
 1. **Chat:** Reiter „Fragen“, Verlauf, Quellen, Modellwahl, Schalter, Datenschutzregel, Gratis-Modell, bezahltes Modell nach Bestätigung.
 2. **Gedächtnis:** Vorschläge, Agent-Zugänge, Connector für Claude und ChatGPT, Ergebnisse aus Paperclip und Hermes.
-3. **ChatGPT-Abo in Jo:** Codex über Paperclip, nach Klärung der Bedingungen und einem einzelnen Testlauf.
+3. **ChatGPT-Abo in Jo:** offizielle Anmeldung in einem eigenen Dienst, mit einem einzelnen Testlauf.
 
 ## Abnahme Stufe 1
 

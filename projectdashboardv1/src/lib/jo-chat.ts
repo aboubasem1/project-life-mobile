@@ -1,3 +1,4 @@
+import type { Subscription } from './chatgpt'
 import { loadSyncCredentials } from './deviceSync'
 
 export type JoSource = { id: string; title: string; snippet: string; date: string }
@@ -7,7 +8,7 @@ export type JoTurn = {
   question: string
   answer: string
   status: 'pending' | 'done'
-  route: 'sources' | 'free' | 'paid'
+  route: 'sources' | 'free' | 'subscription' | 'paid'
   model: string | null
   costEur: number
   private: boolean
@@ -20,6 +21,7 @@ export type JoState = {
   freeOnly: boolean
   freeReady: boolean
   paid: { ready: boolean; maxEur: number; model: string; monthEur: number; monthLimitEur: number }
+  subscription: Subscription
   turns: JoTurn[]
 }
 
@@ -57,6 +59,7 @@ export const clearJo = () => call('', 'DELETE')
 export const setJoFreeOnly = (freeOnly: boolean) => call('/settings', 'PUT', { freeOnly })
 export const askJo = (question: string, newTopic = false) => call('/ask', 'POST', { id: crypto.randomUUID(), question, newTopic })
 export const askJoPaid = (turnId: string) => call('/paid', 'POST', { id: crypto.randomUUID(), turnId })
+export const askJoSubscription = (turnId: string, allowPrivate: boolean) => call('/subscription', 'POST', { id: crypto.randomUUID(), turnId, allowPrivate })
 
 export function formatEur(value: number): string {
   if (value <= 0) return '0 €'
@@ -68,6 +71,7 @@ export function routeLabel(turn: JoTurn): string {
   switch (turn.route) {
     case 'sources': return 'Nur Fundstellen · 0 €'
     case 'free': return `Gratis-Modell · ${turn.model ?? 'unbekannt'} · 0 €`
+    case 'subscription': return `ChatGPT-Abo · ${turn.model ?? 'unbekannt'}`
     case 'paid': return `${turn.model ?? 'Bezahltes Modell'} · ${formatEur(turn.costEur)}`
   }
 }
