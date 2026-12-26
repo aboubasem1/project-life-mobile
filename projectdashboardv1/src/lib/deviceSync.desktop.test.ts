@@ -3,7 +3,7 @@ import { mergeIncomingSnapshot } from '../../../server/sync-core'
 import type { SyncSnapshot } from '../../../server/sync-store'
 import { acceptProposal } from './agents'
 import { pullDeviceSync, pushDeviceSync, saveSyncCredentials } from './deviceSync'
-import { loadLifeOsState } from './lifeos'
+import { deleteLifeOsItem, loadLifeOsState, patchLifeOsState, saveLifeOsState } from './lifeos'
 
 const entry = { date: '2026-12-26', waterLiters: 2, updatedAt: '2026-12-26T10:00:00.000Z' }
 const proposal = { id: 'p1', agent: 'Claude', title: 'Lieferant', content: 'Liefert dienstags', source: '', createdAt: '2026-12-26T10:00:00.000Z' }
@@ -70,6 +70,30 @@ describe('sync from a desktop', () => {
     server.lifeOs = { version: 1, knowledge: [{ ...old, lifeArea: 'growth', updatedAt: '2099-01-01T00:00:00.000Z' }] }
     await pushDeviceSync()
     expect(serverKnowledge()).toMatchObject([{ lifeArea: 'growth' }])
+  })
+
+  it('deletes knowledge on every device, also when another one still has it', async () => {
+    device(1280)
+    await acceptProposal(proposal, 'work')
+    await pullDeviceSync()
+    const phoneCopy = loadLifeOsState()
+    expect(serverKnowledge()).toHaveLength(1)
+    patchLifeOsState(current => deleteLifeOsItem(current, 'knowledge', 'proposal-p1'))
+    await pushDeviceSync()
+    await pullDeviceSync()
+    expect(loadLifeOsState().knowledge).toEqual([])
+    expect(serverKnowledge()).toEqual([])
+
+    device(390)
+    saveLifeOsState(phoneCopy)
+    await pushDeviceSync()
+    expect(serverKnowledge()).toEqual([])
+    await pullDeviceSync()
+    expect(loadLifeOsState().knowledge).toEqual([])
+    await pullDeviceSync()
+    const settled = pushes.length
+    for (let i = 0; i < 3; i += 1) await pullDeviceSync()
+    expect(pushes).toHaveLength(settled)
   })
 
   it('still uploads everything from a phone', async () => {

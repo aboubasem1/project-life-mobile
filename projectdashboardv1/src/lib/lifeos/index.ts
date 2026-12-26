@@ -1,6 +1,7 @@
 export * from './types.js'
 export * from './areas.js'
 export * from './store.js'
+export * from './deletions.js'
 export * from './domain.js'
 export * from './connectors.js'
 export * from './knowledgeRank.js'

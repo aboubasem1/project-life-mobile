@@ -21,6 +21,7 @@ import {
   type Review,
   type ReviewType,
 } from '../lib/lifeos'
+import { deleteLifeOsItem } from '../lib/lifeos/deletions'
 
 export function useLifeOs() {
   const [state, setState] = useState<LifeOsState>(() => loadLifeOsState())
@@ -103,10 +104,7 @@ export function useLifeOs() {
   }, [commit])
 
   const removeCapture = useCallback((id: string) => {
-    commit(current => ({
-      ...current,
-      captures: current.captures.filter(item => item.id !== id),
-    }))
+    commit(current => deleteLifeOsItem(current, 'captures', id))
   }, [commit])
 
   const addSignal = useCallback((input: { type: string; value: number; unit?: string }) => {

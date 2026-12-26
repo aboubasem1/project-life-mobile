@@ -345,6 +345,8 @@ export type LifeOsState = {
   areaIntentions: Partial<Record<LifeAreaKey, AreaIntention>>
   run: GenerationalRunState
   knowledgeReviews: KnowledgeReview[]
+  /** Time of deletion by "kind:id", see deletions.ts. */
+  deleted: Record<string, string>
 }
 
 export type ProjectLike = {

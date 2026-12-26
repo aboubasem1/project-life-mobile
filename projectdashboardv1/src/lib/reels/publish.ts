@@ -1,4 +1,4 @@
-import { parseLifeArea, suggestLifeArea, normalizeTopic, type DomainEvent, type KnowledgeItem, type LifeOsState } from '../lifeos'
+import { parseLifeArea, suggestLifeArea, normalizeTopic, revive, type DomainEvent, type KnowledgeItem, type LifeOsState } from '../lifeos'
 import type { KnowledgePublishDraft, ReelCandidate } from './types'
 
 const REVIEWABLE = new Set([
@@ -58,7 +58,7 @@ export function applyPublishedKnowledge(
     const updatedAt = iso(draft.updatedAt) ?? createdAt
     const topics = (Array.isArray(draft.topics) ? draft.topics.map(String).filter(Boolean).slice(0, 20) : []).map(topic => normalizeTopic(topic)).filter(Boolean)
     const evidenceStatus = draft.evidenceLabel
-    const item: KnowledgeItem = {
+    const item: KnowledgeItem = revive('knowledge', {
       id,
       title: title.slice(0, 160),
       content: (draft.content || '').slice(0, 4000),
@@ -78,7 +78,7 @@ export function applyPublishedKnowledge(
       sourceReelId: reelId,
       createdAt,
       updatedAt,
-    }
+    }, state.deleted)
     const event: DomainEvent = {
       id: `knowledge.created:${id}`,
       type: 'knowledge.created',
