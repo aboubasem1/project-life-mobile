@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Private Tailscale access to the isolated Orca service. Runs on the OVH host.
+# enroll: check Orca and register a separate device. The owner signs in.
+# pair:   publish Orca inside the tailnet only and create one phone link.
+# Orca stays on loopback and Paperclip's own device is not touched. The workflow
+# log is public, so links are sealed and no account data is printed.
+set -euo pipefail
+umask 077
+here=$(cd "$(dirname "$0")" && pwd)
+name=lifeos-orca-tailnet
+port=6768
+bin=/opt/lifeos-orca/bin/orca-ide
+ts() { docker exec "$name" tailscale "$@"; }
+field() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
+as_orca() { (cd / && sudo -n -u lifeos-orca -H timeout 40 "$@"); }
+seal() {
+  local pass
+  pass=$(openssl rand -hex 32)
+  printf '%s_KEY=%s\n' "$1" "$(printf '%s' "$pass" | openssl pkeyutl -encrypt -pubin -inkey "$here/approval.pub.pem" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 | base64 -w0)"
+  printf '%s_DATA=%s\n' "$1" "$(PASS=$pass openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PASS | base64 -w0)"
+}
+check_orca() {
+  systemctl is-active --quiet lifeos-orca || { echo ORCA=stopped; exit 1; }
+  ss -H -ltn "sport = :$port" | awk -v want="127.0.0.1:$port" '$4==want{ok=1} $4!=want{bad=1} END{exit !(ok && !bad)}' || { echo ORCA=unexpected_listener; exit 1; }
+  echo ORCA=running_on_loopback_only
+}
+check_neighbours() {
+  curl -fsS --max-time 8 https://vps-01d88277.vps.ovh.net/api/health | field '"LIFEOS=" + str(d.get("ok"))'
+  curl -fsS --max-time 8 http://127.0.0.1:3100/api/health | field '"PAPERCLIP=" + str(d.get("status"))'
+}
+
+check_orca
+check_neighbours
+case "${1:-}" in
+enroll)
+  free -m | awk '/Mem/{print "MEMORY_MB_FREE=" $7}'
+  df -BG --output=avail / | tail -1 | tr -d ' ' | sed 's/^/DISK_FREE=/'
+  systemctl show lifeos-orca -p MemoryCurrent -p NRestarts
+  echo "GROUPS=$(id -Gn lifeos-orca)"
+  as_orca "$bin" --version | head -1 | sed 's/^/ORCA_VERSION=/' || true
+  as_orca "$bin" pair --help 2>&1 | head -40 || true
+  if ! docker container inspect "$name" >/dev/null 2>&1; then
+    image=$(docker inspect -f '{{.Config.Image}}' lifeos-paperclip-tailnet)
+    docker run -d --name "$name" --label lifeos.role=orca-tailnet --network host --restart unless-stopped \
+      --memory 192m --cpus .35 --cap-drop ALL --security-opt no-new-privileges --log-opt max-size=5m --log-opt max-file=2 \
+      -v lifeos-orca-tailnet-state:/var/lib/tailscale --entrypoint tailscaled "$image" \
+      --tun=userspace-networking --statedir=/var/lib/tailscale --port=0 >/dev/null
+  fi
+  [[ $(docker inspect -f '{{index .Config.Labels "lifeos.role"}}' "$name") == orca-tailnet ]]
+  for _ in $(seq 1 20); do state=$(ts status --json 2>/dev/null | field 'd.get("BackendState")' 2>/dev/null || true); [[ -n $state && $state != NoState ]] && break; sleep 2; done
+  if [[ $state == Running ]]; then echo TAILNET=running; exit 0; fi
+  docker exec -d "$name" tailscale up --hostname=orca-ovh --accept-dns=false --accept-routes=false
+  for _ in $(seq 1 30); do
+    url=$(ts status --json | field 'd.get("AuthURL") or ""')
+    if [[ $url == https://login.tailscale.com/a/* ]]; then printf '%s' "$url" | seal LOGIN; echo TAILNET=needs_owner_login; exit 0; fi
+    sleep 2
+  done
+  echo TAILNET=enrollment_unavailable
+  exit 1 ;;
+pair)
+  [[ $(ts status --json | field 'd["BackendState"]') == Running ]] || { echo TAILNET=waiting_for_owner; exit 1; }
+  dns=$(ts status --json | field 'd["Self"]["DNSName"].rstrip(".")')
+  [[ $dns =~ ^[a-z0-9.-]+\.ts\.net$ ]]
+  timeout 60 docker exec "$name" tailscale serve --bg --https=443 "http://127.0.0.1:$port" >/dev/null
+  ts serve status --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert not any((d.get("AllowFunnel") or {}).values()); assert "http://127.0.0.1:6768" in json.dumps(d)'
+  echo TAILNET=private_https_ready
+  out=$(mktemp); trap 'rm -f -- "$out"' EXIT
+  if ! as_orca "$bin" pair --mobile --address "wss://$dns" > "$out" 2>&1; then
+    echo PAIR=failed; sed -E 's#[a-z]+://[^ ]+#[link]#g; s/[A-Za-z0-9_-]{20,}/[hidden]/g' "$out" | head -20; exit 1
+  fi
+  seal PAIR < "$out"
+  check_orca
+  check_neighbours
+  echo PAIR=created ;;
+*) echo "Usage: $0 enroll|pair"; exit 2 ;;
+esac
