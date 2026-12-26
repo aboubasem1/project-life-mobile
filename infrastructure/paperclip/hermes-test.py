@@ -85,9 +85,34 @@ def container(script, stdin=""):
     ).stdout
 
 
+# Asked from inside the container, because Hermes hands over its cards from there.
+LIFEOS_CHECK = r"""
+let key = require("fs").readFileSync(0, "utf8").trim()
+if (!/^lm_[A-Za-z0-9_-]{43}$/.test(key)) { console.log("wrong_format"); process.exit() }
+fetch(process.argv[1], { method: "POST", signal: AbortSignal.timeout(20000),
+  headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", Accept: "application/json" },
+  body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) })
+  .then(async r => {
+    if (!r.ok) return "http_" + r.status
+    return (await r.json()).result.tools.some(t => t.name === "memory_propose") ? "ok" : "may_not_propose"
+  }).catch(e => "unreachable_" + (e.cause?.code ?? e.name)).then(x => console.log(x))
+"""
+
+
+def lifeos_key():
+    key = secret("lifeos-key")
+    spec = json.loads((HERE / "hermes-reels-agent.json").read_text())
+    state = subprocess.run(
+        ["docker", "exec", "-i", "-u", "node", APP, "node", "-e", LIFEOS_CHECK, spec["adapterConfig"]["env"]["LIFEOS_MCP_URL"]],
+        input=key, text=True, capture_output=True, timeout=40).stdout.strip()
+    print("LIFEOS_KEY=" + (state or "check_failed"), flush=True)
+    if state != "ok":
+        raise SystemExit(1)
+
+
 def ask():
     model_key()
-    secret("lifeos-key")
+    lifeos_key()
     challenge = api("POST", "/cli-auth/challenges", {
         "command": "Hermes: einschalten und einen Testlauf starten",
         "clientName": "LifeOS Hermes Test", "requestedAccess": "board",
