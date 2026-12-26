@@ -40,6 +40,6 @@ jobs:
           printf '%s\n' "$SSH_KEY" > "$sshdir/key"
           printf '%s\n' "$HOST_KEYS" > "$sshdir/known_hosts"
           unset SSH_KEY HOST_KEYS
-          tar -czf - -C infrastructure/orca orca-access.sh install-agents.sh -C ../paperclip approval.pub.pem |
+          tar -czf - -C infrastructure/orca orca-access.sh install-agents.sh check-tailnet.py -C ../paperclip approval.pub.pem |
             ssh -T -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$sshdir/known_hosts" -i "$sshdir/key" -p "$OVH_PORT" "$OVH_USER@$OVH_HOST" \
             "set -eu; umask 077; work=\$(mktemp -d); trap 'rm -rf -- \"\$work\"' EXIT; tar -xzf - -C \"\$work\"; bash \"\$work/orca-access.sh\" $action </dev/null"

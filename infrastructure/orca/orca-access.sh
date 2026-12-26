@@ -70,8 +70,9 @@ pair)
   timeout 60 docker exec "$name" tailscale serve --bg --https=443 "http://127.0.0.1:$port" >/dev/null
   ts serve status --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert not any((d.get("AllowFunnel") or {}).values()); assert "http://127.0.0.1:6768" in json.dumps(d)'
   echo TAILNET=private_https_ready
+  python3 "$here/check-tailnet.py" "$dns" | tee /dev/stderr | grep -q '=ok' || exit 1
   out=$(mktemp); trap 'rm -f -- "$out"' EXIT
-  if ! as_orca "$bin" pair --mobile --address "wss://$dns" > "$out" 2>&1; then
+  if ! as_orca "$bin" pair --mobile --rotate --address "wss://$dns" > "$out" 2>&1; then
     echo PAIR=failed; sed -E 's#[a-z]+://[^ ]+#[link]#g; s/[A-Za-z0-9_-]{20,}/[hidden]/g' "$out" | head -20; exit 1
   fi
   seal PAIR < "$out"
@@ -132,17 +133,11 @@ status)
   {
     agent 'claude mcp list' 2>&1 || true
     as_orca "$bin" account list 2>&1 || true
-    as_orca "$bin" account add --help 2>&1 || true
     as_orca "$bin" pair devices 2>&1 || true
     as_orca sh -c 'cd; find . -name ".credentials.json" -o -name "auth.json" -o -name ".claude.json" 2>/dev/null | head -20' || true
-    date -u; systemctl show lifeos-orca -p ActiveEnterTimestamp
-    as_orca "$bin" pair devices --json 2>&1 | sed -E 's/("(deviceToken|token|publicKey[A-Za-z0-9]*)": *")[^"]*/\1hidden/' || true
-    as_orca "$bin" pair devices --help 2>&1 || true
-    ss -Htn state established 'sport = :6768' | wc -l
-    ps -u lifeos-orca -o lstart,args | cut -c1-150 | head -20
     as_orca "$bin" terminal list 2>&1 | head -20 || true
-    sudo -n journalctl -u lifeos-orca --since '-90min' --no-pager -o short-iso 2>/dev/null | grep -iE 'pair|mobile|client|device|connect' | sed -E 's#orca://[^ ]+#[link]#g; s/[A-Za-z0-9_-]{32,}/[id]/g' | tail -25
-    docker logs --since 90m lifeos-orca-tailnet 2>&1 | grep -iE 'serve|proxy|6768|error' | tail -15
-  } | seal DISK ;;
+  } | seal DISK
+  echo "PHONES_PAIRED=$(as_orca "$bin" pair devices --json 2>/dev/null | field 'sum(x.get("scope") == "mobile" for x in d["result"]["devices"])')"
+  echo "CONNECTIONS=$(ss -Htn state established "sport = :$port" | wc -l)" ;;
 *) echo "Usage: $0 enroll|pair|disk|clean|agents|project|status"; exit 2 ;;
 esac
