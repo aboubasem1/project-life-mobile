@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { ArrowUp, Bot, Code2, LockKeyhole, Mic, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowUp, Bot, Code2, LockKeyhole, Mic, Sparkles, Trash2, Workflow, X } from 'lucide-react'
 import {
   askJo, askJoVenice, askJoPaid, askJoSubscription, clearJo, formatEur, joChatPaired, loadJo, loadJoStyle, routeLabel, saveJoStyle, setJoFreeOnly, type JoState, type JoTurn,
 } from '../../lib/jo-chat'
 import { CHATGPT_USAGE_URL } from '../../lib/chatgpt'
 import { JO_STYLES, isJoStyle } from '../../lib/jo-style'
-import { navigateHash } from '../../lib/routing'
+import { navigateHash, navigateStudiosSection } from '../../lib/routing'
 import { JoLearningAnswer } from './JoLearningAnswer'
 
 export function JoTabs({ value, onChange }: { value: 'capture' | 'ask'; onChange: (next: 'capture' | 'ask') => void }) {
@@ -183,6 +183,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
 
       <div className="jo-chat__tools">
         <button type="button" onClick={() => { onClose(); navigateHash('integrations') }}><Bot size={16} aria-hidden /> Agenten</button>
+        <button type="button" onClick={() => { onClose(); navigateStudiosSection('agents') }}><Workflow size={16} aria-hidden /> Steuerung</button>
         <a href="/developer/" target="_blank" rel="noopener noreferrer"><Code2 size={16} aria-hidden /> Coding</a>
       </div>
 
