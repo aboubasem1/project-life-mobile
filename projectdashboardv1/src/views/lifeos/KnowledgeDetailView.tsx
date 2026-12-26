@@ -599,6 +599,13 @@ export function KnowledgeDetailView({
                   <input value={draft.topics} onChange={event => setDraft(current => ({ ...current, topics: event.target.value }))} />
                 </Field>
                 <LifeAreaSelect value={item.lifeArea} onChange={lifeArea => onChange(item.id, { lifeArea, areaLocked: true })} />
+                <Field label="Jo-Fragen an Gratis-Modelle">
+                  <select value={item.privacy ?? ''} onChange={event => onChange(item.id, { privacy: event.target.value === 'private' || event.target.value === 'shareable' ? event.target.value : undefined })}>
+                    <option value="">Automatisch</option>
+                    <option value="shareable">Freigeben</option>
+                    <option value="private">Immer sperren</option>
+                  </select>
+                </Field>
                 <div className="knowledge-panel__actions">
                   <button type="button" className="primary-button" onClick={applyEdits}>Speichern</button>
                   <button type="button" className="secondary-button" onClick={() => setEditing(false)}>Abbrechen</button>

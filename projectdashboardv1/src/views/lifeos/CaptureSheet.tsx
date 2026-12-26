@@ -13,6 +13,8 @@ import {
 import type { CaptureDecisionPreview, CaptureDecisionPreviewItem } from '../../lib/lifeos/types'
 import { maxDocumentBytes, readDocumentText, reviewDocument } from '../../lib/lifeos/documentReview'
 import { uploadLifeOsFile } from '../../lib/objectStorage'
+import { memoText } from '../../lib/jo-chat'
+import { JoChat, JoTabs } from './JoChat'
 
 const TARGETS: CaptureTargetType[] = ['task', 'note', 'knowledge', 'goal', 'event', 'decision', 'reference', 'inbox']
 const MAX_FILE_CHARS = 350_000
@@ -122,16 +124,20 @@ export function CaptureSheet({
   onCapture,
   onDecide,
   onOpenPrivateNotes,
+  onOpenSource,
   initialRaw = '',
+  initialTab = 'capture',
   initialClassifyAs,
   initialMode = 'default',
   inactive = false,
 }: {
   onClose: () => void
   initialRaw?: string
+  initialTab?: 'capture' | 'ask'
   initialClassifyAs?: CaptureTargetType
   initialMode?: 'default' | 'shopping' | 'stock' | 'med-log' | 'goal' | 'finance' | 'list'
   onOpenPrivateNotes?: (text: string) => void
+  onOpenSource: (id: string) => void
   inactive?: boolean
   onDecide?: (input: { content: string; source: 'quick_add' | 'voice' }) => Promise<CaptureDecisionPreview | undefined>
   onCapture: (input: {
@@ -157,7 +163,9 @@ export function CaptureSheet({
 }) {
   const titleId = useId()
   const [documentText, setDocumentText] = useState(false)
-  const [raw, setRaw] = useState(initialRaw)
+  const [tab, setTab] = useState<'capture' | 'ask'>(initialTab)
+  const [question, setQuestion] = useState(initialTab === 'ask' ? initialRaw : '')
+  const [raw, setRaw] = useState(initialTab === 'ask' ? '' : initialRaw)
   const [url, setUrl] = useState('')
   const [showLink, setShowLink] = useState(false)
   const [keyboardInset, setKeyboardInset] = useState(0)
@@ -501,6 +509,11 @@ export function CaptureSheet({
         audioRef: nextRef,
         mimeType: mime,
       }).then(result => {
+        if (tab === 'ask') {
+          setQuestion(result.transcript)
+          setStep('input')
+          return
+        }
         setRaw(result.transcript)
         return runDecide(result.transcript, 'voice')
       }).catch((error: unknown) => {
@@ -674,6 +687,36 @@ export function CaptureSheet({
     }
   })()
 
+  const tabs = <JoTabs value={tab} onChange={next => { setError(''); setTab(next) }} />
+  if (tab === 'ask' && step === 'input') {
+    return createPortal(
+      <div
+        className={keyboardInset > 0 ? 'modal-backdrop capture-sheet-backdrop is-keyboard' : 'modal-backdrop capture-sheet-backdrop'}
+        role="presentation"
+        style={{ '--capture-keyboard-inset': `${keyboardInset}px` } as CSSProperties}
+        onPointerDown={event => { if (event.target === event.currentTarget) onClose() }}
+      >
+        <JoChat
+          tabs={tabs}
+          question={question}
+          onQuestion={setQuestion}
+          onVoice={() => void startRecording()}
+          onOpenSource={onOpenSource}
+          onClose={onClose}
+          onMemo={turn => {
+            // Imported text goes to the inbox as it is. Jo must not read it as a command or a question.
+            setRaw(memoText(turn))
+            setDocumentText(true)
+            setPreview(undefined)
+            setTab('capture')
+          }}
+        />
+        {error && <p className="capture-sheet__error jo-chat__voice-error" role="alert">{error}</p>}
+      </div>,
+      document.body,
+    )
+  }
+
   return createPortal(
     <div
       className={keyboardInset > 0 ? 'modal-backdrop capture-sheet-backdrop is-keyboard' : 'modal-backdrop capture-sheet-backdrop'}
@@ -701,7 +744,7 @@ export function CaptureSheet({
           ) : (
             <span className="capture-sheet__chrome-spacer" />
           )}
-          <p id={titleId} className="capture-sheet__eyebrow">
+          {step === 'input' && captureMode === 'default' && !initialClassifyAs ? <><h2 id={titleId} className="sr-only">Erfassen</h2>{tabs}</> : <p id={titleId} className="capture-sheet__eyebrow">
             {step === 'recording' && 'Jo hört zu'}
             {step === 'processing' && 'Jo ordnet ein'}
             {step === 'suggest' && 'Vorschlag'}
@@ -710,7 +753,7 @@ export function CaptureSheet({
             {step === 'adjust-more' && 'Optionen'}
             {step === 'saved' && 'Gespeichert'}
             {(step === 'input' || step === 'saving') && 'Erfassen'}
-          </p>
+          </p>}
           <button
             type="button"
             className="icon-button"

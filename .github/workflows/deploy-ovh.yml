@@ -99,6 +99,8 @@ jobs:
       TRANSCRIPTION_MODEL: ${{ vars.TRANSCRIPTION_MODEL }}
       TRANSCRIPTION_TIMEOUT_MS: ${{ vars.TRANSCRIPTION_TIMEOUT_MS }}
       TRANSCRIPTION_PROVIDER: ${{ vars.TRANSCRIPTION_PROVIDER }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      JO_FREE_MODELS: ${{ vars.JO_FREE_MODELS }}
       JEV_API_KEY: ${{ secrets.JEV_API_KEY }}
       TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
       JEV_API_URL: ${{ secrets.JEV_API_URL }}
@@ -192,6 +194,8 @@ jobs:
           append_optional TRANSCRIPTION_MODEL "${TRANSCRIPTION_MODEL:-gpt-4o-mini-transcribe}"
           append_optional TRANSCRIPTION_TIMEOUT_MS "${TRANSCRIPTION_TIMEOUT_MS:-120000}"
           append_optional TRANSCRIPTION_PROVIDER "${TRANSCRIPTION_PROVIDER:-auto}"
+          append_optional OPENROUTER_API_KEY "$OPENROUTER_API_KEY"
+          append_optional JO_FREE_MODELS "$JO_FREE_MODELS"
           append_optional JEV_API_KEY "$JEV_API_KEY"
           append_optional TYPESAFE_API_KEY "$TYPESAFE_API_KEY"
           append_optional JEV_API_URL "$JEV_API_URL"

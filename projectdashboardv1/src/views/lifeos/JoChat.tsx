@@ -1,0 +1,198 @@
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { ArrowUp, LockKeyhole, Mic, Sparkles, Trash2, X } from 'lucide-react'
+import {
+  askJo, askJoPaid, clearJo, formatEur, joChatPaired, loadJo, routeLabel, setJoFreeOnly, type JoState, type JoTurn,
+} from '../../lib/jo-chat'
+
+export function JoTabs({ value, onChange }: { value: 'capture' | 'ask'; onChange: (next: 'capture' | 'ask') => void }) {
+  return (
+    <div className="jo-tabs" role="group" aria-label="Jo">
+      <button type="button" aria-pressed={value === 'capture'} onClick={() => onChange('capture')}>Erfassen</button>
+      <button type="button" aria-pressed={value === 'ask'} onClick={() => onChange('ask')}>Fragen</button>
+    </div>
+  )
+}
+
+export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSource, onClose }: {
+  tabs: ReactNode
+  question: string
+  onQuestion: (next: string) => void
+  onVoice: () => void
+  onMemo: (turn: JoTurn) => void
+  onOpenSource: (id: string) => void
+  onClose: () => void
+}) {
+  const titleId = useId()
+  const paired = joChatPaired()
+  const [state, setState] = useState<JoState | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState<'' | 'ask' | 'paid' | 'setting'>('')
+  const [asked, setAsked] = useState('')
+  const [confirmPaid, setConfirmPaid] = useState('')
+  const [confirmClear, setConfirmClear] = useState(false)
+  const endRef = useRef<HTMLDivElement | null>(null)
+  const inputRef = useRef<HTMLTextAreaElement | null>(null)
+
+  const waiting = busy === '' && Boolean(state?.turns.some(turn => turn.status === 'pending'))
+  const lastId = state?.turns.at(-1)?.id
+
+  useEffect(() => {
+    if (!paired) return
+    let active = true
+    loadJo().then(next => { if (active) setState(next) }).catch((reason: Error) => { if (active) setError(reason.message) })
+    return () => { active = false }
+  }, [paired])
+
+  // An answer can still be running, for example after the app was closed or asked on another device.
+  useEffect(() => {
+    if (!waiting) return
+    const timer = window.setInterval(() => { loadJo().then(setState).catch(() => undefined) }, 3000)
+    return () => window.clearInterval(timer)
+  }, [waiting])
+
+  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }) }, [lastId, busy, confirmPaid])
+
+  const run = async (kind: 'ask' | 'paid' | 'setting', action: () => Promise<JoState>): Promise<boolean> => {
+    setBusy(kind)
+    setError('')
+    try {
+      setState(await action())
+      return true
+    } catch (reason) {
+      setError((reason as Error).message)
+      // The server may have finished although the connection dropped.
+      await loadJo().then(setState).catch(() => undefined)
+      return false
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const send = async () => {
+    const text = question.trim()
+    if (!text || busy || waiting) return
+    setAsked(text)
+    onQuestion('')
+    if (!await run('ask', () => askJo(text))) onQuestion(text)
+    setAsked('')
+    inputRef.current?.focus()
+  }
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    void send()
+  }
+
+  const better = (turn: JoTurn) => {
+    if (!state?.paid.ready || turn.parentId || state.turns.some(item => item.parentId === turn.id)) return null
+    if (confirmPaid !== turn.id) {
+      return <button type="button" className="jo-chat__link" onClick={() => setConfirmPaid(turn.id)}>Genauer beantworten</button>
+    }
+    if (state.freeOnly) {
+      return (
+        <div className="jo-chat__confirm" role="status">
+          <p>„Kostenlos“ ist an. Bezahlte Modelle sind gesperrt.</p>
+          <button type="button" className="jo-chat__link" onClick={() => setConfirmPaid('')}>Verstanden</button>
+        </div>
+      )
+    }
+    return (
+      <div className="jo-chat__confirm">
+        <p>
+          {turn.private && <LockKeyhole size={13} aria-hidden />} Frage, passende Einträge und der Verlauf davor gehen an OpenAI
+          {turn.private ? ', auch private' : ''}. Kosten: {state.paid.maxEur < 0.01 ? '' : 'höchstens '}{formatEur(state.paid.maxEur)}.
+        </p>
+        <button type="button" className="jo-chat__link" disabled={busy !== ''} onClick={() => setConfirmPaid('')}>Abbrechen</button>
+        <button type="button" className="jo-chat__link is-strong" disabled={busy !== ''}
+          onClick={() => void run('paid', () => askJoPaid(turn.id)).then(ok => { if (ok) setConfirmPaid('') })}>
+          {busy === 'paid' ? 'Einen Moment…' : 'Bezahlt beantworten'}
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <section className="capture-sheet jo-chat" role="dialog" aria-modal="true" aria-labelledby={titleId} onPointerDown={event => event.stopPropagation()}>
+      <div className="capture-sheet__chrome">
+        {state?.turns.length ? (
+          <button type="button" className="icon-button" onClick={() => setConfirmClear(true)} aria-label="Verlauf löschen" disabled={busy !== ''}><Trash2 size={17} /></button>
+        ) : <span className="capture-sheet__chrome-spacer" />}
+        <h2 id={titleId} className="sr-only">Jo fragen</h2>
+        {tabs}
+        <button type="button" className="icon-button" onClick={onClose} aria-label="Schließen"><X size={18} /></button>
+      </div>
+
+      {confirmClear && (
+        <div className="jo-chat__confirm" role="alert">
+          <p>Verlauf auf allen Geräten löschen?</p>
+          <button type="button" className="jo-chat__link" onClick={() => setConfirmClear(false)}>Abbrechen</button>
+          <button type="button" className="jo-chat__link is-strong" onClick={() => { setConfirmClear(false); void run('setting', clearJo) }}>Löschen</button>
+        </div>
+      )}
+
+      {!paired ? (
+        <p className="capture-sheet__hint">Jo fragt dein Wissen auf dem LifeOS-Server ab. Koppele dieses Gerät zuerst unter Einstellungen → Geräte.</p>
+      ) : (
+        <>
+          <label className="jo-chat__switch">
+            <span><strong>Kostenlos</strong> {state?.freeOnly === false ? 'Bezahlt nur nach Bestätigung' : 'Bezahlte Modelle gesperrt'}</span>
+            <input type="checkbox" role="switch" checked={state?.freeOnly ?? true} disabled={!state || busy !== ''}
+              onChange={event => { setConfirmPaid(''); void run('setting', () => setJoFreeOnly(event.target.checked)) }} />
+          </label>
+
+          <div className="jo-chat__log" role="log" aria-live="polite">
+            {!state && !error && <p className="capture-sheet__hint">Jo lädt…</p>}
+            {state && !state.turns.length && !asked && (
+              <p className="capture-sheet__hint">Frag nach deinem Wissen oder etwas Allgemeines. Private Einträge gehen nie an Gratis-Modelle.</p>
+            )}
+            {state?.turns.map(turn => (
+              <article key={turn.id} className="jo-chat__turn">
+                <p className="jo-chat__question">{turn.question}</p>
+                {turn.status === 'pending' ? <p className="capture-sheet__hint">Jo denkt nach…</p> : (
+                  <div className="jo-chat__answer">
+                    {turn.answer && <p>{turn.answer}</p>}
+                    {turn.sources.length > 0 && (
+                      <ol>
+                        {turn.sources.map((source, index) => (
+                          <li key={source.id}>
+                            <button type="button" onClick={() => onOpenSource(source.id)}>
+                              <strong>[{index + 1}] {source.title}</strong>
+                              {turn.route === 'sources' && source.snippet && <span>{source.snippet}</span>}
+                            </button>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                    {turn.notice && <p className="jo-chat__notice">{turn.notice}</p>}
+                    <p className="jo-chat__meta">{routeLabel(turn)}</p>
+                    <div className="jo-chat__actions">
+                      {better(turn)}
+                      {turn.route !== 'sources' && <button type="button" className="jo-chat__link" onClick={() => onMemo(turn)}>Merken</button>}
+                    </div>
+                  </div>
+                )}
+              </article>
+            ))}
+            {asked && (
+              <article className="jo-chat__turn">
+                <p className="jo-chat__question">{asked}</p>
+                <p className="capture-sheet__hint"><Sparkles size={14} className="capture-sheet__spin" aria-hidden /> Jo denkt nach…</p>
+              </article>
+            )}
+            <div ref={endRef} />
+          </div>
+
+          {error && <p className="capture-sheet__error" role="alert">{error}</p>}
+          <div className="jo-chat__composer">
+            <button type="button" className="icon-button" onClick={onVoice} aria-label="Frage sprechen" disabled={busy !== ''}><Mic size={18} /></button>
+            <textarea ref={inputRef} rows={1} maxLength={2000} value={question} onChange={event => onQuestion(event.target.value)}
+              onKeyDown={onKeyDown} placeholder="Frag etwas …" aria-label="Frage an Jo" />
+            <button type="button" className="icon-button jo-chat__send" onClick={() => void send()} aria-label="Frage senden"
+              disabled={!question.trim() || busy !== '' || waiting}><ArrowUp size={18} /></button>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
