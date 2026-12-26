@@ -1,8 +1,10 @@
 model:
-  provider: deepinfra
-  default: Qwen/Qwen3.5-9B
-  api_key: ${DEEPINFRA_API_KEY}
+  provider: openrouter
+  default: anthropic/claude-haiku-5.5
+  api_key: ${OPENROUTER_API_KEY}
   max_tokens: 1200
+provider_routing:
+  data_collection: deny
 security:
   tirith_enabled: false
 display:

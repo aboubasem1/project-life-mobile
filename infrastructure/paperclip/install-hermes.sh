@@ -93,4 +93,4 @@ docker exec -u node -e HOME=/paperclip "$app" hermes --version >/dev/null
 switched=0
 rm -rf hermes/lib.old hermes/hermes.old hermes/overlay.old
 echo "HERMES=installed"
-[[ -n $(docker exec "$app" printenv DEEPINFRA_API_KEY || true) ]] && echo 'MODEL_KEY=set' || echo 'MODEL_KEY=missing'
+docker exec -u node "$app" test -s /paperclip/.hermes/.env && echo 'MODEL_KEY=set' || echo 'MODEL_KEY=missing'

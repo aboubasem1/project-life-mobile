@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""One paid Hermes test run in the private Paperclip instance. Runs on the OVH host.
+"""Switch Hermes on in the private Paperclip instance. Runs on the OVH host.
 
 request: create a sign-in request that the owner approves in Paperclip.
-run:     wait for the approval, create the agent, run one task, pause the agent.
+run:     wait for the approval, create or update the agent and run one task.
+         Hermes stays on after a passed test. Otherwise it is paused and loses its keys.
 
-The model key is only stored for Hermes while the test runs. The workflow log is
-public, so this prints no ids, tokens or raw errors.
+The model key must have its own spending limit at OpenRouter, because neither LifeOS
+nor Paperclip counts these costs. The workflow log is public, so this prints no ids,
+tokens or raw errors.
 """
 import json
 import os
@@ -20,7 +22,8 @@ BASE = "http://127.0.0.1:3100/api"
 APP = "lifeos-paperclip-pilot-paperclip-1"
 HERE = pathlib.Path(__file__).resolve().parent
 STATE = pathlib.Path.home() / ".local/share/lifeos-paperclip-pilot/hermes-test.json"
-LIFEOS_ENV = pathlib.Path(os.environ.get("LIFEOS_ENV", "/opt/lifeos/shared/.env"))
+MAX_LIMIT_USD = 15
+KEY_INFO = os.environ.get("OPENROUTER_KEY_INFO", "https://openrouter.ai/api/v1/key")
 TITLE = "Hermes-Testlauf: Wissenskarte"
 BODY = (
     "Quelle: Testtext, kein echtes Reel.\n\nTranskript: Wir testen eine Kühltasche mit Kühlakkus. "
@@ -48,15 +51,27 @@ def rows(value, key):
     return value if isinstance(value, list) else value.get(key) or value.get("items") or []
 
 
+def secret(name):
+    value = (HERE / name).read_text().strip()
+    if not value:
+        raise SystemExit(name.upper() + "=missing")
+    if any(c.isspace() for c in value):
+        raise SystemExit(name.upper() + "=invalid")
+    return value
+
+
 def model_key():
-    own = HERE / "model-key"  # GitHub secret PAPERCLIP_DEEPINFRA_API_KEY
-    if own.is_file() and own.read_text().strip():
-        return own.read_text().strip()
-    for line in LIFEOS_ENV.read_text().splitlines():
-        name, _, value = line.partition("=")
-        if name.strip() == "DEEPINFRA_API_KEY" and value.strip().strip("\"'"):
-            return value.strip().strip("\"'")
-    raise SystemExit("MODEL_KEY=missing")
+    key = secret("model-key")
+    try:
+        with request.urlopen(request.Request(KEY_INFO, headers={"Authorization": "Bearer " + key}), timeout=20) as response:
+            info = json.loads(response.read())["data"]
+    except error.URLError:
+        raise SystemExit("MODEL_KEY=refused_by_openrouter") from None
+    limit = info.get("limit")
+    if not isinstance(limit, (int, float)) or not 0 < limit <= MAX_LIMIT_USD:
+        raise SystemExit("MODEL_KEY=needs_limit_up_to_" + str(MAX_LIMIT_USD) + "_usd")
+    print("LIMIT_USD=" + str(limit), "RESET=" + str(info.get("limit_reset")), "LEFT_USD=" + str(round(info.get("limit_remaining") or 0, 4)))
+    return key
 
 
 def container(script, stdin=""):
@@ -68,8 +83,9 @@ def container(script, stdin=""):
 
 def ask():
     model_key()
+    secret("lifeos-key")
     challenge = api("POST", "/cli-auth/challenges", {
-        "command": "Hermes: Agent anlegen und einen Testlauf starten",
+        "command": "Hermes: einschalten und einen Testlauf starten",
         "clientName": "LifeOS Hermes Test", "requestedAccess": "board",
     })
     assert challenge["approvalPath"].startswith("/cli-auth/")
@@ -88,6 +104,7 @@ def run():
     challenge = json.loads(STATE.read_text())
     agent_id = None
     key_written = False
+    passed = False
     try:
         poll = challenge["pollPath"] + "?token=" + parse.quote(challenge["token"], safe="")
         while True:
@@ -107,7 +124,8 @@ def run():
         assert len(known) < 2
 
         key_written = True
-        container("umask 077; cat > /paperclip/.hermes/.env", "DEEPINFRA_API_KEY=" + model_key() + "\n")
+        container("umask 077; cat > /paperclip/.hermes/.env", "OPENROUTER_API_KEY=" + model_key() + "\n")
+        container("umask 077; cat > /paperclip/.hermes/lifeos-key", secret("lifeos-key"))
         if known:
             agent_id = known[0]["id"]
             earlier = {r["id"] for r in rows(api("GET", root + "/heartbeat-runs?agentId=" + agent_id), "runs")}
@@ -115,6 +133,12 @@ def run():
             for old in rows(api("GET", root + "/issues?assigneeAgentId=" + agent_id), "issues"):
                 if old["title"] == TITLE and old["status"] not in ("done", "cancelled"):
                     api("PATCH", "/issues/" + old["id"], {"status": "cancelled"})
+            api("PATCH", "/agents/" + agent_id, {"adapterConfig": spec["adapterConfig"]})
+            bundle = "/agents/" + agent_id + "/instructions-bundle/file"
+            text = spec["instructionsBundle"]["files"]["AGENTS.md"]
+            current = api("GET", bundle + "?path=AGENTS.md")
+            if current["content"].strip() != text.strip():
+                api("PUT", bundle, {"path": "AGENTS.md", "content": text, "baseHash": current["contentHash"]})
             api("POST", "/agents/" + agent_id + "/resume", {})
         else:
             earlier = set()
@@ -143,8 +167,6 @@ def run():
                 result = finished[-1]
                 break
             time.sleep(1)
-        # Stop at once, so that Paperclip starts no second paid run.
-        api("POST", "/agents/" + agent_id + "/pause", {})
         print("RUN=" + (result["status"] if result else "timeout"), "seconds=" + str(round(time.time() - started)))
         final = api("GET", "/issues/" + issue_id)["status"]
         print("TASK=" + final)
@@ -165,14 +187,19 @@ def run():
         print("TOKENS_IN_OUT=" + usage.strip())
         if final != "done":
             raise SystemExit(1)
-        print("TEST=passed")
+        log = json.dumps(api("GET", "/heartbeat-runs/" + result["id"] + "/log?limitBytes=200000"))
+        print("LIFEOS=" + ("proposed" if "LIFEOS=proposed" in log else "not_proposed"))
+        passed = "LIFEOS=proposed" in log
+        print("TEST=" + ("passed" if passed else "failed"))
+        if not passed:
+            raise SystemExit(1)
     finally:
-        if key_written:
-            container("rm -f /paperclip/.hermes/.env")
-            print("MODEL_KEY=removed")
+        if key_written and not passed:
+            container("rm -f /paperclip/.hermes/.env /paperclip/.hermes/lifeos-key")
+            print("KEYS=removed")
         if token:
             if agent_id:
-                if api("GET", "/agents/" + agent_id)["status"] != "paused":
+                if not passed and api("GET", "/agents/" + agent_id)["status"] != "paused":
                     api("POST", "/agents/" + agent_id + "/pause", {})
                 print("AGENT=" + str(api("GET", "/agents/" + agent_id)["status"]))
             api("POST", "/cli-auth/revoke-current", {})

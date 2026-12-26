@@ -33,7 +33,10 @@ Der Adapter `hermes_local` ist im offiziellen Paperclip-Image enthalten, das Pro
 - Alle Compose-Befehle der Instanz brauchen danach zusätzlich `-f hermes.yaml`. Ohne diese Datei startet Paperclip ohne Hermes.
 - `hermes.yaml` setzt außerdem `restart: unless-stopped`. Am 25.12.2026 blieb Paperclip nach einem Neustart des Servers aus.
 - Rückbau: `docker compose --env-file pilot.env -f compose.yaml -f tailnet.yaml up -d`.
-- Modellschlüssel: `DEEPINFRA_API_KEY` in `pilot.env`. Diese Kosten zählen nicht in das AI-Budget von LifeOS und Paperclip erfasst sie nicht. Deshalb einen eigenen Schlüssel mit Ausgabengrenze beim Anbieter verwenden.
-- Die Firma steht in Paperclip auf `subscription_only`. Paperclip erkennt `DEEPINFRA_API_KEY` nicht als bezahlten Schlüssel und sperrt ihn nicht. Der Einsatz braucht deshalb eine bewusste Freigabe.
+- Modell: `anthropic/claude-haiku-5.5` über OpenRouter mit `data_collection: deny`. Der Schlüssel kommt aus dem GitHub-Secret `PAPERCLIP_OPENROUTER_API_KEY` und liegt in `/paperclip/.hermes/.env`.
+- Kosten: Sie zählen weder in LifeOS noch in Paperclip. Deshalb nimmt das Startprogramm nur einen Schlüssel mit eigener Ausgabengrenze bis 15 USD an und liest sie vorher bei OpenRouter aus.
+- Die Firma steht in Paperclip auf `subscription_only`. Paperclip erkennt den Schlüssel nicht, weil er nur Hermes bekannt ist. Der Einsatz braucht deshalb eine bewusste Freigabe des Inhabers.
 - Agent: `infrastructure/hermes/hermes-reels-agent.json`. Er hat keinen Shell-, Datei- oder Webzugriff. Das Startprogramm setzt die Aufgabe nach einer Antwort auf `done`, sonst wiederholt Paperclip den Lauf.
-- Testlauf: Workflow „Paperclip Hermes test“. Der Inhaber bestätigt ihn innerhalb von zehn Minuten in Paperclip. Der Schlüssel kommt aus dem GitHub-Secret `PAPERCLIP_DEEPINFRA_API_KEY`, ersatzweise aus `DEEPINFRA_API_KEY` von LifeOS (am 26.12.2026 dort nicht gesetzt). Er liegt nur während des Laufs in `/paperclip/.hermes/.env`. Danach ist der Agent pausiert.
+- LifeOS: Das Startprogramm schlägt jede fertige Karte über `memory_propose` vor. Sie wartet im Eingang auf den Inhaber. Der Schlüssel (`PAPERCLIP_LIFEOS_AGENT_KEY`, in LifeOS unter „Integrationen → Agenten“ erzeugt) steht dem Modell nicht zur Verfügung. Scheitert der Vorschlag, bleibt die Karte in Paperclip, der Lauf wird nicht wiederholt.
+- Einschalten: Workflow „Paperclip Hermes test“. Der Inhaber bestätigt ihn innerhalb von zehn Minuten in Paperclip. Nach einem bestandenen Testlauf bleibt Hermes an. Sonst wird er pausiert und verliert beide Schlüssel.
+- Ausschalten: den Agenten in Paperclip pausieren. Aufgaben, die während der Pause zugewiesen wurden, starten danach nicht von selbst.

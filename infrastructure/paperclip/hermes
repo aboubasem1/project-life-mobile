@@ -3,7 +3,8 @@
 
 Server secrets are removed from the environment. With HERMES_FINISH_TASK=done the
 Paperclip task is closed after a successful answer, so the model needs no shell
-or API tool and Paperclip does not repeat the paid run.
+or API tool and Paperclip does not repeat the paid run. The answer is also proposed
+to LifeOS, where the owner confirms it in the inbox. The model never sees that key.
 """
 import json
 import os
@@ -29,18 +30,53 @@ sys.stdout.write(answer)
 sys.stdout.flush()
 if child.returncode:
     sys.exit(child.returncode if child.returncode > 0 else 1)
-if not any(line.strip() and not line.startswith("session_id:") for line in answer.splitlines()):
+card = "\n".join(line for line in answer.splitlines() if not line.startswith("session_id:")).strip()
+if not card:
     sys.exit("Hermes returned no answer.")
 # Hermes runs in the Paperclip container, which cannot resolve the private public URL.
 api = "http://127.0.0.1:" + env.get("PAPERCLIP_LISTEN_PORT", "3100")
-request = urllib.request.Request(
-    f"{api}/api/issues/{task}",
-    json.dumps({"status": "done"}).encode(),
-    {
-        "Authorization": f"Bearer {token}",
-        "Content-Type": "application/json",
-        "X-Paperclip-Run-Id": env.get("PAPERCLIP_RUN_ID", ""),
-    },
-    method="PATCH",
-)
-urllib.request.urlopen(request, timeout=20).close()
+
+
+def paperclip(method, payload=None):
+    request = urllib.request.Request(
+        f"{api}/api/issues/{task}",
+        None if payload is None else json.dumps(payload).encode(),
+        {
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "X-Paperclip-Run-Id": env.get("PAPERCLIP_RUN_ID", ""),
+        },
+        method=method,
+    )
+    with urllib.request.urlopen(request, timeout=20) as response:
+        return json.loads(response.read() or b"{}")
+
+
+def propose():
+    with open(os.path.expanduser("~/.hermes/lifeos-key")) as file:
+        key = file.read().strip()
+    issue = paperclip("GET")
+    arguments = {
+        "title": str(issue.get("title") or "Hermes")[:160],
+        "content": card[:4000],
+        "source": " ".join(filter(None, ["Hermes in Paperclip", issue.get("identifier")])),
+    }
+    request = urllib.request.Request(
+        env["LIFEOS_MCP_URL"],
+        json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                    "params": {"name": "memory_propose", "arguments": arguments}}).encode(),
+        {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "Accept": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=20) as response:
+        reply = json.loads(response.read())
+    if "result" not in reply or reply["result"].get("isError"):
+        raise ValueError("refused")
+
+
+paperclip("PATCH", {"status": "done"})
+# The paid answer is safe in Paperclip. A failure here must not repeat the run.
+try:
+    propose()
+    print("LIFEOS=proposed", file=sys.stderr)
+except Exception:
+    print("LIFEOS=not_proposed", file=sys.stderr)
