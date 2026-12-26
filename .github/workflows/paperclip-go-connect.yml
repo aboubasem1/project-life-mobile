@@ -1,0 +1,78 @@
+name: Paperclip OpenCode Go connection
+# One-time secret binding. The agent remains paused.
+on:
+  push:
+    branches: [claude/sweet-keller-x3nlh9]
+    paths: [infrastructure/paperclip/go-request.txt]
+permissions:
+  contents: read
+concurrency:
+  group: paperclip-ovh
+  cancel-in-progress: false
+jobs:
+  request:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Ask the owner for approval
+        shell: bash
+        env:
+          OVH_HOST: ${{ vars.OVH_HOST }}
+          OVH_USER: ${{ vars.OVH_USER }}
+          OVH_PORT: ${{ vars.OVH_SSH_PORT || '22' }}
+          SSH_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
+          HOST_KEYS: ${{ secrets.OVH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$OVH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          [[ "$OVH_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
+          [[ "$OVH_PORT" =~ ^[0-9]{1,5}$ ]]
+          [[ -n "$SSH_KEY" && -n "$HOST_KEYS" ]]
+          umask 077
+          sshdir=$(mktemp -d)
+          trap 'rm -rf -- "$sshdir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$sshdir/key"
+          printf '%s\n' "$HOST_KEYS" > "$sshdir/known_hosts"
+          unset SSH_KEY HOST_KEYS
+          tar -czf - -C infrastructure/paperclip go-connect.py go-approval.pub.pem |
+            ssh -T -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$sshdir/known_hosts" -i "$sshdir/key" -p "$OVH_PORT" "$OVH_USER@$OVH_HOST" \
+            "set -eu; umask 077; work=\$(mktemp -d); trap 'rm -rf -- \"\$work\"' EXIT; tar -xzf - -C \"\$work\"; python3 \"\$work/go-connect.py\" request </dev/null"
+  run:
+    needs: request
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Wait for approval and bind one secret
+        shell: bash
+        env:
+          OVH_HOST: ${{ vars.OVH_HOST }}
+          OVH_USER: ${{ vars.OVH_USER }}
+          OVH_PORT: ${{ vars.OVH_SSH_PORT || '22' }}
+          SSH_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
+          HOST_KEYS: ${{ secrets.OVH_KNOWN_HOSTS }}
+          GO_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+        run: |
+          set -euo pipefail
+          [[ "$OVH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          [[ "$OVH_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
+          [[ "$OVH_PORT" =~ ^[0-9]{1,5}$ ]]
+          [[ -n "$SSH_KEY" && -n "$HOST_KEYS" ]]
+          [[ -n "$GO_KEY" ]]
+          umask 077
+          sshdir=$(mktemp -d)
+          trap 'rm -rf -- "$sshdir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$sshdir/key"
+          printf '%s\n' "$HOST_KEYS" > "$sshdir/known_hosts"
+          printf '%s' "$GO_KEY" > "$sshdir/go-key"
+          unset SSH_KEY HOST_KEYS GO_KEY
+          tar -czf - -C infrastructure/paperclip go-connect.py go-approval.pub.pem -C "$sshdir" go-key |
+            ssh -T -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$sshdir/known_hosts" -i "$sshdir/key" -p "$OVH_PORT" "$OVH_USER@$OVH_HOST" \
+            "set -eu; umask 077; work=\$(mktemp -d); trap 'rm -rf -- \"\$work\"' EXIT; tar -xzf - -C \"\$work\"; python3 \"\$work/go-connect.py\" connect </dev/null"
