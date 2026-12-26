@@ -45,6 +45,8 @@ jobs:
           npm --prefix projectdashboardv1 run build:server
       - name: Test offline Whisper request handling
         run: python3 -m unittest discover -s tools/huggingface -p 'test_*.py'
+      - name: Test infrastructure host sampler
+        run: python3 infrastructure/scripts/test_infra_snapshot.py
       - name: Verify container images
         run: |
           docker build --target api --tag lifeos-api:verify .

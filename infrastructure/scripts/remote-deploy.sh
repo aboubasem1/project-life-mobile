@@ -77,7 +77,7 @@ compose_release() {
   target_release=$1
   target_revision=$2
   shift 2
-  LIFEOS_IMAGE_TAG="$target_revision" docker compose \
+  LIFEOS_INFRA_METRICS_DIR="$deploy_root/shared/infra-metrics" LIFEOS_IMAGE_TAG="$target_revision" docker compose \
     --project-name lifeos \
     --env-file "$shared_env" \
     --file "$target_release/docker-compose.yml" \
@@ -124,6 +124,7 @@ backup_before_deploy() {
   echo "Pre-deploy backup verified: $stamp"
 }
 
+install -d -m 0755 "$deploy_root/shared/infra-metrics"
 compose_release "$release" "$revision" build --pull
 backup_before_deploy
 compose_release "$release" "$revision" up -d --remove-orphans
@@ -158,6 +159,15 @@ mv -Tf "$next_link" "$current"
 rm -f "$incoming"
 
 echo "LifeOS deployment healthy at revision $revision."
+
+# Host-only collector: one short cron run every two minutes; no Docker socket in API.
+if sh "$release/infrastructure/scripts/setup-infra-snapshot.sh" "$deploy_root"; then
+  compose_release "$release" "$revision" exec -T api node --input-type=module - \
+    < "$release/infrastructure/scripts/infra-check.mjs" \
+    || echo "::warning title=Infrastructure::Private metrics smoke check failed."
+else
+  echo "::warning title=Infrastructure::Metrics schedule not configured; UI will show unavailable or stale."
+fi
 
 # Backups must also exist off this server. Without a recent copy there, make one now.
 compose_release "$release" "$revision" exec -T backup backup-database.sh --check < /dev/null \

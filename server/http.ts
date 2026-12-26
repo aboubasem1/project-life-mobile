@@ -10,6 +10,7 @@ import developerChange from '../api/developer/change.js'
 import developerDiscard from '../api/developer/discard.js'
 import developerPublish from '../api/developer/publish.js'
 import developerSession from '../api/developer/session.js'
+import { infrastructureMetrics } from './infrastructure-metrics.js'
 
 const port = Number(process.env.PORT) || 3000
 const host = process.env.HOST?.trim() || '0.0.0.0'
@@ -61,6 +62,7 @@ async function toFetchRequest(request: IncomingMessage): Promise<Request> {
 
 async function route(request: Request): Promise<Response> {
   const pathname = new URL(request.url).pathname.replace(/\/$/, '')
+  if (pathname === '/api/developer/infrastructure') return infrastructureMetrics(request)
   if (pathname === '/api/developer/session') return developerSession(request)
   if (pathname === '/api/developer/change') return developerChange(request)
   if (pathname === '/api/developer/publish') return developerPublish(request)

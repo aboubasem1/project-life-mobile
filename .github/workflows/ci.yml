@@ -23,6 +23,9 @@ jobs:
       - name: Test offline Whisper request handling
         working-directory: .
         run: python3 -m unittest discover -s tools/huggingface -p 'test_*.py'
+      - name: Test infrastructure host sampler
+        working-directory: .
+        run: python3 infrastructure/scripts/test_infra_snapshot.py
       - name: Test public health monitor
         working-directory: .
         run: node --test tools/lifeos-monitor.test.mjs
