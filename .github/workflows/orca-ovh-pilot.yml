@@ -1,0 +1,39 @@
+name: Orca isolated OVH pilot
+on:
+  push:
+    branches: [infra/orca-venice-pilot]
+    paths: ['.github/workflows/orca-ovh-pilot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: orca-ovh-pilot
+  cancel-in-progress: false
+jobs:
+  install:
+    if: github.ref_name == 'infra/orca-venice-pilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      OVH_HOST: ${{ vars.OVH_HOST }}
+      OVH_USER: ${{ vars.OVH_USER }}
+      OVH_SSH_PORT: ${{ vars.OVH_SSH_PORT || '22' }}
+      OVH_SSH_PRIVATE_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
+      OVH_KNOWN_HOSTS: ${{ secrets.OVH_KNOWN_HOSTS }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate installer
+        run: bash -n infrastructure/scripts/install-orca-pilot.sh
+      - name: Install isolated pilot via existing SSH bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${OVH_HOST:?missing OVH_HOST}" "${OVH_USER:?missing OVH_USER}" "${OVH_SSH_PRIVATE_KEY:?missing SSH key}" "${OVH_KNOWN_HOSTS:?missing known hosts}"
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          printf '%s\n' "$OVH_SSH_PRIVATE_KEY" > "$tmp/key"
+          printf '%s\n' "$OVH_KNOWN_HOSTS" > "$tmp/known_hosts"
+          ssh -T -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o ConnectTimeout=15 -p "$OVH_SSH_PORT" "$OVH_USER@$OVH_HOST" 'if [ "$(id -u)" = 0 ]; then bash -s -- --install; else sudo -n bash -s -- --install; fi' < infrastructure/scripts/install-orca-pilot.sh
