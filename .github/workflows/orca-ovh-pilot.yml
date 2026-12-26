@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
       - name: Validate installer
         run: bash -n infrastructure/scripts/install-orca-pilot.sh
-      - name: Install isolated pilot via existing SSH bridge
+      - name: Inspect existing OVH network topology (read-only)
         shell: bash
         run: |
           set -euo pipefail
@@ -36,4 +36,4 @@ jobs:
           trap 'rm -rf "$tmp"' EXIT
           printf '%s\n' "$OVH_SSH_PRIVATE_KEY" > "$tmp/key"
           printf '%s\n' "$OVH_KNOWN_HOSTS" > "$tmp/known_hosts"
-          ssh -T -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o ConnectTimeout=15 -p "$OVH_SSH_PORT" "$OVH_USER@$OVH_HOST" 'if [ "$(id -u)" = 0 ]; then bash -s -- --install; else sudo -n bash -s -- --install; fi' < infrastructure/scripts/install-orca-pilot.sh
+          ssh -T -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o ConnectTimeout=15 -p "$OVH_SSH_PORT" "$OVH_USER@$OVH_HOST" 'printf "Host tools:\\n"; command -v tailscale || true; command -v docker || true; command -v ip || true; printf "Interfaces:\\n"; ip -brief link 2>/dev/null || true; printf "Docker services:\\n"; docker ps --format "{{.Names}} | {{.Image}}" 2>/dev/null || true; printf "Tailscale service:\\n"; systemctl is-active tailscaled 2>/dev/null || true; printf "Existing install:\\n"; test ! -e /opt/lifeos-orca && echo not-installed || echo present'
