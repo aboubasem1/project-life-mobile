@@ -71,7 +71,7 @@ export function homeView(role: DeviceRole): AppView {
   }
 }
 
-/** The phone writes tracking snapshots. The desktop reads them and must not echo one back. */
+/** The phone writes tracking snapshots. The desktop reads them, must not echo one back, and uploads only Life OS content. */
 export function devicePushesSnapshots(role: DeviceRole): boolean {
   switch (role) {
     case 'phone':

@@ -369,12 +369,20 @@ function thisDevicePushesSnapshots(): boolean {
   return devicePushesSnapshots(deviceRoleFromWidth(window.innerWidth))
 }
 
+/**
+ * What this device may upload. The phone owns the daily tracking and sends everything.
+ * A desktop sends only Life OS content such as knowledge, which the server merges per item.
+ */
+function pushableSnapshot(snapshot: DeviceSyncSnapshot): DeviceSyncSnapshot {
+  if (thisDevicePushesSnapshots()) return snapshot
+  return { revision: snapshot.revision, updatedAt: snapshot.updatedAt, entries: [], lifeOs: snapshot.lifeOs }
+}
+
 async function pushDeviceSyncUnlocked(): Promise<{ revision: number; updatedAt: string } | null> {
-  if (!thisDevicePushesSnapshots()) return null
   const creds = loadSyncCredentials()
   if (!creds || !navigator.onLine) return null
 
-  const snapshot = buildLocalSnapshot()
+  const snapshot = pushableSnapshot(buildLocalSnapshot())
   const contentKey = syncUserContentKey(snapshot)
   if (readContentAck() === contentKey) {
     const revision = Number(safeGet(LOCAL_REVISION_KEY) || 0) || 0
@@ -423,9 +431,6 @@ export async function pullDeviceSync(): Promise<{
     )
 
     if (!result.snapshot) {
-      if (!thisDevicePushesSnapshots()) {
-        return { changed: false, revision: Number(safeGet(LOCAL_REVISION_KEY) || 0) || 0, entries: loadAllEntries() }
-      }
       const pushed = await pushDeviceSyncUnlocked()
       return {
         changed: false,
@@ -476,15 +481,15 @@ export async function pullDeviceSync(): Promise<{
       lastRevision: nextRevision,
     })
 
-    const localKey = syncUserContentKey(buildLocalSnapshot())
-    const remoteKey = syncUserContentKey(remote)
+    const localKey = syncUserContentKey(pushableSnapshot(buildLocalSnapshot()))
+    const remoteKey = syncUserContentKey(pushableSnapshot(remote))
     const needsPush = shouldPushSyncSnapshot({
       localKey,
       remoteKey,
       acknowledgedKey: readContentAck(),
     })
-    if (needsPush && thisDevicePushesSnapshots()) await pushDeviceSyncUnlocked()
-    else if (!needsPush) writeContentAck(localKey)
+    if (needsPush) await pushDeviceSyncUnlocked()
+    else writeContentAck(localKey)
 
     return {
       changed: remoteRevision > localRevision || needsPush,
