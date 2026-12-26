@@ -39,3 +39,8 @@ infrastructure/scripts/release.sh          # last commit goes live, with backup 
 5. Free models rarely answer. They are only the last resort.
 6. Optional: Codex access to LifeOS knowledge, Claude as second service in YO (needs an API key with a limit).
 7. `App.tsx` can shrink step by step with small handed-out tasks.
+8. Design check of 2026-12-26 (`.agents/skills/design-check/SKILL.md`), not fixed yet:
+   - Search: no recent searches. A found task opens the inbox instead of the task (`onOpenHit` in `App.tsx`).
+   - Capture: file import sits above the text field, the end only says "Gespeichert".
+   - Today: three equally strong cards, navigation text only 10 px.
+9. Capture reads only heute, morgen and übermorgen as dates, no weekdays or calendar dates.

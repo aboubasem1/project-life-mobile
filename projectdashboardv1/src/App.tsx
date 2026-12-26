@@ -3298,6 +3298,9 @@ function App() {
             <strong>Life OS</strong>
           </div>
           <div className="mobile-header__actions">
+            <IconButton label="Suchen oder erfassen" onClick={() => setPaletteOpen(true)}>
+              <Search size={18} />
+            </IconButton>
             <IconButton label="Theme wechseln" onClick={quickToggleTheme}>
               {resolvedTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
             </IconButton>
