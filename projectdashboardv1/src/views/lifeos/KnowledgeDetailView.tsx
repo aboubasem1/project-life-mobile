@@ -24,6 +24,7 @@ import {
   tryAnswerKnowledgeQuery,
 } from '../../lib/adaptive-core/jo/knowledge-query'
 import { getLifeOsFileUrl } from '../../lib/objectStorage'
+import { catalogSourceUrl } from '../../lib/lifeos/repositoryCatalog'
 import {
   generateKnowledgeQuiz,
   gradeKnowledgeQuiz,
@@ -555,6 +556,9 @@ export function KnowledgeDetailView({
           )}
         </div>
       </header>
+
+      {catalogSourceUrl(item) && <a className="secondary-button" style={{ minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        href={catalogSourceUrl(item)} target="_blank" rel="noopener noreferrer">Quelle auf GitHub öffnen</a>}
 
       {notice && <p className="knowledge-detail__notice" role="status">{notice}</p>}
 
