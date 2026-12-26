@@ -66,7 +66,8 @@ describe('ChatGPT service', () => {
           expect(createHash('sha256').update(form.get('code_verifier')!).digest('base64url')).toBe(challenge)
           return grant.id_token ? grant : { ...grant, id_token: idToken(currentNonce, form.get('client_id')!) }
         }
-        expect(raw).not.toMatch(/access-|refresh-|eyJ/)
+        // Base64 has neither "-" nor "_", so encrypted data cannot match by chance.
+        expect(raw).not.toMatch(/access-|refresh-|id_token/)
         const body = JSON.parse(raw) as { code: string; sealed?: unknown }
         return request.url === '/api/chatgpt/login/params' ? service.params(body.code) : service.finish(body.code, body.sealed)
       })().then(value => response.end(JSON.stringify(value)), (error: Error) => {
