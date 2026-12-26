@@ -126,8 +126,16 @@ project)
 status)
   agent() { as_orca sh -c "cd ~/projects/project-life-mobile && PATH=\"\$HOME/.local/bin:\$PATH\" $1"; }
   # Only the yes or no leaves the host, never the account.
-  agent 'claude auth status --json' 2>/dev/null | field '"CLAUDE_SIGNED_IN=" + str(d.get("loggedIn")) + " VIA=" + str(d.get("authMethod"))' || echo CLAUDE_SIGNED_IN=unknown
+  agent 'claude auth status --json' 2>/dev/null | field '"CLAUDE_SIGNED_IN=" + str(d.get("loggedIn")) + " VIA=" + str(d.get("authMethod"))' || true
   agent 'codex login status' >/dev/null 2>&1 && echo CODEX_SIGNED_IN=True || echo CODEX_SIGNED_IN=False
-  agent 'claude mcp list' 2>&1 | seal DISK || true ;;
+  # Sealed: names of accounts and places where a sign-in was stored, never its content.
+  {
+    agent 'claude mcp list' 2>&1 || true
+    as_orca "$bin" account list 2>&1 || true
+    as_orca "$bin" account add --help 2>&1 || true
+    as_orca "$bin" pair devices 2>&1 || true
+    as_orca sh -c 'cd; find . -name ".credentials.json" -o -name "auth.json" -o -name ".claude.json" 2>/dev/null | head -20' || true
+    ps -u lifeos-orca -o etime,comm | sort | uniq | head -30
+  } | seal DISK ;;
 *) echo "Usage: $0 enroll|pair|disk|clean|agents|project|status"; exit 2 ;;
 esac
