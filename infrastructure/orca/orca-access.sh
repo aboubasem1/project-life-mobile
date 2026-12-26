@@ -3,6 +3,8 @@
 # enroll: check Orca and register a separate device. The owner signs in.
 # pair:   publish Orca inside the tailnet only and create one phone link.
 # disk:   read only. Shows what fills the disk. The result is sealed as well.
+# clean:  remove old LifeOS images and the build cache. Keeps the versions below,
+#         every image in use, all volumes, databases and backups.
 # Orca stays on loopback and Paperclip's own device is not touched. The workflow
 # log is public, so links are sealed and no account data is printed.
 set -euo pipefail
@@ -82,5 +84,27 @@ disk)
     echo "-- folders"; sudo -n timeout 60 du -xhd2 --threshold=200M / 2>/dev/null | sort -rh | head -30
   } 2>&1 | seal DISK
   echo DISK=sealed ;;
-*) echo "Usage: $0 enroll|pair|disk"; exit 2 ;;
+clean)
+  keep=(30547cdfbe30526ee734138b286ed901a4194241 febbd1674a413bd4f296d39ec1a371439791bf47 9ca386d40add01abf00f88e8e028c05ab900e5f2)
+  running=$(docker inspect -f '{{.Config.Image}}' lifeos-api-1)
+  [[ " ${keep[*]} " == *" ${running##*:} "* ]] || { echo CLEAN=refused_running_version_not_kept; exit 1; }
+  containers=$(docker ps -q --no-trunc | sort); volumes=$(docker volume ls -q | sort)
+  df -h --output=used,avail,pcent / | tail -1 | sed 's/^/BEFORE=/'
+  removed=0; refused=0
+  while read -r image; do
+    tag=${image##*:}
+    [[ $image =~ ^lifeos-(api|web|backup):[0-9a-f]{40}$ && " ${keep[*]} " != *" $tag "* ]] || continue
+    # Without --force Docker refuses an image that a container still uses.
+    if docker image rm "$image" >/dev/null 2>&1; then removed=$((removed+1)); else refused=$((refused+1)); fi
+  done < <(docker image ls --format '{{.Repository}}:{{.Tag}}')
+  echo "IMAGES_REMOVED=$removed REFUSED=$refused"
+  docker builder prune -af 2>&1 | tail -1
+  sleep 3
+  [[ $(docker ps -q --no-trunc | sort) == "$containers" ]] && echo CONTAINERS=unchanged || echo CONTAINERS=CHANGED
+  [[ $(docker volume ls -q | sort) == "$volumes" ]] && echo VOLUMES=unchanged || echo VOLUMES=CHANGED
+  docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -c '^lifeos-' | sed 's/^/LIFEOS_IMAGES_LEFT=/'
+  df -h --output=used,avail,pcent / | tail -1 | sed 's/^/AFTER=/'
+  check_orca
+  check_neighbours ;;
+*) echo "Usage: $0 enroll|pair|disk|clean"; exit 2 ;;
 esac
