@@ -44,6 +44,8 @@ jobs:
           printf '%s\n' "$HOST_KEYS" > "$sshdir/known_hosts"
           printf '%s' "$GO_KEY" > "$sshdir/go-key"
           unset SSH_KEY HOST_KEYS GO_KEY
+          remote='set -eu; umask 077; work=$(mktemp -d); trap '\''rm -rf -- "$work"'\'' EXIT; tar -xzf - -C "$work"; systemctl is-active --quiet lifeos-orca; if [ "$1" = verify ]; then sudo -n python3 "$work/install-opencode-go.py" --verify; else sudo -n python3 "$work/install-opencode-go.py" "$work/go-key"; fi; systemctl is-active --quiet lifeos-orca'
+          printf -v quoted '%q' "$remote"
           tar -czf - -C infrastructure/orca install-opencode-go.py -C "$sshdir" go-key |
             ssh -T -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$sshdir/known_hosts" -i "$sshdir/key" -p "$OVH_PORT" "$OVH_USER@$OVH_HOST" \
-            'set -eu; umask 077; work=$(mktemp -d); trap '\''rm -rf -- "$work"'\'' EXIT; tar -xzf - -C "$work"; systemctl is-active --quiet lifeos-orca; if [ "$1" = verify ]; then sudo -n python3 "$work/install-opencode-go.py" --verify; else sudo -n python3 "$work/install-opencode-go.py" "$work/go-key"; fi; systemctl is-active --quiet lifeos-orca' sh "$action"
+            "bash -c $quoted -- $action"
