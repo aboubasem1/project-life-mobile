@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ListFilter, Plus, Search, Upload } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Network, ListFilter, Plus, Search, Upload } from 'lucide-react'
 import {
   KNOWLEDGE_TYPE_LABELS,
   LIFE_AREAS,
@@ -23,6 +23,8 @@ import { restoreMemoryCopy } from '../../lib/lifeos/store'
 import { LifeOsEmpty, LifeOsPage } from './lifeosUi'
 import { KnowledgeDetailView } from './KnowledgeDetailView'
 import { ReelImportPanel } from './ReelImportPanel'
+
+const KnowledgeNetwork = lazy(() => import('./KnowledgeNetwork').then(module => ({ default: module.KnowledgeNetwork })))
 
 function MemoryPanel({ items, library, restore }: { items: KnowledgeItem[]; library: KnowledgeItem[]; restore: (id: string) => void }) {
   const [id, select] = useState('')
@@ -179,6 +181,7 @@ export function KnowledgeView({
   const [typeFilter, setTypeFilter] = useState<KnowledgeType | 'all'>('all')
   const [areaFilter, setAreaFilter] = useState('')
   const [sort, setSort] = useState<SortMode>('newest')
+  const [network, setNetwork] = useState(false)
   const [showFilters, setShowFilters] = useState(false)
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [queueOpen, setQueueOpen] = useState(0)
@@ -418,6 +421,10 @@ export function KnowledgeView({
         </label>
 
         <div className="knowledge-library__toolbar">
+          <button type="button" className={network ? 'small-button is-active' : 'small-button'}
+            aria-pressed={network} onClick={() => setNetwork(value => !value)}>
+            <Network size={14} /> {network ? 'Liste' : 'Wissensnetz'}
+          </button>
           <button
             type="button"
             className={showFilters ? 'small-button is-active' : 'small-button'}
@@ -496,6 +503,13 @@ export function KnowledgeView({
           <section className="card knowledge-library__empty">
             <LifeOsEmpty title="Nichts gefunden" text="Kein Eintrag passt zu Suche oder Filter." />
           </section>
+        ) : network ? (
+          <Suspense fallback={<p role="status">Wissensnetz wird geladen…</p>}>
+            <KnowledgeNetwork items={filtered} relations={relations} projects={projects}
+              goals={goals} decisions={decisions}
+              onConnect={(id, targetId) => onLink(id, { kind:'knowledge', targetId, role:'related_to' })}
+              onOpen={node => node.kind === 'knowledge' ? openDetail(node.id) : onOpenEntity(node.kind, node.id)} />
+          </Suspense>
         ) : (
           <>
             <div className="knowledge-card-grid" role="list">
