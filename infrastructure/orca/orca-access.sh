@@ -11,6 +11,7 @@
 # help:   print Orca's own help for terminals and workspaces.
 # login:  start both sign-ins in visible Orca terminals. Only the owner can approve them.
 # screen: read the open terminals once, for example a sign-in link. Sealed.
+# try:    small live test of both agents with the owner's subscriptions, see try-agents.sh.
 # Orca stays on loopback and Paperclip's own device is not touched. The workflow
 # log is public, so links are sealed and no account data is printed.
 set -euo pipefail
@@ -158,5 +159,25 @@ screen)
   for handle in $(as_orca "$bin" terminal list --json | grep -oE 'term_[0-9a-f-]{36}' | sort -u); do
     as_orca "$bin" terminal read --terminal "$handle" --screen --json || true
   done 2>&1 | seal DISK ;;
-*) echo "Usage: $0 enroll|pair|disk|clean|agents|project|status|help|login|screen"; exit 2 ;;
+try)
+  # Close only the two sign-in terminals this script opened.
+  as_orca "$bin" terminal list --json | python3 -c '
+import json, sys
+def walk(x):
+    if isinstance(x, dict):
+        if x.get("handle") and x.get("title") in ("Claude Anmeldung", "Codex Anmeldung"): print(x["handle"])
+        for v in x.values(): walk(v)
+    elif isinstance(x, list):
+        for v in x: walk(v)
+walk(json.load(sys.stdin))' | sort -u | while read -r handle; do
+    as_orca "$bin" terminal close --terminal "$handle" </dev/null >/dev/null 2>&1 && echo TERMINAL=closed || echo TERMINAL=still_open
+  done
+  out=$(as_orca mktemp -d)
+  as_orca bash -s "$out/log" < "$here/try-agents.sh"
+  as_orca sh -c "tail -c 2500 $out/log.claude; echo; tail -c 2500 $out/log.codex; echo; tail -c 1500 $out/log.lifeos" | seal DISK
+  as_orca rm -r "$out"
+  free -m | awk '/Mem/{print "MEMORY_MB_FREE=" $7 " OF " $2}'
+  check_orca
+  check_neighbours ;;
+*) echo "Usage: $0 enroll|pair|disk|clean|agents|project|status|help|login|screen|try"; exit 2 ;;
 esac
