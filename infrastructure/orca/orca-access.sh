@@ -181,7 +181,7 @@ walk(json.load(sys.stdin))' | sort -u | while read -r handle; do
   check_orca
   check_neighbours ;;
 memory)
-  db=$(docker ps -q --filter label=com.docker.compose.project=lifeos --filter label=com.docker.compose.service=postgres)
+  db=$(docker ps -q --filter label=com.docker.compose.project=lifeos --filter label=com.docker.compose.service=db)
   docker exec -i "$db" sh -c 'PGOPTIONS="-c default_transaction_read_only=on" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -P pager=off' <<'SQL' 2>&1 | seal DISK
 \echo rooms
 SELECT dense_rank() OVER (ORDER BY room_id) room, cardinality(device_tokens) devices, updated_at::timestamptz(0),
