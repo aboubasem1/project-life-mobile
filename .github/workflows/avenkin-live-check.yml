@@ -34,3 +34,30 @@ jobs:
           test "$status" = 401
           echo 'AVENKIN_OK public HTTPS rejects anonymous requests'
           ssh -T -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o ConnectTimeout=15 -p "$OVH_SSH_PORT" "$OVH_USER@$OVH_HOST" 'docker exec -i lifeos-api-1 node --input-type=module -' < infrastructure/scripts/avenkin-live-check.mjs
+
+      - name: Check Orca, OpenCode, and optional credentials without changing services
+        shell: bash
+        env:
+          VENICE_API_KEY: ${{ secrets.VENICE_API_KEY }}
+          ORCA_TS_AUTHKEY: ${{ secrets.ORCA_TS_AUTHKEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          printf '%s\n' "$OVH_SSH_PRIVATE_KEY" > "$tmp/key"
+          printf '%s\n' "$OVH_KNOWN_HOSTS" > "$tmp/known_hosts"
+          if [[ -n "$ORCA_TS_AUTHKEY" ]]; then echo 'ORCA_TS_SECRET_PRESENT'; else echo 'ORCA_TS_SECRET_MISSING'; fi
+          python3 infrastructure/scripts/venice-pilot.py > "$tmp/catalog"
+          echo 'VENICE_CATALOG_OK: no inference'
+          ssh -T -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o ConnectTimeout=15 -p "$OVH_SSH_PORT" "$OVH_USER@$OVH_HOST" 'sudo -n bash -s' <<'REMOTE'
+          set -euo pipefail
+          systemctl is-active --quiet lifeos-orca
+          test "$(systemctl show lifeos-orca -p User --value)" = lifeos-orca
+          ss -H -ltn 'sport = :6768' | awk '$4 == "127.0.0.1:6768" {ok=1} $4 != "127.0.0.1:6768" {bad=1} END {exit !(ok && !bad)}'
+          echo 'ORCA_OK: active, isolated user, loopback only'
+          runuser -u lifeos-orca -- bash -c 'test -x "$HOME/.local/bin/venice-opencode" && test "$(stat -c %a "$HOME/.config/lifeos-venice/key")" = 600 && "$HOME/.local/bin/opencode" --version'
+          echo 'OPENCODE_OK: installed, credential file protected'
+          if docker ps --format '{{.Names}}' | grep -q '^lifeos-orca-tailnet$'; then echo 'ORCA_TAILNET_CONTAINER_PRESENT'; else echo 'ORCA_TAILNET_CONTAINER_NOT_PRESENT'; fi
+          docker exec lifeos-api-1 node -e 'console.log(process.env.VENICE_API_KEY ? "JO_VENICE_ENV_PRESENT" : "JO_VENICE_ENV_MISSING")'
+          REMOTE
