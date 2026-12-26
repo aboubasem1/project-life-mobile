@@ -6,9 +6,10 @@
 # clean:  remove old LifeOS images and the build cache. Keeps the versions below,
 #         every image in use, all volumes, databases and backups.
 # agents: install Claude Code and Codex for the Orca user, see install-agents.sh.
+# venice: connect OpenCode to Venice behind approvals, see install-opencode.sh. No model call.
 # project: give Orca its own copy of the public LifeOS repository. No GitHub access.
 # status: which agents are signed in and which connectors they see. No model call.
-# help:   print Orca's own help for terminals and workspaces.
+# help:   installed agents and the balance of the Venice account. Sealed.
 # login:  start both sign-ins in visible Orca terminals. Only the owner can approve them.
 # screen: read the open terminals once, for example a sign-in link. Sealed.
 # try:    small live test of both agents with the owner's subscriptions, see try-agents.sh.
@@ -122,6 +123,19 @@ agents)
   free -m | awk '/Mem/{print "MEMORY_MB_FREE=" $7 " OF " $2}'
   check_orca
   check_neighbours ;;
+venice)
+  sudo -n bash "$here/install-opencode.sh"
+  # Open it once in Orca without a question: shows the real start options. Sealed.
+  {
+    as_orca "$bin" agent launch --agent opencode --worktree "path:/var/lib/lifeos-orca/projects/project-life-mobile" --surface terminal 2>&1 || true
+    sleep 9
+    pgrep -u lifeos-orca -af 'lifeos-orca-opencode|opencode' | cut -c1-300 || true
+    as_orca "$bin" terminal list 2>&1 | head -40 || true
+    as_orca "$bin" agent launch --agent not-an-agent 2>&1 | head -20 || true
+    journalctl -u lifeos-orca --since -2min --no-pager 2>/dev/null | grep -i opencode | tail -5 || true
+  } | seal DISK
+  check_orca
+  check_neighbours ;;
 project)
   repo=/var/lib/lifeos-orca/projects/project-life-mobile
   as_orca test -d "$repo/.git" || { as_orca mkdir -p "${repo%/*}"; as_orca git clone --quiet --filter=blob:none https://github.com/aboubasem1/project-life-mobile.git "$repo"; }
@@ -146,13 +160,13 @@ status)
   echo "PHONES_PAIRED=$(as_orca "$bin" pair devices --json 2>/dev/null | field 'sum(x.get("scope") == "mobile" for x in d["result"]["devices"])')"
   echo "CONNECTIONS=$(ss -Htn state established "sport = :$port" | wc -l)" ;;
 help)
-  # Sealed. Venice text models that can use tools, with prices. No inference, never the key.
-  as_orca sh -c 'printf "Authorization: Bearer %s" "$(cat ~/.config/lifeos-venice/key)" | curl -sS --max-time 20 -H @- "https://api.venice.ai/api/v1/models?type=text"; sha256sum ~/.opencode/bin/opencode >&2' 2>/tmp/oc-sum.$$ | python3 -c '
+  # Sealed. Installed agents and the balance of the Venice account. No model call, never the key.
+  {
+    as_orca "$bin" agent installed 2>&1 || true
+    as_orca sh -c 'printf "Authorization: Bearer %s" "$(cat ~/.config/lifeos-venice/key)" | curl -sS --max-time 20 -H @- https://api.venice.ai/api/v1/api_keys/rate_limits' 2>&1 | python3 -c '
 import json, sys
-for m in json.load(sys.stdin)["data"]:
-    x = m.get("model_spec", {}); c = x.get("capabilities", {}); p = x.get("pricing", {})
-    if c.get("supportsFunctionCalling"):
-        print(m["id"], x.get("availableContextTokens"), "in", p.get("input", {}).get("usd"), "out", p.get("output", {}).get("usd"), "code" if c.get("optimizedForCode") else "", x.get("privacy", ""), ",".join(x.get("traits", [])))' | cat - /tmp/oc-sum.$$ | seal DISK ;;
+print(json.load(sys.stdin).get("data", {}).get("balances"))' || true
+  } | seal DISK ;;
 login)
   repo=/var/lib/lifeos-orca/projects/project-life-mobile
   start() { as_orca "$bin" terminal create --worktree "path:$repo" --title "$1" --command "$2" --json | field 'd["result"]["terminal"]["handle"]'; }
