@@ -128,9 +128,46 @@ def main():
     print('OPENCODE_GO_CONFIG=installed; inference_not_tested')
 
 
+def verify():
+    """One bounded, synthetic inference using the actual managed executable."""
+    if os.geteuid() != 0:
+        raise ValueError('Run as root')
+    account = pwd.getpwnam('lifeos-orca')
+    snapshot(CONFIG)
+    snapshot(WRAPPER)
+    snapshot(KEY)
+    with tempfile.TemporaryDirectory(prefix='lifeos-go-smoke-') as work:
+        os.chown(work, account.pw_uid, account.pw_gid)
+        result = subprocess.run(['runuser', '-u', account.pw_name, '--', 'env',
+            'HOME=' + account.pw_dir, 'PATH=/usr/local/bin:/usr/bin:/bin',
+            str(WRAPPER), 'run', '--standalone', '--format', 'json',
+            '--model', PROVIDER + '/' + MODEL,
+            'Reply exactly GO_OK. Do not call tools.'],
+            cwd=work, capture_output=True, timeout=100, check=True, text=True)
+        texts = []
+        for line in result.stdout.splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            kind = event.get('type', '')
+            if 'tool' in kind:
+                raise ValueError('Unexpected tool call in smoke test')
+            if 'text' in kind:
+                text = (event.get('part') or {}).get('text') or event.get('text')
+                if isinstance(text, str):
+                    texts.append(text)
+        if 'GO_OK' not in ''.join(texts):
+            raise ValueError('Unexpected or missing model response')
+    print('OPENCODE_GO_SMOKE=passed')
+
+
 if __name__ == '__main__':
     try:
-        main()
+        if sys.argv[1:] == ['--verify']:
+            verify()
+        else:
+            main()
     except urllib.error.HTTPError as error:
         print('OPENCODE_GO=failed_http_' + str(error.code), file=sys.stderr)
         media = error.headers.get('Content-Type', '').lower()
