@@ -182,19 +182,14 @@ walk(json.load(sys.stdin))' | sort -u | while read -r handle; do
   check_neighbours ;;
 memory)
   db=$(docker ps -q --filter label=com.docker.compose.project=lifeos --filter label=com.docker.compose.service=db)
-  # Error text and code locations only, sealed. Long values are cut out.
-  box=$(docker ps -q --filter label=com.docker.compose.project=lifeos --filter label=com.docker.compose.service=api)
-  {
-    docker logs --since 24h --timestamps "$box" 2>&1 | grep -E 'rror' | sed -E 's/^([0-9T:-]{16})[^ ]*/\1/; s/[A-Za-z0-9_+=-]{24,}/[id]/g' | cut -c1-240 | sed -E 's/^[^ ]+ //' | sort | uniq -c | sort -rn | head -25
-    echo "== last 40 lines"
-    docker logs --tail 40 --timestamps "$box" 2>&1 | sed -E 's/[A-Za-z0-9_+=-]{24,}/[id]/g' | cut -c1-230
-    echo "== first error times"
-    docker logs --since 24h --timestamps "$box" 2>&1 | grep -E 'rror' | cut -c1-16 | uniq -c | tail -30
-  } | seal LOGIN || true
   docker exec -i "$db" sh -c 'PGOPTIONS="-c default_transaction_read_only=on" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -P pager=off' <<'SQL' 2>&1 | seal DISK
-\echo rooms
-SELECT dense_rank() OVER (ORDER BY room_id) room, cardinality(device_tokens) devices, updated_at::timestamptz(0),
-  jsonb_array_length(coalesce(snapshot->'lifeOs'->'knowledge','[]')) knowledge FROM lifeos_sync_rooms ORDER BY room_id;
+\echo changed today, kinds and areas only
+SELECT list.key kind, coalesce(item->>'lifeArea','none') area, coalesce(item->>'areaLocked','-') locked, left(item->>'id',9) id_start, left(coalesce(item->>'title',item->>'type',''),24) title_start,
+  item->>'createdAt' created, item->>'updatedAt' updated
+FROM lifeos_sync_rooms r, jsonb_each(r.snapshot->'lifeOs') list, jsonb_array_elements(CASE jsonb_typeof(list.value) WHEN 'array' THEN list.value ELSE '[]' END) item
+WHERE r.room_id IN (SELECT room_id FROM lifeos_agents) AND greatest(item->>'createdAt', item->>'updatedAt') > to_char((now() - interval '12 hours') AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI')
+ORDER BY greatest(item->>'createdAt', item->>'updatedAt') DESC LIMIT 25;
+SELECT snapshot->>'updatedAt' snapshot_at, snapshot->>'revision' revision, updated_at FROM lifeos_sync_rooms WHERE room_id IN (SELECT room_id FROM lifeos_agents);
 \echo agents
 SELECT (SELECT count(DISTINCT r.room_id) FROM lifeos_sync_rooms r WHERE r.room_id <= a.room_id) room, name, can_propose, allow_private, areas, last_used_at::timestamptz(0) FROM lifeos_agents a;
 \echo proposals
