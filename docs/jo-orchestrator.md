@@ -34,14 +34,14 @@ Erreichbar über „Mehr → Jo fragen“, die Suche oder den Reiter „Fragen�
 | Weg | Bedingung |
 |---|---|
 | Nur Fundstellen | Private Frage oder privater Treffer, reine Suche, Gratis-Modell nicht verfügbar |
-| Gratis-Modell | Nicht private Fragen. OpenRouter, Preis 0, ohne Speicherung und Training |
+| Gratis-Modell | Nicht private Fragen. OpenRouter, Preis 0, ohne Training |
 | `gpt-6-luna` | „Kostenlos“ aus und jede Antwort einzeln bestätigt. Gebucht im Monatsbudget |
 
 - Regeln: `server/jo-policy.ts`. Privat sind Health, Relationships, Finanzen, Einträge ohne Bereich und Texte mit privaten Begriffen. Pro Eintrag änderbar unter „Bearbeiten → Jo-Fragen an Gratis-Modelle“. Die Begriffsliste erkennt nicht jede private Frage.
 - Eine Folgefrage zu etwas Privatem gilt ebenfalls als privat. „Neues Thema, nicht privat“ hebt nur diese Vererbung auf, nie die festen Regeln.
 - Jev bekommt nur den Text nicht privater Fragen, nie Einträge.
 - Der Schalter liegt in `lifeos_jo_settings` und wird auf dem Server geprüft. Verlauf in `lifeos_jo_turns`, enthalten in den Datenbanksicherungen.
-- Gratis-Modelle kommen nur aus `https://openrouter.ai/api/v1/endpoints/zdr` mit `safety_retention: false` und Preis 0, fest an den Anbieter gebunden. Am 26.12.2026 erfüllte das nur `z-ai/glm-5.3:free` bei Decart. Fällt es weg, zeigt Jo Fundstellen. Einzige Ausnahme laut OpenRouter: Prüfung auf Missbrauchsdarstellungen von Kindern.
+- Gratis-Modelle kommen nur aus `https://openrouter.ai/api/v1/models?zdr=true` mit Preis 0. Jede Anfrage verlangt `zdr: true`, `data_collection: deny` und Höchstpreis 0. Damit gibt es kein Training. Einige Anbieter dürfen Texte zur Missbrauchsprüfung speichern („Safety Retention“). Das ist seit 26.12.2026 ausdrücklich erlaubt, weil das einzige streng speicherfreie Modell (`z-ai/glm-5.3:free`) dauerhaft überlastet war. Lehnt ein Modell ab, folgt das nächste.
 - Secret `OPENROUTER_API_KEY`. Ohne Schlüssel zeigt Jo nur Fundstellen. Optional Variable `JO_FREE_MODELS` mit Modell-IDs in Wunschreihenfolge.
 - Modell und Preise für bezahlte Antworten stehen in `PAID_MODEL` in `server/jo-models.ts` und müssen zusammen geändert werden.
 - Ablauftests brauchen eine leere PostgreSQL-Datenbank: `JO_TEST_DATABASE_URL=postgres://… npx vitest run ../server/jo-chat.test.ts`. Ohne diese Variable werden sie übersprungen.
