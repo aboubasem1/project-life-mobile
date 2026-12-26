@@ -6,6 +6,7 @@
 # clean:  remove old LifeOS images and the build cache. Keeps the versions below,
 #         every image in use, all volumes, databases and backups.
 # agents: install Claude Code and Codex for the Orca user, see install-agents.sh.
+# project: give Orca its own copy of the public LifeOS repository. No GitHub access.
 # Orca stays on loopback and Paperclip's own device is not touched. The workflow
 # log is public, so links are sealed and no account data is printed.
 set -euo pipefail
@@ -113,5 +114,13 @@ agents)
   free -m | awk '/Mem/{print "MEMORY_MB_FREE=" $7 " OF " $2}'
   check_orca
   check_neighbours ;;
-*) echo "Usage: $0 enroll|pair|disk|clean|agents"; exit 2 ;;
+project)
+  repo=/var/lib/lifeos-orca/projects/project-life-mobile
+  as_orca test -d "$repo/.git" || { as_orca mkdir -p "${repo%/*}"; as_orca git clone --quiet --filter=blob:none https://github.com/aboubasem1/project-life-mobile.git "$repo"; }
+  echo "PROJECT=$(as_orca git -C "$repo" log -1 --format=%h)"
+  as_orca "$bin" repo add --path "$repo" --json > /tmp/orca-add.$$ 2>&1 && echo REPO=added || echo REPO=not_added
+  { cat /tmp/orca-add.$$; as_orca "$bin" repo list 2>&1; as_orca "$bin" repo --help 2>&1; as_orca "$bin" --help 2>&1; } | seal DISK
+  rm -f /tmp/orca-add.$$
+  check_orca ;;
+*) echo "Usage: $0 enroll|pair|disk|clean|agents|project"; exit 2 ;;
 esac
