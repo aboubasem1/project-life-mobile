@@ -1,0 +1,54 @@
+# LifeOS: short guide for agents
+
+Mobile-first, local-first PWA for one owner. UI texts are German, code and commits English.
+The repository and its Actions logs are **public**: no keys, private content or server details in files, commits or logs.
+
+Save tokens: search with `grep -n`, then read only those lines. Never read `App.tsx`, `launch.css` or a lock file as a whole. Files under `docs/` other than those named here are old reports.
+
+## Where things are
+
+| Path | Content |
+|---|---|
+| `projectdashboardv1/src/App.tsx` | about 9,600 lines: state and main screens, see below |
+| `projectdashboardv1/src/launch.css` | about 10,000 lines, all styles. Find a class with `grep -n "^\.name"` |
+| `projectdashboardv1/src/views/lifeos/` | newer screens: capture (`CaptureSheet`), chat (`JoChat`), knowledge, reels, integrations |
+| `projectdashboardv1/src/components/` | reusable parts. New components go here or into `views/`, not into `App.tsx` |
+| `projectdashboardv1/src/lib/` | logic without UI, tests next to the file. `deviceSync.ts` sync, `storage.ts` local data, `routing.ts` routes |
+| `projectdashboardv1/src/lib/lifeos/`, `reels/` | knowledge and reel logic, types in `lifeos/types.ts` |
+| `projectdashboardv1/src/lib/decision-engine/`, `adaptive-core/` | turns captured text into entries and changes |
+| `projectdashboardv1/src/hooks/` | `useEntries.ts` daily entries, `useLifeOs.ts` knowledge, tasks, goals |
+| `server/http.ts` | API start and routes. `sync-router.ts` serves most of `/api/*` |
+| `server/jo-*.ts` | chat "YO" (called `jo` in code), privacy rules in `jo-policy.ts`, see `docs/jo-orchestrator.md` |
+| `server/chatgpt-*.ts` | separate container for the ChatGPT plan |
+| `server/reel-*.ts`, `memory-mcp.ts`, `agent-*.ts` | reel processing, knowledge access for agents |
+| `infrastructure/scripts/`, `docker-compose.yml` | deployment and backups, see `docs/infrastructure/OPERATIONS.md` |
+
+In `App.tsx`, find a part with `grep -n "^function Name"`: `App` (state, handlers, layout), `TodayView`, `PlanView`, `CheckinView`, `ProgressView`, `DashboardPlusView`, `TaskEditor`, `QuickAddModal`, `FocusModal`, `SettingsModal`.
+
+## Commands (from the repository root)
+
+```bash
+npm ci && npm --prefix projectdashboardv1 ci
+npm --prefix projectdashboardv1 run typecheck
+npm --prefix projectdashboardv1 test                  # one file: npm --prefix projectdashboardv1 test -- jo-chat
+npm --prefix projectdashboardv1 run build
+npm --prefix projectdashboardv1 run build:server
+```
+
+Database tests are skipped unless `JO_TEST_DATABASE_URL` points to an empty local Postgres.
+
+## Rules
+
+- Smallest complete change on the existing code. No second implementation, no new dependency without need.
+- Never break stored data: local storage keys, synced fields and database columns keep their names.
+- Privacy: health, relationships, finances and entries without an area are private. They never go to a model or agent without the owner's consent. Changes to `jo-policy.ts`, sign-in, sync, database or deployment need a careful review.
+- Paid model calls only within the existing budgets (`server/ai-budget.ts`).
+- One step, one decision in forms and flows: `.cursor/rules/progressive-disclosure-ui.mdc`. Check layouts at 390 px width.
+- A push to `main` goes live. Only tested changes, through `infrastructure/scripts/release.sh`.
+- Call something done only after it was checked, and say what was not checked.
+
+## Who does what
+
+- Planning, review, database, privacy, sign-in, deployment: the main session (Claude Code).
+- Small, clearly described changes inside `projectdashboardv1/`: hand them out with `infrastructure/delegate/delegate.sh`, then review only the diff. See `docs/lifeos-agent-handoff.md`.
+- Research, reels, lists and repeating jobs: Hermes in Paperclip.

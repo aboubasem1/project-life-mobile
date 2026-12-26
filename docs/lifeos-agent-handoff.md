@@ -1,48 +1,41 @@
-# LifeOS agent handoff
+# Handoff for a new session
 
-**Updated:** 2026-10-31T22:55Z  
-**Current phase:** P0–P1 done; P2 capture/decision verified live; P3 deferred (#40 already live)  
-**Branch / HEAD:** `main` @ `de8d724`  
-**Production:** Deploy OVH **success** for `de8d724`; health ok
+**Updated:** 2026-12-26. Read `AGENTS.md` first. Older handoffs are in the git history.
 
-## Completed this session
+## State
 
-- Fast-forwarded local main onto recovery commits (#38–#40 + sync bootstrap).
-- Verified live `/api/health` + `reelProcessing` configured.
-- Wrote audit, handoff, recovery report.
-- Added cancel for queued/in-flight Reel uploads (`AbortSignal` + UI).
-- Typecheck + reel unit tests pass; pushed `de8d724` to `main`.
+- LifeOS runs on the OVH host and is deployed from `main`. Postgres is the source of truth, files are in R2.
+- YO (chat, called `jo` in code) asks the ChatGPT plan first, then the paid model if allowed, free models last.
+- Paperclip runs Hermes with a fixed monthly limit. Orca runs Claude Code, Codex and OpenCode with Venice, one at a time because memory is short. All three must ask before commands and changes.
+- Backups: every night on the host and in R2, restore from R2 was tested. A nightly timer also stores Paperclip off the host and removes old versions.
+- The files for Orca, Paperclip, Hermes and the nightly timer are only on the branch `claude/sweet-keller-x3nlh9` (`infrastructure/orca`, `paperclip`, `hermes`, `maintenance`). Do not delete that branch. Changing a request file there starts a real action on the host.
 
-## Prior recovery already on production (do not redo)
+## Hand out a small task
 
-- R2 proxy upload, import receipts, mobile Knowledge, PWA refresh, sync bootstrap.
+```bash
+infrastructure/delegate/delegate.sh start NAME brief.txt          # add "strong" for the better model
+infrastructure/delegate/delegate.sh result NAME                   # answer, cost, size of the change
+```
 
-## Modified files this session
+The brief is public. Write: which file and function, what to change, what must stay the same. One topic per brief.
+OpenCode works on a throwaway GitHub machine without a GitHub token. A second machine runs types, tests and build, a third one pushes the branch `ai/chg-NAME`. Changes outside `projectdashboardv1/` are refused.
+Review the diff, take it over with `git cherry-pick -n`, then release. First real task: moving one component cost about 0.006 USD.
 
-- `docs/lifeos-production-audit.md`
-- `docs/lifeos-agent-handoff.md`
-- `docs/lifeos-recovery-report.md`
-- `projectdashboardv1/src/lib/reels/api.ts`
-- `projectdashboardv1/src/views/lifeos/ReelImportPanel.tsx`
+Good for it: moving parts out of `App.tsx`, texts, small UI fixes, tests. Not for it: privacy, sign-in, sync, database, deployment.
 
-## Test results
+## Release
 
-| Check | Result |
-|---|---|
-| typecheck | pass |
-| vitest `src/lib/reels` | 8 pass |
-| GET `/api/health` | ok |
-| Physical iPhone E2E | **NOT VERIFIED** |
-| Jo live provider | **NOT VERIFIED** |
+```bash
+DRY=1 infrastructure/scripts/release.sh    # shows what would go live
+infrastructure/scripts/release.sh          # last commit goes live, with backup and live check
+```
 
-## Outstanding blockers
+## Open
 
-1. Physical iPhone Photos → Knowledge E2E  
-2. Jo live provider + citation smoke on user room  
-3. HealthKit/EventKit require native companion (P4–P5)
-
-## Next executable action
-
-1. Confirm Deploy OVH `de8d724` success + health still ok.  
-2. Jo AI production smoke (capture → `/api/decision` + knowledge query).  
-3. User runs iPhone checklist in recovery report §7.
+1. Reel to Hermes: reels are not handed over automatically, the whole path is untested.
+2. Price radar was never tested with real prices, Avenkin is untested.
+3. Eight planned tasks are not in Paperclip yet.
+4. Pull request 71 (YO incognito) is a draft.
+5. Free models rarely answer. They are only the last resort.
+6. Optional: Codex access to LifeOS knowledge, Claude as second service in YO (needs an API key with a limit).
+7. `App.tsx` can shrink step by step with small handed-out tasks.
