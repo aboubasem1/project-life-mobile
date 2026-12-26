@@ -21,7 +21,16 @@ healthy() {
     python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("status")=="ok" and d.get("bootstrapStatus")=="ready" else 1)' 2>/dev/null
 }
 wait_healthy() { for _ in $(seq 1 60); do healthy && return 0; sleep 2; done; return 1; }
-healthy || { echo 'HERMES=paperclip_not_healthy'; exit 1; }
+if ! healthy; then
+  # Status only. No logs, names or settings, because the workflow log is public.
+  docker inspect -f 'PAPERCLIP={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} started={{.State.StartedAt}} finished={{.State.FinishedAt}}' "$app"
+  echo "HOST_BOOT=$(uptime -s) UTC_NOW=$(date -u +%FT%TZ)"
+  echo "HTTP=$(curl -s -o /dev/null -m 5 -w '%{http_code}' http://127.0.0.1:3100/api/health || true)"
+  awk '/MemAvailable:/{print "AVAILABLE_MIB="int($2/1024)}' /proc/meminfo
+  df -Pm "$root" | awk 'END{print "FREE_MIB="$4}'
+  echo 'HERMES=paperclip_not_healthy'
+  exit 1
+fi
 
 port=$(docker exec "$app" sed -n '4p' /paperclip/instances/default/db/postmaster.pid)
 [[ "$port" =~ ^[0-9]+$ ]]
