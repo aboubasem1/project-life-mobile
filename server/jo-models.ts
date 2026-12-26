@@ -132,6 +132,7 @@ function isFreeTextModel(raw: unknown): boolean {
 /**
  * `zdr=true` lists models without routine storage and models with "safety retention": the provider may
  * keep text to detect abuse, but not train on it. The owner allowed the second group on 2026-12-26.
+ * Requests therefore send `data_collection: deny` (no training) and not `zdr`, which can block that group.
  */
 async function freeModels(fetchImpl: typeof fetch): Promise<string[]> {
   if (catalog && catalog.until > Date.now()) return catalog.ids
@@ -176,7 +177,6 @@ async function askFreeModel(model: string, messages: JoMessage[], fetchImpl: typ
       reasoning: { effort: 'low' },
       provider: {
         data_collection: 'deny',
-        zdr: true,
         max_price: { prompt: 0, completion: 0, request: 0 },
       },
     }),
