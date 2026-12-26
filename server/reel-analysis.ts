@@ -7,6 +7,7 @@ import {
 } from './ai-provider.js'
 import { SyncHttpError } from './http-error.js'
 import type { SampledFrame } from './reel-media.js'
+import { chatParameters, openAiModel } from '../projectdashboardv1/src/lib/openaiModels.js'
 
 export type ExtractedClaim = {
   text: string
@@ -38,6 +39,8 @@ export type ClaimVerification = {
   evidence: Array<{ title: string; url: string; publisher?: string; publishedAt?: string }>
 }
 
+type AnalysisMessages = Array<{ role: 'system' | 'user' | 'assistant'; content: string | Array<Record<string, unknown>> }>
+
 export type AnalysisCallContext = {
   roomId: string
   jobId?: string | null
@@ -68,10 +71,15 @@ function stringList(value: unknown, maxItems = 12): string[] {
   return [...new Set(value.map(item => text(item, 80)).filter(Boolean))].slice(0, maxItems)
 }
 
+function textModel(): string {
+  return openAiModel('gpt-6-luna', env('REEL_ANALYSIS_MODEL'), env('LLM_MODEL'))
+}
+
 async function openAiJson(input: {
   system: string
   user: unknown
-  model?: string
+  messages?: AnalysisMessages
+  model: string
   timeoutMs?: number
   maxTokens?: number
 }, fetchImpl: typeof fetch): Promise<unknown> {
@@ -84,11 +92,9 @@ async function openAiJson(input: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
-        model: input.model || env('REEL_ANALYSIS_MODEL') || env('LLM_MODEL') || 'gpt-4o-mini',
-        temperature: 0,
-        max_tokens: input.maxTokens ?? 1200,
+        ...chatParameters(input.model, { temperature: 0, maxTokens: input.maxTokens ?? 1200 }),
         response_format: { type: 'json_object' },
-        messages: [
+        messages: input.messages || [
           { role: 'system', content: input.system },
           { role: 'user', content: JSON.stringify(input.user) },
         ],
@@ -115,7 +121,7 @@ async function analysisJson(input: {
   maxTokens: number
   step: 'analysis' | 'translation' | 'vision' | 'ocr'
   modality?: 'text' | 'vision'
-  messages?: Array<{ role: 'system' | 'user' | 'assistant'; content: string | Array<Record<string, unknown>> }>
+  messages?: AnalysisMessages
   ctx?: AnalysisCallContext
   fetchImpl: typeof fetch
 }): Promise<{ raw: Record<string, unknown>; provider: string; model: string }> {
@@ -151,7 +157,10 @@ async function analysisJson(input: {
   if (!openaiFallbackConfigured()) {
     throw new SyncHttpError(503, 'Kein Textmodell konfiguriert (DeepInfra oder OpenAI).')
   }
+  const model = input.modality === 'vision' ? openAiModel('gpt-6-luna', env('REEL_OCR_MODEL')) : textModel()
   const raw = record(await openAiJson({
+    model,
+    messages: input.messages,
     system: input.system,
     user: input.user,
     maxTokens: input.maxTokens,
@@ -159,7 +168,7 @@ async function analysisJson(input: {
   return {
     raw,
     provider: 'openai',
-    model: env('REEL_ANALYSIS_MODEL') || env('LLM_MODEL') || 'gpt-4o-mini',
+    model,
   }
 }
 
@@ -414,7 +423,7 @@ export async function verifyClaims(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
-        model: env('REEL_FACTCHECK_MODEL') || 'gpt-4.1-mini',
+        model: openAiModel('gpt-6-luna', env('REEL_FACTCHECK_MODEL')),
         tools: [{ type: 'web_search' }],
         input: [
           { role: 'system', content: 'Verify each supplied claim using current, authoritative sources. Return JSON only. Never mark SUPPORTED without at least one valid source URL. For medical, legal, financial or safety claims prefer primary official sources and use REVIEW_REQUIRED when context is missing.' },

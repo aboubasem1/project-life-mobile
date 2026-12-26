@@ -55,6 +55,6 @@ unavailable, the item is retained as source-only and shown for manual review.
 
 Keep `JEV_AUTO_ACTIONS_ENABLED=false`. The API process starts the reel worker. Useful limits: `REEL_WORKER_CONCURRENCY` (default 1, max 2), `REEL_JOB_MAX_ATTEMPTS` (default 4), `REEL_DAILY_JOB_LIMIT` (default 400), `REEL_WORKER_ENABLED=false` to pause it.
 
-Cost for 300 reels is not a fixed invoice. Each reel spends one transcription call for its audio duration (`gpt-4o-mini-transcribe` unless `TRANSCRIPTION_MODEL` is set), one extraction call (`gpt-4o-mini` unless overridden), optional frame reading, and a fact-check call only when usefulness is at least 40. Multiply the current OpenAI prices for those models by measured minutes and call counts. A retry reuses a saved transcript and completed analysis instead of calling those steps again.
+Cost for 300 reels is not a fixed invoice. Each reel spends one transcription call for its audio duration (`gpt-transcribe` unless `TRANSCRIPTION_MODEL` is set), one extraction call (`gpt-6-luna` unless overridden), optional frame reading, and a fact-check call only when usefulness is at least 40. Multiply the current OpenAI prices for those models by measured minutes and call counts. A retry reuses a saved transcript and completed analysis instead of calling those steps again.
 
 See [`docs/infrastructure/INTEGRATIONS_SETUP.md`](infrastructure/INTEGRATIONS_SETUP.md) for variables.
