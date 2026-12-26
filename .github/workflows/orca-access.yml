@@ -33,7 +33,7 @@ jobs:
           [[ "$OVH_PORT" =~ ^[0-9]{1,5}$ ]]
           [[ -n "$SSH_KEY" && -n "$HOST_KEYS" ]]
           read -r action _ < infrastructure/orca/access-request.txt
-          [[ "$action" == enroll || "$action" == pair || "$action" == disk || "$action" == clean || "$action" == agents || "$action" == project || "$action" == status || "$action" == help ]]
+          [[ "$action" == enroll || "$action" == pair || "$action" == disk || "$action" == clean || "$action" == agents || "$action" == project || "$action" == status || "$action" == help || "$action" == login ]]
           umask 077
           sshdir=$(mktemp -d)
           trap 'rm -rf -- "$sshdir"' EXIT

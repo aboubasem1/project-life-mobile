@@ -9,6 +9,7 @@
 # project: give Orca its own copy of the public LifeOS repository. No GitHub access.
 # status: which agents are signed in and which connectors they see. No model call.
 # help:   print Orca's own help for terminals and workspaces.
+# login:  start both sign-ins in visible Orca terminals. Only the owner can approve them.
 # Orca stays on loopback and Paperclip's own device is not touched. The workflow
 # log is public, so links are sealed and no account data is printed.
 set -euo pipefail
@@ -144,5 +145,13 @@ status)
 help)
   { for c in "terminal" "terminal create" "terminal send" "terminal read" "worktree" "worktree create" "worktree list"; do as_orca "$bin" $c --help 2>&1 || true; done
     as_orca "$bin" worktree list 2>&1 || true; } | seal DISK ;;
-*) echo "Usage: $0 enroll|pair|disk|clean|agents|project|status|help"; exit 2 ;;
+login)
+  repo=/var/lib/lifeos-orca/projects/project-life-mobile
+  start() { as_orca "$bin" terminal create --worktree "path:$repo" --title "$1" --command "$2" --json | field 'd["result"]["terminal"]["handle"]'; }
+  claude=$(start "Claude Anmeldung" "claude auth login --claudeai")
+  codex=$(start "Codex Anmeldung" "codex login --device-auth")
+  sleep 15
+  { as_orca "$bin" terminal read --terminal "$claude" --json; echo; echo =====; as_orca "$bin" terminal read --terminal "$codex" --json; } 2>&1 | seal DISK
+  echo LOGIN=started ;;
+*) echo "Usage: $0 enroll|pair|disk|clean|agents|project|status|help|login"; exit 2 ;;
 esac
