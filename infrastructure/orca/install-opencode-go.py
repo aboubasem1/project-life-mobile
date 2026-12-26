@@ -82,7 +82,7 @@ def atomic_write(path, data, mode, uid, gid):
 
 
 def catalog_for(key):
-    request = urllib.request.Request(CATALOG, headers={'Authorization': 'Bearer ' + key})
+    request = urllib.request.Request(CATALOG, headers={'Authorization': 'Bearer ' + key, 'Accept': 'application/json', 'User-Agent': 'LifeOS-OpenCode-Go/1.0'})
     with urllib.request.urlopen(request, timeout=20) as response:
         return json.load(response)
 
@@ -92,7 +92,7 @@ def main():
         raise ValueError('Run as root, pass protected key file')
     source = pathlib.Path(sys.argv[1])
     key = source.read_text().strip()
-    if not key or len(key) > 1024 or any(ch.isspace() for ch in key):
+    if not key.startswith('oc_sk_') or len(key) > 1024 or any(ch.isspace() for ch in key):
         raise ValueError('Invalid or missing Go key')
     account = pwd.getpwnam('lifeos-orca')
     with open('/run/lock/lifeos-opencode-go.lock', 'w') as lock:
@@ -133,6 +133,25 @@ if __name__ == '__main__':
         main()
     except urllib.error.HTTPError as error:
         print('OPENCODE_GO=failed_http_' + str(error.code), file=sys.stderr)
+        media = error.headers.get('Content-Type', '').lower()
+        body = error.read(8192).decode('utf-8', 'replace').lower()
+        # Log only fixed categories. Never print the error body, headers, keys or account details.
+        if error.headers.get('cf-mitigated', '').lower() == 'challenge' or 'just a moment' in body or 'cloudflare' in body:
+            category = 'edge_security'
+        elif 'json' in media:
+            if 'permission' in body or 'scope' in body or 'models' in body and 'read' in body:
+                category = 'api_permission'
+            elif 'invalid' in body and ('key' in body or 'token' in body):
+                category = 'api_credential'
+            elif 'subscription' in body or 'allowance' in body:
+                category = 'api_subscription'
+            else:
+                category = 'api_other'
+        elif 'html' in media:
+            category = 'html_denial'
+        else:
+            category = 'unknown_denial'
+        print('OPENCODE_GO_ERROR_CATEGORY=' + category, file=sys.stderr)
         sys.exit(1)
     except Exception as error:
         # Public workflow logs must not contain exception bodies, tokens or model text.
