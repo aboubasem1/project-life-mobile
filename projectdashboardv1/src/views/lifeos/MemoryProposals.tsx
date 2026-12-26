@@ -21,7 +21,7 @@ export function MemoryProposals() {
   return (
     <section className="card" aria-label="Vorschläge von Agenten">
       <span className="eyebrow">Vorschläge von Agenten{proposals.length ? ` · ${proposals.length}` : ''}</span>
-      <p className="field-hint">Erst wenn du übernimmst, wird daraus Wissen. Ohne Bereich gilt der Eintrag als privat.</p>
+      <p className="field-hint">Erst wenn du übernimmst, wird daraus Wissen.</p>
       {error && <p className="lifeos-error" role="alert">{error}</p>}
       {proposals.map(proposal => (
         <ProposalCard key={proposal.id} proposal={proposal} onDone={next => { setProposals(next.proposals); setError('') }} onError={setError} />
@@ -46,6 +46,8 @@ function ProposalCard({ proposal, onDone, onError }: { proposal: Proposal; onDon
         {proposal.source ? ` · ${proposal.source}` : ''}
       </p>
       <LifeAreaSelect value={area} onChange={setArea} />
+      {!area && <p className="field-hint">Ohne Bereich gilt der Eintrag als privat. Deine Agenten finden ihn dann nicht.</p>}
+      {(area === 'health' || area === 'relationships') && <p className="field-hint">Dieser Bereich gilt als privat. Deine Agenten finden den Eintrag dann nicht.</p>}
       <div className="lifeos-actions">
         <button type="button" className="secondary-button" disabled={busy} onClick={() => void run(() => rejectProposal(proposal.id))}>Verwerfen</button>
         <button type="button" className="primary-button" disabled={busy} onClick={() => void run(() => acceptProposal(proposal, area))}>Übernehmen</button>
