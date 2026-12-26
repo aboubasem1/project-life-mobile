@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           read -r action _ < infrastructure/orca/go-request.txt
-          [[ "$action" == configure ]]
+          [[ "$action" == configure || "$action" == verify ]]
           [[ "$OVH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
           [[ "$OVH_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
           [[ "$OVH_PORT" =~ ^[0-9]{1,5}$ ]]
@@ -46,4 +46,4 @@ jobs:
           unset SSH_KEY HOST_KEYS GO_KEY
           tar -czf - -C infrastructure/orca install-opencode-go.py -C "$sshdir" go-key |
             ssh -T -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$sshdir/known_hosts" -i "$sshdir/key" -p "$OVH_PORT" "$OVH_USER@$OVH_HOST" \
-            'set -eu; umask 077; work=$(mktemp -d); trap '\''rm -rf -- "$work"'\'' EXIT; tar -xzf - -C "$work"; systemctl is-active --quiet lifeos-orca; sudo -n python3 "$work/install-opencode-go.py" "$work/go-key"; systemctl is-active --quiet lifeos-orca'
+            'set -eu; umask 077; work=$(mktemp -d); trap '\''rm -rf -- "$work"'\'' EXIT; tar -xzf - -C "$work"; systemctl is-active --quiet lifeos-orca; if [ "$1" = verify ]; then sudo -n python3 "$work/install-opencode-go.py" --verify; else sudo -n python3 "$work/install-opencode-go.py" "$work/go-key"; fi; systemctl is-active --quiet lifeos-orca' sh "$action"
