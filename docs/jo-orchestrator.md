@@ -34,8 +34,8 @@ Erreichbar über „Mehr → Jo fragen“, die Suche oder den Reiter „Fragen�
 | Weg | Bedingung |
 |---|---|
 | Nur Fundstellen | Private Frage oder privater Treffer, reine Suche, Gratis-Modell nicht verfügbar |
-| Gratis-Modell | Nicht private Fragen. OpenRouter, Preis 0, ohne Training |
-| `gpt-6-luna` | „Kostenlos“ aus. Nicht private Fragen automatisch, wenn kein Gratis-Modell antwortet. Private Fragen nur einzeln bestätigt. Zusammen höchstens 2 € im Monat (`PAID_MONTHLY_EUR`), auf dem Server im Budgetbuch geprüft |
+| Gratis-Modell | Letzte Möglichkeit für nicht private Fragen. OpenRouter, Preis 0, ohne Training |
+| `gpt-6-luna` | „Kostenlos“ aus. Nicht private Fragen automatisch, wenn das ChatGPT-Abo nicht antwortet. Private Fragen nur einzeln bestätigt. Zusammen höchstens 2 € im Monat (`PAID_MONTHLY_EUR`), auf dem Server im Budgetbuch geprüft |
 
 - Regeln: `server/jo-policy.ts`. Privat sind Health, Relationships, Finanzen, Einträge ohne Bereich und Texte mit privaten Begriffen. Pro Eintrag änderbar unter „Bearbeiten → Jo-Fragen an Gratis-Modelle“. Die Begriffsliste erkennt nicht jede private Frage.
 - Eine Folgefrage zu etwas Privatem gilt ebenfalls als privat. „Neues Thema, nicht privat“ hebt nur diese Vererbung auf, nie die festen Regeln.
@@ -66,8 +66,7 @@ Jo nutzt das ChatGPT-Abo (Plus oder Pro) des Inhabers über „Sign in with Chat
 
 | Frage | Weg |
 |---|---|
-| Schwierig (Jev: `hard`) | Abo, dann Gratis-Modell, dann bezahlt (nur wenn „Kostenlos“ aus ist) |
-| Andere, nicht privat | Gratis-Modell, dann Abo, dann bezahlt (nur wenn „Kostenlos“ aus ist) |
+| Nicht privat | Abo, dann bezahlt (nur wenn „Kostenlos“ aus ist), dann Gratis-Modell. Springt eines ein, nennt Jo den Grund |
 | Privat | Nur Fundstellen. Nach einmaliger Zustimmung das Abo, nie ein anderer Anbieter |
 
 - Der Container `chatgpt` (`server/chatgpt-http.ts`, `server/chatgpt-service.ts`) hält die Anmeldung im Volume `chatgpt_data`. Er hat keinen öffentlichen Port, keinen Zugang zur Datenbank und keine Schlüssel. Das Volume ist absichtlich in keiner Sicherung: Nach einem Verlust genügt eine neue Anmeldung.

@@ -27,6 +27,7 @@ describe.skipIf(!url)('Jo chat', () => {
   /** Plays the `chatgpt` container: connected to one room. */
   let planRoom = ''
   let planDown = false
+  let planState: Record<string, boolean> = {}
   let difficulty = 'medium'
   let asked: Array<{ room: string; input: unknown }> = []
   const plan = createServer((request, response) => {
@@ -35,7 +36,7 @@ describe.skipIf(!url)('Jo chat', () => {
       for await (const chunk of request) raw += chunk
       const body = JSON.parse(raw) as { room: string; input: unknown }
       const connected = body.room === planRoom
-      if (request.url === '/status') return [200, { connected, otherRoom: false, needsLogin: false, limited: false, email: null, model: null }]
+      if (request.url === '/status') return [200, { connected, otherRoom: false, needsLogin: false, limited: false, email: null, model: null, ...planState }]
       if (request.url === '/disconnect') { planRoom = ''; return [200, { revoked: true }] }
       asked.push(body)
       return planDown || !connected ? [429, { error: 'Limit erreicht.' }] : [200, { content: 'Aus dem Abo. [1]', model: 'top' }]
@@ -74,7 +75,7 @@ describe.skipIf(!url)('Jo chat', () => {
   })
   beforeEach(async () => {
     resetFreeState(); fail = []; roomId = await newRoom(); calls = []
-    planRoom = ''; planDown = false; difficulty = 'medium'; asked = []
+    planRoom = ''; planDown = false; planState = {}; difficulty = 'medium'; asked = []
     await databaseQuery('DELETE FROM lifeos_ai_budget_periods')
   })
   afterAll(async () => { vi.unstubAllEnvs(); plan.close(); await closeDatabase() })
@@ -93,7 +94,7 @@ describe.skipIf(!url)('Jo chat', () => {
     expect(calls).toHaveLength(1)
     expect(calls[0].url).toContain('api.venice.ai')
     expect(JSON.parse(calls[0].body).messages).toEqual([{ role: 'user', content: 'Wie weit ist der Mond entfernt?' }])
-    expect(body.paid.monthEur).toBeCloseTo(body.turns.at(-1)!.costEur, 5)
+    expect(body.paid.monthEur).toBeCloseTo(body.turns.reduce((sum, turn) => sum + turn.costEur, 0), 5)
     await databaseQuery('UPDATE lifeos_ai_spend SET settled_eur = 2 WHERE room_id = $1', [roomId])
     calls = []
     expect((await venice('Was ist ein Stern?')).body.turns.at(-1)?.notice).toMatch(/Monatslimit von 2 €/)
@@ -224,18 +225,40 @@ describe.skipIf(!url)('Jo chat', () => {
     expect(calls.some(item => item.url.includes('openai.com'))).toBe(false)
   })
 
-  it('sends hard questions to the ChatGPT plan and others only when no free model answers', async () => {
-    planRoom = roomId
-    expect((await ask('Was wissen wir über das Kühlkonzept?')).body.turns.at(-1)).toMatchObject({ route: 'free' })
-    expect(asked).toEqual([])
-    difficulty = 'hard'
-    expect((await ask('Plane das Kühlkonzept')).body.turns.at(-1)).toMatchObject({ route: 'subscription', model: 'top', costEur: 0, private: false, answer: 'Aus dem Abo. [1]' })
+  it.each(['simple', 'medium', 'hard'])('asks the ChatGPT plan first for a %s question', async level => {
+    planRoom = roomId; difficulty = level
+    await call('PUT', '/settings', { freeOnly: false })
+    expect((await ask('Was wissen wir über das Kühlkonzept?')).body.turns.at(-1))
+      .toMatchObject({ route: 'subscription', model: 'top', costEur: 0, private: false, answer: 'Aus dem Abo. [1]' })
     expect(JSON.stringify(asked)).not.toContain('GEHEIMWERT')
-    planDown = true
-    expect((await ask('Plane das Kühlkonzept')).body.turns.at(-1)).toMatchObject({ route: 'free' })
-    planDown = false; difficulty = 'medium'; fail = ['openrouter.ai/api/v1/chat']
-    expect((await ask('Kühlkonzept?')).body.turns.at(-1)).toMatchObject({ route: 'subscription' })
-    expect(calls.some(item => item.url.includes('openai.com'))).toBe(false)
+    expect(calls.some(item => /openrouter|openai\.com/.test(item.url))).toBe(false)
+  })
+
+  it('uses a free model only when nothing else answers, and says why', async () => {
+    planRoom = roomId; planDown = true
+    const chats = () => calls.filter(item => /openai\.com|openrouter.*chat/.test(item.url)).map(item => item.url.includes('openai.com') ? 'paid' : 'free')
+    const free = (await ask('Was ist das Kühlkonzept?')).body.turns.at(-1)!
+    expect(free).toMatchObject({ route: 'free' })
+    expect(free.notice).toBe('ChatGPT-Abo: Limit erreicht. Deshalb antwortet ein Gratis-Modell.')
+    expect(chats()).toEqual(['free'])
+    calls = []
+    await call('PUT', '/settings', { freeOnly: false })
+    expect((await ask('Was ist das Kühlkonzept?')).body.turns.at(-1)).toMatchObject({ route: 'paid' })
+    expect(chats()).toEqual(['paid'])
+    calls = []; fail = ['openai.com']
+    expect((await ask('Was ist das Kühlkonzept?')).body.turns.at(-1)).toMatchObject({ route: 'free' })
+    expect(chats()).toEqual(['paid', 'free'])
+    fail = ['openai.com', 'openrouter.ai/api/v1/chat']
+    expect((await ask('Was ist das Kühlkonzept?')).body.turns.at(-1)).toMatchObject({ route: 'sources' })
+  })
+
+  it('names a plan that is paused or signed out before a free model answers', async () => {
+    planRoom = roomId; planState = { limited: true }
+    expect((await ask('Was ist das Kühlkonzept?')).body.turns.at(-1))
+      .toMatchObject({ route: 'free', notice: 'ChatGPT-Abo: Limit erreicht. Deshalb antwortet ein Gratis-Modell.' })
+    planState = { connected: false, needsLogin: true }
+    expect((await ask('Was ist das Kühlkonzept?')).body.turns.at(-1)!.notice).toMatch(/neu anmelden.*Gratis-Modell/)
+    expect(asked).toEqual([])
   })
 
   it('sends private content to the ChatGPT plan only after consent, and never to another provider', async () => {
@@ -263,7 +286,10 @@ describe.skipIf(!url)('Jo chat', () => {
   it('leaves private turns out of the plan without consent and keeps other rooms out', async () => {
     planRoom = roomId
     await ask('Was steht im Schlafprotokoll?')
+    planDown = true
     const open = (await call('POST', '/ask', { id: randomUUID(), question: 'Was ist das Kühlkonzept?', newTopic: true })).body.turns.at(-1)!
+    expect(open).toMatchObject({ route: 'free' })
+    planDown = false
     expect((await call('POST', '/subscription', { id: randomUUID(), turnId: open.id })).body.turns.at(-1)).toMatchObject({ route: 'subscription', private: false })
     expect(JSON.stringify(asked)).not.toMatch(/Schlafprotokoll|GEHEIMWERT/)
     asked = []

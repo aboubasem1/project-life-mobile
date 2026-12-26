@@ -237,39 +237,20 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
   const history = answered(turns).filter(turn => !turn.private).slice(-HISTORY_TURNS)
   const messages = buildMessages(question, docs, history)
   const base = { private: false, sources: docs.map(sourceOf) }
-  let refusal = 'Es ist kein Gratis-Modell eingerichtet.'
-  const trySubscription = async (): Promise<boolean> => {
+  // Why the services before it gave no answer, so a switch to a weaker model never goes unnoticed.
+  const refusals: string[] = []
+  // The owner's order: the plan he already pays for, then the paid model if he allows it, and free models last.
+  if (included) {
     try {
       const result = await askSubscription(room.roomId, messages)
       await finish(id, { ...base, answer: result.content, route: 'subscription', model: result.model, notice: docs.length ? undefined : general })
-      return true
-    } catch (error) {
-      refusal = messageOf(error)
-      return false
-    }
-  }
-  // Hard questions go to the owner's ChatGPT plan first. For all others it steps in when no free model answers.
-  const hard = included && assessment?.difficulty === 'hard'
-  if (hard && await trySubscription()) return state(room.roomId)
-  if (route === 'free') {
-    try {
-      const result = await askFree(messages, fetchImpl)
-      await finish(id, {
-        ...base,
-        answer: result.content,
-        route: 'free',
-        model: result.model,
-        notice: assessment?.difficulty === 'hard'
-          ? 'Schwierige Frage. Prüfe die Antwort oder lass sie genauer beantworten.'
-          : docs.length ? undefined : general,
-      })
       return state(room.roomId)
     } catch (error) {
-      refusal = messageOf(error)
+      refusals.push(`ChatGPT-Abo: ${messageOf(error)}`)
     }
-  }
-  if (included && !hard && await trySubscription()) return state(room.roomId)
-  // Read the switch again: it may have been turned on while the free models were asked.
+  } else if (subscription.limited) refusals.push('ChatGPT-Abo: Limit erreicht.')
+  else if (subscription.needsLogin) refusals.push('ChatGPT-Abo: bitte unter Einstellungen → Integrationen neu anmelden.')
+  // Read the switch again: it may have been turned on in the meantime.
   if (payable && !await readFreeOnly(room.roomId)) {
     try {
       const result = await askPaid(messages, room.roomId, fetchImpl)
@@ -283,10 +264,28 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
       })
       return state(room.roomId)
     } catch (error) {
-      refusal = messageOf(error)
+      refusals.push(`${PAID_MODEL.id}: ${messageOf(error)}`)
     }
   }
-  await finish(id, { ...found, notice: `${refusal} Deshalb nur Fundstellen.` })
+  if (route === 'free') {
+    try {
+      const result = await askFree(messages, fetchImpl)
+      await finish(id, {
+        ...base,
+        answer: result.content,
+        route: 'free',
+        model: result.model,
+        notice: [
+          refusals.length ? `${refusals.join(' ')} Deshalb antwortet ein Gratis-Modell.` : '',
+          assessment?.difficulty === 'hard' ? 'Schwierige Frage. Prüfe die Antwort oder lass sie genauer beantworten.' : docs.length ? '' : general,
+        ].filter(Boolean).join(' ') || undefined,
+      })
+      return state(room.roomId)
+    } catch (error) {
+      refusals.push(messageOf(error))
+    }
+  } else refusals.push('Es ist kein Gratis-Modell eingerichtet.')
+  await finish(id, { ...found, notice: `${refusals.join(' ')} Deshalb nur Fundstellen.` })
   return state(room.roomId)
 }
 
