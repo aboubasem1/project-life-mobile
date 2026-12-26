@@ -19,6 +19,8 @@ export type JoTurn = {
   model: string | null
   costEur: number
   private: boolean
+  /** Private only because it follows a private question. */
+  inherited: boolean
   sources: JoSource[]
   notice: string | null
   createdAt: string
@@ -26,7 +28,7 @@ export type JoTurn = {
 
 type Row = {
   id: string; parent_id: string | null; question: string; answer: string; status: JoTurn['status']; route: JoTurn['route']
-  model: string | null; cost_eur: string; private: boolean; sources: JoSource[]; notice: string | null; created_at: Date | string
+  model: string | null; cost_eur: string; private: boolean; inherited: boolean; sources: JoSource[]; notice: string | null; created_at: Date | string
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -55,7 +57,7 @@ async function authorize(request: Request) {
 function turnOf(row: Row): JoTurn {
   return {
     id: row.id, parentId: row.parent_id, question: row.question, answer: row.answer, status: row.status, route: row.route,
-    model: row.model, costEur: Number(row.cost_eur), private: row.private, sources: row.sources, notice: row.notice,
+    model: row.model, costEur: Number(row.cost_eur), private: row.private, inherited: row.inherited, sources: row.sources, notice: row.notice,
     createdAt: new Date(row.created_at).toISOString(),
   }
 }
@@ -146,7 +148,7 @@ function knowledgeOf(room: Room): KnowledgeDoc[] {
 }
 
 async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promise<Response> {
-  const body = await readSyncJson<{ id?: unknown; question?: unknown }>(request)
+  const body = await readSyncJson<{ id?: unknown; question?: unknown; newTopic?: unknown }>(request)
   const id = typeof body?.id === 'string' && UUID.test(body.id) ? body.id : ''
   const question = typeof body?.question === 'string' ? body.question.replaceAll('\0', '').trim() : ''
   if (!id || !question) throw new SyncHttpError(422, 'Stell bitte eine Frage.')
@@ -154,13 +156,13 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
 
   await closeInterrupted(room.roomId)
   const turns = await readTurns(room.roomId, 20)
-  const context = selectContext(knowledgeOf(room), question, turns.at(-1)?.private ?? false)
+  const context = selectContext(knowledgeOf(room), question, body.newTopic !== true && (turns.at(-1)?.private ?? false))
   const inserted = await databaseQuery(`
-    INSERT INTO lifeos_jo_turns (id, room_id, question, private)
-    SELECT $1, $2, $3, $4
+    INSERT INTO lifeos_jo_turns (id, room_id, question, private, inherited)
+    SELECT $1, $2, $3, $4, $5
     WHERE NOT EXISTS (SELECT 1 FROM lifeos_jo_turns WHERE room_id = $2 AND status = 'pending')
     ON CONFLICT DO NOTHING
-  `, [id, room.roomId, question, context.private])
+  `, [id, room.roomId, question, context.private, context.inherited])
   if (!inserted.rowCount) throw new SyncHttpError(409, 'Jo beantwortet gerade schon eine Frage.')
 
   // Private questions stop here: neither Jev nor a free model sees them.
@@ -178,7 +180,9 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
     sources: context.hits.map(sourceOf),
   }
   if (route === 'sources') {
-    const notice = context.private
+    const notice = context.inherited
+      ? 'Folgefrage zu etwas Privatem, deshalb nur Fundstellen.'
+      : context.private
       ? 'Privat erkannt. Gratis-Modelle sehen das nicht, deshalb nur Fundstellen.'
       : freeReady ? undefined : 'Es ist kein Gratis-Modell eingerichtet, deshalb nur Fundstellen.'
     await finish(id, { ...found, notice })

@@ -147,6 +147,18 @@ async function freeEndpoints(fetchImpl: typeof fetch): Promise<FreeEndpoint[]> {
   return endpoints
 }
 
+/** Says who refused, because the remedies differ. Only fixed codes are shown, never provider text. */
+function freeRefusal(status: number, payload: Record<string, unknown>): string {
+  const metadata = record(record(payload.error).metadata)
+  const code = [metadata.limit_source, metadata.error_type].find(value => typeof value === 'string' && /^[a-z_]{1,60}$/.test(value))
+  const suffix = ` (${[status, code].filter(Boolean).join(', ')})`
+  if (status === 402) return `Das OpenRouter-Konto hat kein Guthaben.${suffix}`
+  if (status === 401 || status === 403) return `OpenRouter lehnt den Schlüssel ab.${suffix}`
+  if (status === 429 && String(metadata.limit_source ?? '').startsWith('openrouter_')) return `Das Limit deines OpenRouter-Kontos ist erreicht.${suffix}`
+  if (status === 429) return `Das Gratis-Modell ist gerade überlastet oder das Kontingent aufgebraucht.${suffix}`
+  return `Das Gratis-Modell hat keine Antwort geliefert.${suffix}`
+}
+
 async function askFreeEndpoint(endpoint: FreeEndpoint, messages: JoMessage[], fetchImpl: typeof fetch): Promise<{ content: string; model: string }> {
   const { status, payload } = await request(`${OPENROUTER_URL}/chat/completions`, {
     method: 'POST',
@@ -169,13 +181,14 @@ async function askFreeEndpoint(endpoint: FreeEndpoint, messages: JoMessage[], fe
     freeLocked = true
     throw new SyncHttpError(502, 'Der Gratis-Anbieter hat Kosten gemeldet. Der Weg ist gesperrt.')
   }
-  if (status === 429 || status === 402) throw new SyncHttpError(429, 'Das Gratis-Kontingent ist gerade aufgebraucht.')
   if (status === 404) {
     catalog = null
     throw new SyncHttpError(503, 'Zurzeit gibt es kein passendes Gratis-Modell ohne Datenspeicherung.')
   }
   const content = contentOf(payload)
-  if (status !== 200 || !content) throw new SyncHttpError(502, 'Das Gratis-Modell hat keine Antwort geliefert.')
+  if (status !== 200) throw new SyncHttpError(status === 429 ? 429 : 502, freeRefusal(status, payload))
+  // Some providers report their refusal inside a successful response.
+  if (!content) throw new SyncHttpError(502, freeRefusal(Number(record(payload.error).code) || 200, payload))
   return { content, model: typeof payload.model === 'string' ? payload.model : endpoint.model }
 }
 

@@ -44,6 +44,8 @@ const MAX_HITS = 5
 /** `hits` may be shown to the owner. Only `shareable` may leave for a free model. */
 export function selectContext(docs: KnowledgeDoc[], question: string, previousPrivate: boolean): {
   private: boolean
+  /** Private only because the turn before was. The owner may declare a new topic. */
+  inherited: boolean
   hits: KnowledgeDoc[]
   shareable: KnowledgeDoc[]
 } {
@@ -58,8 +60,9 @@ export function selectContext(docs: KnowledgeDoc[], question: string, previousPr
   const hasPrivate = relevant.some(isPrivateDoc)
   const hits = relevant.slice(0, MAX_HITS)
   const shareable = hits.filter(doc => !isPrivateDoc(doc))
-  const isPrivate = isPrivateText(question) || hasPrivate || (previousPrivate && shareable.length === 0)
-  return { private: isPrivate, hits, shareable }
+  const own = isPrivateText(question) || hasPrivate
+  const inherited = !own && previousPrivate && shareable.length === 0
+  return { private: own || inherited, inherited, hits, shareable }
 }
 
 export function chooseRoute(input: { private: boolean; freeReady: boolean; lookup: boolean; hits: number }): 'sources' | 'free' {

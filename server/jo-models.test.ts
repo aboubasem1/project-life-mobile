@@ -98,6 +98,11 @@ describe('free model', () => {
   })
   it('explains a used-up allowance and a missing model', async () => {
     await expect(askFree(messages, provider({}, 429) as never)).rejects.toThrow(/Kontingent/)
+    const refused = (status: number, error: unknown) => askFree(messages, provider({ error }, status) as never)
+    await expect(refused(429, { metadata: { limit_source: 'openrouter_new_account' } })).rejects.toThrow(/Kontos.*openrouter_new_account/)
+    await expect(refused(402, { message: 'geheimer Text' })).rejects.toThrow(/^Das OpenRouter-Konto hat kein Guthaben\. \(402\)$/)
+    await expect(refused(401, {})).rejects.toThrow(/Schlüssel/)
+    await expect(refused(200, { code: 429 })).rejects.toThrow(/überlastet/)
     resetFreeState()
     await expect(askFree(messages, (async () => json({ data: [] })) as never)).rejects.toThrow(/kein passendes/i)
   })

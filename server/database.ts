@@ -316,6 +316,8 @@ export async function ensureDatabaseSchema(): Promise<void> {
       created_at timestamptz NOT NULL DEFAULT now()
     );
 
+    ALTER TABLE lifeos_jo_turns ADD COLUMN IF NOT EXISTS inherited boolean NOT NULL DEFAULT false;
+
     CREATE INDEX IF NOT EXISTS lifeos_jo_turns_room_created_idx
       ON lifeos_jo_turns (room_id, created_at DESC);
   `).then(() => undefined).catch(error => {

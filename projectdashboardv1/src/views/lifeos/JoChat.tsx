@@ -167,6 +167,11 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
                     {turn.notice && <p className="jo-chat__notice">{turn.notice}</p>}
                     <p className="jo-chat__meta">{routeLabel(turn)}</p>
                     <div className="jo-chat__actions">
+                      {turn.inherited && turn.id === lastId && (
+                        <button type="button" className="jo-chat__link" disabled={busy !== ''} onClick={() => void run('ask', () => askJo(turn.question, true))}>
+                          Neues Thema, nicht privat
+                        </button>
+                      )}
                       {better(turn)}
                       {turn.route !== 'sources' && <button type="button" className="jo-chat__link" onClick={() => onMemo(turn)}>Merken</button>}
                     </div>
