@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
       - name: Validate installer
         run: bash -n infrastructure/scripts/install-orca-pilot.sh
-      - name: Diagnose Orca startup without exposing pairing credentials
+      - name: Repair verified Orca package permissions and verify private listener
         shell: bash
         run: |
           set -euo pipefail
@@ -36,4 +36,22 @@ jobs:
           trap 'rm -rf "$tmp"' EXIT
           printf '%s\n' "$OVH_SSH_PRIVATE_KEY" > "$tmp/key"
           printf '%s\n' "$OVH_KNOWN_HOSTS" > "$tmp/known_hosts"
-          ssh -T -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o ConnectTimeout=15 -p "$OVH_SSH_PORT" "$OVH_USER@$OVH_HOST" 'sudo -n systemctl show lifeos-orca -p ActiveState -p SubState -p Result -p ExecMainCode -p ExecMainStatus; sudo -n journalctl -u lifeos-orca -n 80 --no-pager | grep -Ei "error|failed|cannot|permission|unknown|invalid|glibc|require|start|listen|exit|address" | grep -Eiv "pair|token|secret|key|://|credential" || true; printf "Binary: "; test -x /opt/lifeos-orca/bin/orca-ide && echo present; sudo -n -u lifeos-orca -H /opt/lifeos-orca/bin/orca-ide serve --help 2>&1 | head -n 40'
+          ssh -T -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o ConnectTimeout=15 -p "$OVH_SSH_PORT" "$OVH_USER@$OVH_HOST" 'sudo -n bash -s' <<'REMOTE'
+          set -euo pipefail
+          test "$(systemctl show lifeos-orca -p User --value)" = lifeos-orca
+          grep -Fq 'ExecStart=/opt/lifeos-orca/bin/orca-ide serve --bind 127.0.0.1 --pairing-address 127.0.0.1 --port 6768 --refuse-public' /etc/systemd/system/lifeos-orca.service
+          chgrp -R lifeos-orca /opt/lifeos-orca
+          chmod -R g+rX,o-rwx /opt/lifeos-orca
+          runuser -u lifeos-orca -- test -x /opt/lifeos-orca/bin/orca-ide
+          systemctl enable --now lifeos-orca
+          for i in {1..30}; do
+            if systemctl is-active --quiet lifeos-orca && ss -H -ltn 'sport = :6768' | awk '$4 == "127.0.0.1:6768" {ok=1} $4 != "127.0.0.1:6768" {bad=1} END {exit !(ok && !bad)}'; then
+              echo 'ORCA_OK: verified active loopback-only service.'
+              exit 0
+            fi
+            sleep 1
+          done
+          systemctl disable --now lifeos-orca
+          echo 'ORCA_NOT_READY: disabled; no public exposure.'
+          exit 1
+          REMOTE
