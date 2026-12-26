@@ -66,6 +66,7 @@ import {
   Users,
   Utensils,
   X,
+  Blocks,
   type LucideIcon,
 } from 'lucide-react'
 import { useEntries } from './hooks/useEntries'
@@ -81,7 +82,7 @@ import { buildWeekInsights } from './lib/insights'
 import { deriveLaborOverview, deriveLaborStats, smartLaborHints } from './lib/laborLive'
 import { searchLabor } from './lib/laborSearch'
 import { buildMonthGrid, monthLabel } from './lib/calendarGrid'
-import { hashFromView, hashPathOnly, isProgressHubView, labDataSectionFromHash, navigateHash, navigateHashWithId, navigateLabDataSection, peekAppAction, takeAppActionFromLocation, viewFromHash, entityIdFromHash, buildActionUrl, SHORTCUT_RECIPES, VIEW_LABELS, type AppAction, type AppView, type LabDataSection } from './lib/routing'
+import { hashFromView, hashPathOnly, isProgressHubView, labDataSectionFromHash, navigateHash, navigateHashWithId, navigateLabDataSection, peekAppAction, studiosSectionFromHash, takeAppActionFromLocation, viewFromHash, entityIdFromHash, buildActionUrl, SHORTCUT_RECIPES, VIEW_LABELS, type AppAction, type AppView, type LabDataSection, type StudiosSection } from './lib/routing'
 import {
   PHONE_MAX_WIDTH_PX,
   readDeviceRole,
@@ -234,6 +235,8 @@ import {
 } from './lib/decision-engine'
 import { CaptureSheet } from './views/lifeos/CaptureSheet'
 import { YoLauncher } from './views/lifeos/YoLauncher'
+import { StudiosView } from './views/lifeos/StudiosView'
+import { saveJoStyle } from './lib/jo-chat'
 import { ChangePreviewSheet } from './components/ChangePreviewSheet'
 import { localPriority } from './lib/generationalRun/logic'
 import { GenerationalRunView } from './views/lifeos/GenerationalRunView'
@@ -1633,6 +1636,7 @@ function App() {
   const lifeOs = useLifeOs()
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [phoneMoreOpen, setPhoneMoreOpen] = useState(false)
+  const [studiosSection, setStudiosSection] = useState<StudiosSection | undefined>(() => studiosSectionFromHash())
   const [captureOpen, setCaptureOpen] = useState(false)
   const [capturePreset, setCapturePreset] = useState('')
   const [captureTab, setCaptureTab] = useState<'capture' | 'ask'>('capture')
@@ -1992,6 +1996,7 @@ function App() {
       setView(viewFromHash())
       setLifeOsEntityId(entityIdFromHash())
       setLabDataSection(labDataSectionFromHash())
+      setStudiosSection(studiosSectionFromHash())
       consumeAction()
     }
 
@@ -3266,6 +3271,9 @@ function App() {
               </button>
             )
           })}
+          <button type="button" className="nav-item" onClick={() => navigateHash('studios')}>
+            <Blocks size={18} /><span>Studios</span>
+          </button>
           <button type="button" className="nav-item" onClick={() => setWorkshopOpen(true)}>
             <Printer size={18} /><span>Werkstatt</span>
           </button>
@@ -3489,6 +3497,18 @@ function App() {
                 }))}
               onOpenLabor={() => navigateTo('dashboardPlus')}
               onOpenCheckin={() => navigateTo('checkin')}
+            />
+          )}
+
+          {view === 'studios' && (
+            <StudiosView
+              section={studiosSection}
+              items={lifeOs.state.knowledge}
+              reviews={lifeOs.state.knowledgeReviews}
+              onReviewsChange={next => lifeOs.commit(current => ({ ...current, knowledgeReviews: next }))}
+              onAskYo={() => { saveJoStyle('interactive'); openUniversalCapture({ tab: 'ask' }) }}
+              onOpenWerkstatt={() => setWorkshopOpen(true)}
+              inboxCount={lifeOs.inboxCount}
             />
           )}
 
@@ -3931,6 +3951,9 @@ function App() {
                 </IconButton>
               </div>
               <div className="phone-more-list">
+                <button type="button" className="secondary-button secondary-button--full" onClick={() => {setPhoneMoreOpen(false); navigateHash('studios')}}>
+                  <Blocks size={16} />Studios
+                </button>
                 <button type="button" className="secondary-button secondary-button--full" onClick={() => {setPhoneMoreOpen(false); setWorkshopOpen(true)}}>
                   <Printer size={16} />Werkstatt
                 </button>
@@ -3956,7 +3979,7 @@ function App() {
           </div>
         )}
 
-        {role === 'phone' && view !== 'inbox' && view !== 'knowledge' && view !== 'dashboardPlus' && view !== 'today' && view !== 'checkin' && view !== 'plan' && view !== 'progress' && view !== 'run' && !showMorningGate && (
+        {role === 'phone' && view !== 'inbox' && view !== 'knowledge' && view !== 'dashboardPlus' && view !== 'today' && view !== 'checkin' && view !== 'plan' && view !== 'progress' && view !== 'run' && view !== 'studios' && !showMorningGate && (
           <button type="button" className="fab" onClick={() => openUniversalCapture()} aria-label="Schnell hinzufügen">
             <Plus size={22} />
           </button>
