@@ -1,0 +1,41 @@
+name: Paperclip Hermes diagnose
+# Read-only. The result is encrypted because the workflow log is public.
+on:
+  push:
+    branches: [claude/sweet-keller-x3nlh9]
+    paths: [.github/workflows/paperclip-hermes-diagnose.yml]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the last Hermes run
+        shell: bash
+        env:
+          OVH_HOST: ${{ vars.OVH_HOST }}
+          OVH_USER: ${{ vars.OVH_USER }}
+          OVH_PORT: ${{ vars.OVH_SSH_PORT || '22' }}
+          SSH_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
+          HOST_KEYS: ${{ secrets.OVH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf -- "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$HOST_KEYS" > "$d/known_hosts"
+          unset SSH_KEY HOST_KEYS
+          ssh -T -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" -i "$d/key" -p "$OVH_PORT" "$OVH_USER@$OVH_HOST" 'bash -s' > "$d/out" 2>&1 <<'CHECK' || true
+          app=lifeos-paperclip-pilot-paperclip-1
+          port=$(docker exec "$app" sed -n 4p /paperclip/instances/default/db/postmaster.pid </dev/null)
+          docker run --rm --network "container:$app" -e PGPASSWORD=paperclip postgres:18-alpine psql -XAt -h 127.0.0.1 -p "$port" -U paperclip -d paperclip -c "select r.status, r.exit_code, r.error, right(r.stdout_excerpt,2500), right(r.stderr_excerpt,2500), r.log_ref from heartbeat_runs r join agents a on a.id=r.agent_id where a.name like 'Hermes%' order by r.created_at desc limit 3" </dev/null
+          docker exec "$app" sh -c 'f=$(find /paperclip/instances/default -name "*.ndjson" -mmin -60 | xargs -r ls -t | head -1); tail -c 6000 "$f"' </dev/null
+          docker exec "$app" sh -c 'printenv PAPERCLIP_PUBLIC_URL' </dev/null
+          CHECK
+          openssl rand -hex 32 > "$d/pass"
+          echo "KEY=$(openssl pkeyutl -encrypt -pubin -inkey infrastructure/paperclip/approval.pub.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in "$d/pass" | base64 -w0)"
+          echo "DATA=$(openssl enc -aes-256-cbc -pbkdf2 -pass "file:$d/pass" -in "$d/out" | base64 -w0)"
