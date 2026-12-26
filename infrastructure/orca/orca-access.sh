@@ -7,6 +7,7 @@
 #         every image in use, all volumes, databases and backups.
 # agents: install Claude Code and Codex for the Orca user, see install-agents.sh.
 # project: give Orca its own copy of the public LifeOS repository. No GitHub access.
+# status: which agents are signed in and which connectors they see. No model call.
 # Orca stays on loopback and Paperclip's own device is not touched. The workflow
 # log is public, so links are sealed and no account data is printed.
 set -euo pipefail
@@ -122,5 +123,11 @@ project)
   { cat /tmp/orca-add.$$; as_orca "$bin" repo list 2>&1; as_orca "$bin" repo --help 2>&1; as_orca "$bin" --help 2>&1; } | seal DISK
   rm -f /tmp/orca-add.$$
   check_orca ;;
-*) echo "Usage: $0 enroll|pair|disk|clean|agents|project"; exit 2 ;;
+status)
+  agent() { as_orca sh -c "cd ~/projects/project-life-mobile && PATH=\"\$HOME/.local/bin:\$PATH\" $1"; }
+  # Only the yes or no leaves the host, never the account.
+  agent 'claude auth status --json' 2>/dev/null | field '"CLAUDE_SIGNED_IN=" + str(d.get("loggedIn")) + " VIA=" + str(d.get("authMethod"))' || echo CLAUDE_SIGNED_IN=unknown
+  agent 'codex login status' >/dev/null 2>&1 && echo CODEX_SIGNED_IN=True || echo CODEX_SIGNED_IN=False
+  agent 'claude mcp list' 2>&1 | seal DISK || true ;;
+*) echo "Usage: $0 enroll|pair|disk|clean|agents|project|status"; exit 2 ;;
 esac
