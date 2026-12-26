@@ -27,7 +27,7 @@ describe.skipIf(!url)('Jo chat', () => {
     await new Promise(resolve => setTimeout(resolve, 20))
     if (fail.some(part => target.includes(part))) return json({}, 500)
     if (target.includes('typesafe')) return json({ answers: { difficulty: { choice: 'medium' }, need: { choice: 'lifeos', confidence: 0.9 } } })
-    if (target.includes('/models')) return json({ data: [{ id: 'good/one:free', context_length: 64_000, pricing: { prompt: '0', completion: '0' }, architecture: { output_modalities: ['text'] } }] })
+    if (target.includes('/endpoints/zdr')) return json({ data: [{ model_id: 'good/one:free', tag: 'good', safety_retention: false, context_length: 64_000, pricing: { prompt: '0', completion: '0' }, supported_parameters: ['max_tokens', 'temperature'] }] })
     if (target.includes('openrouter')) return json({ model: 'good/one:free', choices: [{ message: { content: 'Sechs Stunden. [1]' } }], usage: { cost: 0 } })
     return json({ id: 'r', choices: [{ message: { content: 'Genauer. [1]' } }], usage: { prompt_tokens: 1000, completion_tokens: 200 } })
   }) as never
