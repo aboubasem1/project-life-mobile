@@ -1,0 +1,53 @@
+name: OpenCode for isolated Orca user
+on:
+  push:
+    branches: [infra/orca-venice-pilot]
+    paths: ['.github/workflows/opencode-orca-pilot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    if: github.ref_name == 'infra/orca-venice-pilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      OVH_HOST: ${{ vars.OVH_HOST }}
+      OVH_USER: ${{ vars.OVH_USER }}
+      OVH_SSH_PORT: ${{ vars.OVH_SSH_PORT || '22' }}
+      OVH_SSH_PRIVATE_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
+      OVH_KNOWN_HOSTS: ${{ secrets.OVH_KNOWN_HOSTS }}
+    steps:
+      - name: Install official OpenCode CLI as unprivileged user only
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          printf '%s\n' "$OVH_SSH_PRIVATE_KEY" > "$tmp/key"
+          printf '%s\n' "$OVH_KNOWN_HOSTS" > "$tmp/known_hosts"
+          ssh -T -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o ConnectTimeout=15 -p "$OVH_SSH_PORT" "$OVH_USER@$OVH_HOST" 'sudo -n -u lifeos-orca -H bash -s' <<'REMOTE'
+          set -euo pipefail
+          umask 077
+          export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
+          if ! command -v opencode >/dev/null; then
+            if command -v npm >/dev/null; then
+              npm install --global --prefix "$HOME/.local" @opencode/cli --no-audit --no-fund
+            else
+              tmp="$(mktemp)"
+              trap 'rm -f "$tmp"' EXIT
+              curl --fail --silent --show-error --location --proto '=https' --max-time 60 https://opencode.ai/v2/install -o "$tmp"
+              bash "$tmp"
+            fi
+          fi
+          if [[ ! -x "$HOME/.local/bin/opencode" ]] && [[ -x "$HOME/.opencode/bin/opencode" ]]; then
+            ln -s "$HOME/.opencode/bin/opencode" "$HOME/.local/bin/opencode"
+          fi
+          command -v opencode >/dev/null
+          version="$(opencode --version | head -n1)"
+          echo "OPENCODE_VERSION=$version"
+          test -x "$HOME/.local/bin/venice-opencode"
+          test "$(stat -c %a "$HOME/.config/lifeos-venice/key")" = 600
+          echo "OPENCODE_INSTALL_OK: no agent session or inference launched."
+          REMOTE
