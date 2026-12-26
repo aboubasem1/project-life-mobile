@@ -70,7 +70,8 @@ pair)
   timeout 60 docker exec "$name" tailscale serve --bg --https=443 "http://127.0.0.1:$port" >/dev/null
   ts serve status --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert not any((d.get("AllowFunnel") or {}).values()); assert "http://127.0.0.1:6768" in json.dumps(d)'
   echo TAILNET=private_https_ready
-  python3 "$here/check-tailnet.py" "$dns" | tee /dev/stderr | grep -q '=ok' || exit 1
+  route=$(python3 "$here/check-tailnet.py" "$dns"); echo "$route"
+  [[ $route == TAILNET_CHECK=ok* ]] || exit 1
   out=$(mktemp); trap 'rm -f -- "$out"' EXIT
   if ! as_orca "$bin" pair --mobile --rotate --address "wss://$dns" > "$out" 2>&1; then
     echo PAIR=failed; sed -E 's#[a-z]+://[^ ]+#[link]#g; s/[A-Za-z0-9_-]{20,}/[hidden]/g' "$out" | head -20; exit 1

@@ -37,4 +37,5 @@ except (OSError, ssl.SSLError) as problem:
     print("TAILNET_CHECK=failed", type(problem).__name__)
 finally:
     pipe.kill()
+sys.stdout.flush()
 os._exit(0)
