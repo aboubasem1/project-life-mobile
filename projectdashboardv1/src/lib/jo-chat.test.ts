@@ -3,7 +3,7 @@ import { formatEur, memoText, routeLabel, type JoTurn } from './jo-chat'
 
 const turn: JoTurn = {
   id: '1', parentId: null, question: 'Wie lange?', answer: 'Sechs Stunden [1]', status: 'done', route: 'free', model: 'm:free', costEur: 0,
-  private: false, sources: [{ id: 'a', title: 'Kühlkonzept', snippet: '', date: '' }], notice: null, createdAt: '',
+  private: false, inherited: false, sources: [{ id: 'a', title: 'Kühlkonzept', snippet: '', date: '' }], notice: null, createdAt: '',
 }
 
 describe('jo chat labels', () => {

@@ -11,6 +11,7 @@ export type JoTurn = {
   model: string | null
   costEur: number
   private: boolean
+  inherited: boolean
   sources: JoSource[]
   notice: string | null
   createdAt: string
@@ -54,7 +55,7 @@ async function call(path: string, method = 'GET', body?: unknown): Promise<JoSta
 export const loadJo = () => call('')
 export const clearJo = () => call('', 'DELETE')
 export const setJoFreeOnly = (freeOnly: boolean) => call('/settings', 'PUT', { freeOnly })
-export const askJo = (question: string) => call('/ask', 'POST', { id: crypto.randomUUID(), question })
+export const askJo = (question: string, newTopic = false) => call('/ask', 'POST', { id: crypto.randomUUID(), question, newTopic })
 export const askJoPaid = (turnId: string) => call('/paid', 'POST', { id: crypto.randomUUID(), turnId })
 
 export function formatEur(value: number): string {

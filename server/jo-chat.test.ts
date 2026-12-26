@@ -74,6 +74,18 @@ describe.skipIf(!url)('Jo chat', () => {
     expect(body.turns[0].sources.map(source => source.id)).toEqual(['sleep'])
   })
 
+  it('lets the owner leave a private topic, but never send a private question', async () => {
+    await ask('Was steht im Schlafprotokoll?')
+    expect((await ask('Wie weit ist der Mond entfernt?')).body.turns.at(-1)).toMatchObject({ route: 'sources', private: true, inherited: true })
+    const fresh = (question: string) => call('POST', '/ask', { id: randomUUID(), question, newTopic: true })
+    calls = []
+    expect((await fresh('Wie weit ist der Mond entfernt?')).body.turns.at(-1)).toMatchObject({ route: 'free', private: false, inherited: false })
+    expect(calls.map(item => item.body).join()).not.toMatch(/Schlafprotokoll/)
+    expect((await ask('Und die Sonne?')).body.turns.at(-1)).toMatchObject({ route: 'free' })
+    calls = []
+    expect((await fresh('Was steht im Schlafprotokoll?')).body.turns.at(-1)).toMatchObject({ route: 'sources', private: true, inherited: false })
+    expect(calls).toEqual([])
+  })
   it('leaves private turns out of the later free history', async () => {
     await call('PUT', '/settings', { freeOnly: false })
     const first = await ask('Was steht im Schlafprotokoll?')

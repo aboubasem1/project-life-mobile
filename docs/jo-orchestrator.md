@@ -38,6 +38,7 @@ Erreichbar über „Mehr → Jo fragen“, die Suche oder den Reiter „Fragen�
 | `gpt-6-luna` | „Kostenlos“ aus und jede Antwort einzeln bestätigt. Gebucht im Monatsbudget |
 
 - Regeln: `server/jo-policy.ts`. Privat sind Health, Relationships, Finanzen, Einträge ohne Bereich und Texte mit privaten Begriffen. Pro Eintrag änderbar unter „Bearbeiten → Jo-Fragen an Gratis-Modelle“. Die Begriffsliste erkennt nicht jede private Frage.
+- Eine Folgefrage zu etwas Privatem gilt ebenfalls als privat. „Neues Thema, nicht privat“ hebt nur diese Vererbung auf, nie die festen Regeln.
 - Jev bekommt nur den Text nicht privater Fragen, nie Einträge.
 - Der Schalter liegt in `lifeos_jo_settings` und wird auf dem Server geprüft. Verlauf in `lifeos_jo_turns`, enthalten in den Datenbanksicherungen.
 - Gratis-Modelle kommen nur aus `https://openrouter.ai/api/v1/endpoints/zdr` mit `safety_retention: false` und Preis 0, fest an den Anbieter gebunden. Am 26.12.2026 erfüllte das nur `z-ai/glm-5.3:free` bei Decart. Fällt es weg, zeigt Jo Fundstellen. Einzige Ausnahme laut OpenRouter: Prüfung auf Missbrauchsdarstellungen von Kindern.
