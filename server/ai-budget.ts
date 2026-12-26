@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { databaseConfigured, databaseTransaction, type SqlQuery } from './database.js'
+import { databaseConfigured, databaseQuery, databaseTransaction, type SqlQuery } from './database.js'
 import { SyncHttpError } from './http-error.js'
 
 /** Calendar month key in Europe/Berlin (YYYY-MM). */
@@ -70,6 +70,8 @@ export type ReserveInput = {
   provider: string
   model: string
   estimatedUsd: number
+  /** Extra monthly ceiling for this step and model, inside the overall limit. */
+  stepLimitEur?: number
   jobId?: string | null
   reelId?: string | null
   userRef?: string | null
@@ -213,6 +215,18 @@ export async function getBudgetSnapshot(at: Date = new Date()): Promise<BudgetSn
   })
 }
 
+const STEP_TOTAL = `
+  SELECT COALESCE(SUM(CASE WHEN status = 'reserved' THEN reserved_eur ELSE settled_eur END), 0)::text AS total
+  FROM lifeos_ai_spend
+  WHERE period_ym = $1 AND step = $2 AND model = $3 AND status IN ('reserved', 'settled', 'uncertain')
+`
+
+/** Spent and reserved this month for one step and model. */
+export async function stepSpendEur(step: AiBudgetStep, model: string): Promise<number> {
+  const result = await databaseQuery<{ total: string }>(STEP_TOTAL, [berlinPeriodYm(), step, model])
+  return Number(result.rows[0]?.total ?? 0)
+}
+
 /** Atomically reserve budget before a billable call. Throws BudgetPausedError when blocked. */
 export async function reserveBudget(input: ReserveInput): Promise<Reservation> {
   if (!databaseConfigured()) {
@@ -251,6 +265,14 @@ export async function reserveBudget(input: ReserveInput): Promise<Reservation> {
     }
     if (input.kind === 'enrichment' && (flags.enrichmentPaused || after >= thresholds.enrichmentPauseEur)) {
       throw new BudgetPausedError('enrichment')
+    }
+
+    if (input.stepLimitEur !== undefined) {
+      // The period row is locked, so parallel calls cannot both take the last cent.
+      const used = await query<{ total: string }>(STEP_TOTAL, [periodYm, input.step, input.model])
+      if (Number(used.rows[0]?.total ?? 0) + reservedEur > input.stepLimitEur + 1e-9) {
+        throw new BudgetPausedError('all', `Das Monatslimit von ${input.stepLimitEur} € für ${input.model} ist erreicht.`)
+      }
     }
 
     const id = randomUUID()

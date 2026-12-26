@@ -118,6 +118,7 @@ export async function withReservation<T>(input: {
   provider: string
   model: string
   estimatedUsd: number
+  stepLimitEur?: number
   audioMs?: number
   inputTokens?: number
   outputTokens?: number
@@ -139,6 +140,7 @@ export async function withReservation<T>(input: {
       provider: input.provider,
       model: input.model,
       estimatedUsd: input.estimatedUsd,
+      stepLimitEur: input.stepLimitEur,
       jobId: input.ctx.jobId,
       reelId: input.ctx.reelId,
       userRef: input.ctx.userRef,

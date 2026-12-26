@@ -2,7 +2,7 @@ import { databaseConfigured, databaseQuery } from './database.js'
 import { SyncHttpError } from './http-error.js'
 import { chooseRoute, isPrivateDoc, selectContext } from './jo-policy.js'
 import {
-  PAID_MODEL, askFree, askPaid, assessQuestion, freeConfigured, paidCeilingEur, paidConfigured, type JoMessage,
+  PAID_MODEL, PAID_MONTHLY_EUR, askFree, askPaid, assessQuestion, freeConfigured, paidCeilingEur, paidConfigured, paidSpentEur, type JoMessage,
 } from './jo-models.js'
 import { readSyncJson, syncJson } from './sync-core.js'
 import { getRoom } from './sync-store.js'
@@ -71,11 +71,11 @@ async function readFreeOnly(roomId: string): Promise<boolean> {
 async function closeInterrupted(roomId: string): Promise<void> {
   await databaseQuery(`
     DELETE FROM lifeos_jo_turns
-    WHERE room_id = $1 AND status = 'pending' AND parent_id IS NOT NULL AND created_at < now() - interval '3 minutes'
+    WHERE room_id = $1 AND status = 'pending' AND parent_id IS NOT NULL AND created_at < now() - interval '5 minutes'
   `, [roomId])
   await databaseQuery(`
     UPDATE lifeos_jo_turns SET status = 'done', notice = 'Die Antwort wurde unterbrochen. Bitte frag noch einmal.'
-    WHERE room_id = $1 AND status = 'pending' AND created_at < now() - interval '3 minutes'
+    WHERE room_id = $1 AND status = 'pending' AND created_at < now() - interval '5 minutes'
   `, [roomId])
 }
 
@@ -94,7 +94,7 @@ async function state(roomId: string): Promise<Response> {
     ok: true,
     freeOnly: await readFreeOnly(roomId),
     freeReady: freeConfigured(),
-    paid: { ready: paidConfigured(), maxEur: paidCeilingEur(), model: PAID_MODEL.id },
+    paid: { ready: paidConfigured(), maxEur: paidCeilingEur(), model: PAID_MODEL.id, monthEur: await paidSpentEur(), monthLimitEur: PAID_MONTHLY_EUR },
     turns: await readTurns(roomId),
   })
 }
@@ -179,7 +179,9 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
     private: context.private,
     sources: context.hits.map(sourceOf),
   }
-  if (route === 'sources') {
+  // The owner allowed automatic paid answers for questions that are not private, once the switch is off.
+  const payable = !context.private && !(assessment?.need === 'lookup' && context.hits.length > 0) && paidConfigured()
+  if (route === 'sources' && !(payable && !await readFreeOnly(room.roomId))) {
     const notice = context.inherited
       ? 'Folgefrage zu etwas Privatem, deshalb nur Fundstellen.'
       : context.private
@@ -190,22 +192,45 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
   }
 
   const docs = assessment?.need === 'general' ? [] : context.shareable
-  try {
-    const history = answered(turns).filter(turn => !turn.private).slice(-HISTORY_TURNS)
-    const result = await askFree(buildMessages(question, docs, history), fetchImpl)
-    await finish(id, {
-      answer: result.content,
-      route: 'free',
-      model: result.model,
-      private: false,
-      sources: docs.map(sourceOf),
-      notice: assessment?.difficulty === 'hard'
-        ? 'Schwierige Frage. Prüfe die Antwort oder lass sie genauer beantworten.'
-        : docs.length ? undefined : 'Allgemeines Modellwissen, nicht aus LifeOS.',
-    })
-  } catch (error) {
-    await finish(id, { ...found, notice: `${messageOf(error)} Deshalb nur Fundstellen.` })
+  const history = answered(turns).filter(turn => !turn.private).slice(-HISTORY_TURNS)
+  const messages = buildMessages(question, docs, history)
+  const base = { private: false, sources: docs.map(sourceOf) }
+  let refusal = 'Es ist kein Gratis-Modell eingerichtet.'
+  if (route === 'free') {
+    try {
+      const result = await askFree(messages, fetchImpl)
+      await finish(id, {
+        ...base,
+        answer: result.content,
+        route: 'free',
+        model: result.model,
+        notice: assessment?.difficulty === 'hard'
+          ? 'Schwierige Frage. Prüfe die Antwort oder lass sie genauer beantworten.'
+          : docs.length ? undefined : 'Allgemeines Modellwissen, nicht aus LifeOS.',
+      })
+      return state(room.roomId)
+    } catch (error) {
+      refusal = messageOf(error)
+    }
   }
+  // Read the switch again: it may have been turned on while the free models were asked.
+  if (payable && !await readFreeOnly(room.roomId)) {
+    try {
+      const result = await askPaid(messages, room.roomId, fetchImpl)
+      await finish(id, {
+        ...base,
+        answer: result.content || 'Das Modell hat keinen Text geliefert.',
+        route: 'paid',
+        model: result.model,
+        costEur: result.costEur,
+        notice: docs.length ? undefined : 'Allgemeines Modellwissen, nicht aus LifeOS.',
+      })
+      return state(room.roomId)
+    } catch (error) {
+      refusal = messageOf(error)
+    }
+  }
+  await finish(id, { ...found, notice: `${refusal} Deshalb nur Fundstellen.` })
   return state(room.roomId)
 }
 
@@ -219,7 +244,7 @@ async function askAgainPaid(room: Room, request: Request, fetchImpl: typeof fetc
 
   await closeInterrupted(room.roomId)
   const turns = await readTurns(room.roomId)
-  const parent = turns.find(turn => turn.id === turnId && turn.status === 'done' && !turn.parentId)
+  const parent = turns.find(turn => turn.id === turnId && turn.status === 'done' && !turn.parentId && turn.route !== 'paid')
   if (!parent) throw new SyncHttpError(404, 'Die Frage ist nicht mehr vorhanden.')
   // The unique parent makes a double tap or a repeated request pay only once.
   const inserted = await databaseQuery(`
