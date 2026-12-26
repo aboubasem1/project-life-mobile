@@ -135,7 +135,14 @@ status)
     as_orca "$bin" account add --help 2>&1 || true
     as_orca "$bin" pair devices 2>&1 || true
     as_orca sh -c 'cd; find . -name ".credentials.json" -o -name "auth.json" -o -name ".claude.json" 2>/dev/null | head -20' || true
-    ps -u lifeos-orca -o etime,comm | sort | uniq | head -30
+    date -u; systemctl show lifeos-orca -p ActiveEnterTimestamp
+    as_orca "$bin" pair devices --json 2>&1 | sed -E 's/("(deviceToken|token|publicKey[A-Za-z0-9]*)": *")[^"]*/\1hidden/' || true
+    as_orca "$bin" pair devices --help 2>&1 || true
+    ss -Htn state established 'sport = :6768' | wc -l
+    ps -u lifeos-orca -o lstart,args | cut -c1-150 | head -20
+    as_orca "$bin" terminal list 2>&1 | head -20 || true
+    sudo -n journalctl -u lifeos-orca --since '-90min' --no-pager -o short-iso 2>/dev/null | grep -iE 'pair|mobile|client|device|connect' | sed -E 's#orca://[^ ]+#[link]#g; s/[A-Za-z0-9_-]{32,}/[id]/g' | tail -25
+    docker logs --since 90m lifeos-orca-tailnet 2>&1 | grep -iE 'serve|proxy|6768|error' | tail -15
   } | seal DISK ;;
 *) echo "Usage: $0 enroll|pair|disk|clean|agents|project|status"; exit 2 ;;
 esac
