@@ -35,7 +35,7 @@ Erreichbar über „Mehr → Jo fragen“, die Suche oder den Reiter „Fragen�
 |---|---|
 | Nur Fundstellen | Private Frage oder privater Treffer, reine Suche, Gratis-Modell nicht verfügbar |
 | Gratis-Modell | Nicht private Fragen. OpenRouter, Preis 0, ohne Training |
-| `gpt-6-luna` | „Kostenlos“ aus und jede Antwort einzeln bestätigt. Gebucht im Monatsbudget |
+| `gpt-6-luna` | „Kostenlos“ aus. Nicht private Fragen automatisch, wenn kein Gratis-Modell antwortet. Private Fragen nur einzeln bestätigt. Zusammen höchstens 2 € im Monat (`PAID_MONTHLY_EUR`), auf dem Server im Budgetbuch geprüft |
 
 - Regeln: `server/jo-policy.ts`. Privat sind Health, Relationships, Finanzen, Einträge ohne Bereich und Texte mit privaten Begriffen. Pro Eintrag änderbar unter „Bearbeiten → Jo-Fragen an Gratis-Modelle“. Die Begriffsliste erkennt nicht jede private Frage.
 - Eine Folgefrage zu etwas Privatem gilt ebenfalls als privat. „Neues Thema, nicht privat“ hebt nur diese Vererbung auf, nie die festen Regeln.

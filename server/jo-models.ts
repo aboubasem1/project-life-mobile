@@ -1,4 +1,4 @@
-import { usdToBudgetEur } from './ai-budget.js'
+import { stepSpendEur, usdToBudgetEur } from './ai-budget.js'
 import { withReservation } from './ai-provider.js'
 import { SyncHttpError } from './http-error.js'
 
@@ -218,11 +218,13 @@ export async function askFree(messages: JoMessage[], fetchImpl: typeof fetch = f
   throw new SyncHttpError(status, `Kein Gratis-Modell hat geantwortet. ${reasons.join(' ')}`)
 }
 
-/* ---------- Paid: only after a confirmation, always inside the monthly budget ---------- */
+/* ---------- Paid: never while the free switch is on, always inside the monthly limit ---------- */
 
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions'
 /** OpenAI price list, checked 2026-12-26. Change model and prices together. */
 export const PAID_MODEL = { id: 'gpt-6-luna', inputUsdPerMTok: 0.1, outputUsdPerMTok: 0.5 } as const
+/** Covers automatic and confirmed answers together. Set by the owner on 2026-12-26. */
+export const PAID_MONTHLY_EUR = 2
 const PAID_MAX_OUTPUT = 4_000
 const PAID_MAX_INPUT_BYTES = 40_000
 
@@ -239,6 +241,10 @@ export function paidCeilingEur(): number {
   return usdToBudgetEur(paidUsd(PAID_MAX_INPUT_BYTES, PAID_MAX_OUTPUT))
 }
 
+export function paidSpentEur(): Promise<number> {
+  return stepSpendEur('jo', PAID_MODEL.id)
+}
+
 export async function askPaid(messages: JoMessage[], roomId: string, fetchImpl: typeof fetch = fetch): Promise<{ content: string; model: string; costEur: number }> {
   if (!paidConfigured()) throw new SyncHttpError(503, 'Kein bezahltes Modell eingerichtet.')
   const bytes = messages.reduce((sum, message) => sum + Buffer.byteLength(message.content) + 16, 0)
@@ -248,6 +254,7 @@ export async function askPaid(messages: JoMessage[], roomId: string, fetchImpl: 
     provider: 'openai',
     model: PAID_MODEL.id,
     estimatedUsd: paidUsd(PAID_MAX_INPUT_BYTES, PAID_MAX_OUTPUT),
+    stepLimitEur: PAID_MONTHLY_EUR,
     inputTokens: bytes,
     outputTokens: PAID_MAX_OUTPUT,
     run: async () => {

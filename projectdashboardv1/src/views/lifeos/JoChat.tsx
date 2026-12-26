@@ -85,7 +85,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
   }
 
   const better = (turn: JoTurn) => {
-    if (!state?.paid.ready || turn.parentId || state.turns.some(item => item.parentId === turn.id)) return null
+    if (!state?.paid.ready || turn.parentId || turn.route === 'paid' || state.turns.some(item => item.parentId === turn.id)) return null
     if (confirmPaid !== turn.id) {
       return <button type="button" className="jo-chat__link" onClick={() => setConfirmPaid(turn.id)}>Genauer beantworten</button>
     }
@@ -136,7 +136,9 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
       ) : (
         <>
           <label className="jo-chat__switch">
-            <span><strong>Kostenlos</strong> {state?.freeOnly === false ? 'Bezahlt nur nach Bestätigung' : 'Bezahlte Modelle gesperrt'}</span>
+            <span><strong>Kostenlos</strong> {state?.freeOnly === false
+              ? `${state.paid.model} springt ein · ${formatEur(state.paid.monthEur)} von ${formatEur(state.paid.monthLimitEur)} im Monat`
+              : 'Bezahlte Modelle gesperrt'}</span>
             <input type="checkbox" role="switch" checked={state?.freeOnly ?? true} disabled={!state || busy !== ''}
               onChange={event => { setConfirmPaid(''); void run('setting', () => setJoFreeOnly(event.target.checked)) }} />
           </label>

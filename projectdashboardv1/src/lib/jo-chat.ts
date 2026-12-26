@@ -19,7 +19,7 @@ export type JoTurn = {
 export type JoState = {
   freeOnly: boolean
   freeReady: boolean
-  paid: { ready: boolean; maxEur: number; model: string }
+  paid: { ready: boolean; maxEur: number; model: string; monthEur: number; monthLimitEur: number }
   turns: JoTurn[]
 }
 
