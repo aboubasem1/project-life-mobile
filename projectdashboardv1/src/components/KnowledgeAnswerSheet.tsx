@@ -39,7 +39,7 @@ export function KnowledgeAnswerSheet({
       >
         <header className="change-preview__head">
           <div>
-            <span className="eyebrow">Jo · Wissen</span>
+            <span className="eyebrow">YO · Wissen</span>
             <h2 id={titleId}>{answer.found ? 'Antwort aus deinem Knowledge' : 'Nichts gefunden'}</h2>
           </div>
           <button ref={closeRef} type="button" className="icon-button" aria-label="Schließen" onClick={onClose}>

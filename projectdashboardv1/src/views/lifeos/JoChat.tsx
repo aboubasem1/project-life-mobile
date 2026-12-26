@@ -7,7 +7,7 @@ import { CHATGPT_USAGE_URL } from '../../lib/chatgpt'
 
 export function JoTabs({ value, onChange }: { value: 'capture' | 'ask'; onChange: (next: 'capture' | 'ask') => void }) {
   return (
-    <div className="jo-tabs" role="group" aria-label="Jo">
+    <div className="jo-tabs" role="group" aria-label="YO">
       <button type="button" aria-pressed={value === 'capture'} onClick={() => onChange('capture')}>Erfassen</button>
       <button type="button" aria-pressed={value === 'ask'} onClick={() => onChange('ask')}>Fragen</button>
     </div>
@@ -145,7 +145,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
         {state?.turns.length ? (
           <button type="button" className="icon-button" onClick={() => setConfirmClear(true)} aria-label="Verlauf löschen" disabled={busy !== ''}><Trash2 size={17} /></button>
         ) : <span className="capture-sheet__chrome-spacer" />}
-        <h2 id={titleId} className="sr-only">Jo fragen</h2>
+        <h2 id={titleId} className="sr-only">YO fragen</h2>
         {tabs}
         <button type="button" className="icon-button" onClick={onClose} aria-label="Schließen"><X size={18} /></button>
       </div>
@@ -159,7 +159,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
       )}
 
       {!paired ? (
-        <p className="capture-sheet__hint">Jo fragt dein Wissen auf dem LifeOS-Server ab. Koppele dieses Gerät zuerst unter Einstellungen → Geräte.</p>
+        <p className="capture-sheet__hint">YO fragt dein Wissen auf dem LifeOS-Server ab. Koppele dieses Gerät zuerst unter Einstellungen → Geräte.</p>
       ) : (
         <>
           <label className="jo-chat__switch">
@@ -179,14 +179,14 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
           )}
 
           <div className="jo-chat__log" role="log" aria-live="polite">
-            {!state && !error && <p className="capture-sheet__hint">Jo lädt…</p>}
+            {!state && !error && <p className="capture-sheet__hint">YO lädt…</p>}
             {state && !state.turns.length && !asked && (
               <p className="capture-sheet__hint">Frag nach deinem Wissen oder etwas Allgemeines. Private Einträge gehen nie an Gratis-Modelle.</p>
             )}
             {state?.turns.map(turn => (
               <article key={turn.id} className="jo-chat__turn">
                 <p className="jo-chat__question">{turn.question}</p>
-                {turn.status === 'pending' ? <p className="capture-sheet__hint">Jo denkt nach…</p> : (
+                {turn.status === 'pending' ? <p className="capture-sheet__hint">YO denkt nach…</p> : (
                   <div className="jo-chat__answer">
                     {turn.answer && <p>{turn.answer}</p>}
                     {turn.sources.length > 0 && (
@@ -219,7 +219,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
             {asked && (
               <article className="jo-chat__turn">
                 <p className="jo-chat__question">{asked}</p>
-                <p className="capture-sheet__hint"><Sparkles size={14} className="capture-sheet__spin" aria-hidden /> Jo denkt nach…</p>
+                <p className="capture-sheet__hint"><Sparkles size={14} className="capture-sheet__spin" aria-hidden /> YO denkt nach…</p>
               </article>
             )}
             <div ref={endRef} />
@@ -235,7 +235,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
           <div className="jo-chat__composer">
             <button type="button" className="icon-button" onClick={onVoice} aria-label="Frage sprechen" disabled={busy !== ''}><Mic size={18} /></button>
             <textarea ref={inputRef} rows={1} maxLength={2000} value={question} onChange={event => onQuestion(event.target.value)}
-              onKeyDown={onKeyDown} placeholder="Frag etwas …" aria-label="Frage an Jo" />
+              onKeyDown={onKeyDown} placeholder="Frag etwas …" aria-label="Frage an YO" />
             <button type="button" className="icon-button jo-chat__send" onClick={() => void send()} aria-label="Frage senden"
               disabled={!question.trim() || busy !== '' || waiting}><ArrowUp size={18} /></button>
           </div>

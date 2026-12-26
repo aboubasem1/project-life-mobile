@@ -55,12 +55,12 @@ export function ChatGptAccess() {
 
   return (
     <section className="card agent-access">
-      <span className="eyebrow">Jo</span>
+      <span className="eyebrow">YO</span>
       <h3>ChatGPT-Abo</h3>
       {!paired ? <p className="field-hint">Koppele dieses Gerät zuerst unter Einstellungen → Geräte.</p> : (
         <>
           <p className="field-hint">
-            Jo beantwortet deine Fragen zuerst mit deinem ChatGPT-Abo (Plus oder Pro). Gratis-Modelle antworten nur, wenn sonst nichts verfügbar ist.
+            YO beantwortet deine Fragen zuerst mit deinem ChatGPT-Abo (Plus oder Pro). Gratis-Modelle antworten nur, wenn sonst nichts verfügbar ist.
             LifeOS selbst berechnet dafür nichts.
           </p>
           <p role="status" className="field-hint">{message}</p>
@@ -72,7 +72,7 @@ export function ChatGptAccess() {
             <div className="agent-item">
               <strong>Verbunden{state.email ? ` mit ${state.email}` : ''}</strong>
               <p className="field-hint">
-                {state.limited ? 'Das Nutzungslimit ist erreicht. Jo versucht es später wieder. ' : ''}
+                {state.limited ? 'Das Nutzungslimit ist erreicht. YO versucht es später wieder. ' : ''}
                 Limits und Credits steuerst du bei ChatGPT. Schalte Credits für LifeOS dort aus, wenn sicher nichts extra kosten soll.
               </p>
               <a className="jo-chat__link" href={CHATGPT_USAGE_URL} target="_blank" rel="noreferrer">Nutzung verwalten</a>

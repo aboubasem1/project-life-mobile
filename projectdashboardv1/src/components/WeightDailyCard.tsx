@@ -65,7 +65,7 @@ export function WeightDailyCard({
       </div>
       {stat.kg === null ? (
         <p className="field-hint">
-          Noch keine Messung. Waage über Fitdays → Apple Health oder direkt über Jo AI erfassen.
+          Noch keine Messung. Waage über Fitdays → Apple Health oder direkt über YO AI erfassen.
         </p>
       ) : (
         <>

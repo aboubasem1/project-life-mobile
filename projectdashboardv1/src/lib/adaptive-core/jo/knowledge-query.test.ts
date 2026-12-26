@@ -21,7 +21,7 @@ function item(patch: Partial<KnowledgeQueryItem> & Pick<KnowledgeQueryItem, 'id'
   }
 }
 
-describe('Jo knowledge QUERY', () => {
+describe('YO knowledge QUERY', () => {
   const knowledge = [
     item({
       id: 'k1',

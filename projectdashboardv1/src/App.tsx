@@ -3919,7 +3919,7 @@ function App() {
               <div className="phone-more-list">
                 <button type="button" className="secondary-button secondary-button--full" onClick={() => { setPhoneMoreOpen(false); openUniversalCapture({ tab: 'ask' }) }}>
                   <Sparkles size={16} />
-                  Jo fragen
+                  YO fragen
                 </button>
                 <button type="button" className="secondary-button secondary-button--full" onClick={() => {setPhoneMoreOpen(false); setWorkshopOpen(true)}}>
                   <Printer size={16} />Werkstatt
@@ -6046,7 +6046,7 @@ function WeightSparkline({
   insights: ReturnType<typeof buildWeightInsights>
 }) {
   if (points.length === 0) {
-    return <p className="field-hint">Noch keine Gewichtseinträge — über Jo AI oder eine verbundene Waage erfassen.</p>
+    return <p className="field-hint">Noch keine Gewichtseinträge — über YO AI oder eine verbundene Waage erfassen.</p>
   }
 
   const latest = points[points.length - 1]

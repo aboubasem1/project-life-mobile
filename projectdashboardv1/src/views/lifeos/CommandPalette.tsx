@@ -94,7 +94,7 @@ export function CommandPalette({
         </label>
         <div className="lifeos-palette-list">
           <button type="button" className="lifeos-palette-item" onClick={() => onAskJo(query.trim())}>
-            <strong>Jo fragen</strong>
+            <strong>YO fragen</strong>
             <span>{query.trim() ? `„${query.trim()}“` : 'Antwort aus deinem Wissen'}</span>
           </button>
           {commands.map(item => (

@@ -70,7 +70,7 @@ function confirmApply(text: string) {
   return { batch, preview, applied }
 }
 
-describe('Jo AI hard demos — speech transcription', () => {
+describe('YO AI hard demos — speech transcription', () => {
   it('never treats empty live transcript as success', async () => {
     const result = await transcribeCaptureAudio({
       liveTranscript: '   ',
@@ -159,7 +159,7 @@ describe('Jo AI hard demos — speech transcription', () => {
   })
 })
 
-describe('Jo AI hard demos — decide → confirm → apply', () => {
+describe('YO AI hard demos — decide → confirm → apply', () => {
   it.each(DEMOS)('confirm-apply creates a store change for: %s', (text) => {
     const { batch, applied } = confirmApply(text)
     expect(batch.proposedActions.length).toBeGreaterThan(0)
@@ -322,7 +322,7 @@ describe('Jo AI hard demos — decide → confirm → apply', () => {
   })
 })
 
-describe('Jo AI hard demos — multi-item confirm filter', () => {
+describe('YO AI hard demos — multi-item confirm filter', () => {
   it('applies only kept action ids from a multi-item preview', () => {
     const batch = runLocalCaptureDecision({
       id: 'multi-1',

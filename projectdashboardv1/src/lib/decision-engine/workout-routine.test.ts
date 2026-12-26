@@ -36,7 +36,7 @@ describe('workout matching', () => {
   })
 })
 
-describe('Jo AI COMPLETE_ROUTINE apply', () => {
+describe('YO AI COMPLETE_ROUTINE apply', () => {
   it('logs KO into ritualUpdates and marks pushupsDone', () => {
     const batch = runLocalCaptureDecision({
       id: 'ko-1',

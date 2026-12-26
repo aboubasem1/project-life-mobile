@@ -1,8 +1,10 @@
-# Jo Orchestrator
+# YO Orchestrator
+
+In der App heißt der Assistent **YO** (früher Jo). Dateinamen, Adressen, Variablen und Datenbankfelder behalten `jo`.
 
 **Status:** IMPLEMENTED (deterministic Phase-1 routing; provider-ready)
 
-Jo distinguishes:
+YO distinguishes:
 
 | Route | Meaning | Status |
 |---|---|---|
@@ -10,26 +12,26 @@ Jo distinguishes:
 | QUERY | Ask about history / Knowledge | IMPLEMENTED (retrieval over LifeOS Knowledge with source refs) |
 | CHANGE | System change intent | IMPLEMENTED |
 | SUGGEST | Ask for improvement ideas | PARTIAL (classified + adaptation suggestions) |
-| EXPERIMENT | Temporary variant | IMPLEMENTED (engine; Jo can open experiment hypothesis) |
+| EXPERIMENT | Temporary variant | IMPLEMENTED (engine; YO can open experiment hypothesis) |
 
 ## System change flow
 
 Natural language → intent → context → ChangeSpec → validate → risk → preview UI → approve → Change Engine apply → events → history → undo.
 
-Universal Capture / Jo FAB is the primary input. Model output never mutates the DB directly.
+Universal Capture / YO FAB is the primary input. Model output never mutates the DB directly.
 
 ## How to use
 
-1. Open **Jo AI** (capture).
+1. Open **YO AI** (capture).
 2. Say e.g. `Energy only belongs in Morning and Evening Gate. Remove it from NOW.`
 3. Review the compact **LifeOS Update** preview.
 4. Tap **Übernehmen**, then **Rückgängig** if needed.
 
 Developer debug: `?adaptiveDev=1` shows ChangeSpec JSON in the preview sheet.
 
-## Jo Chat (Stufe 1)
+## YO Chat (Stufe 1)
 
-Erreichbar über „Mehr → Jo fragen“, die Suche oder den Reiter „Fragen“ im Erfassen. Das Gerät muss gekoppelt sein.
+Erreichbar über „Mehr → YO fragen“, die Suche oder den Reiter „Fragen“ im Erfassen. Das Gerät muss gekoppelt sein.
 
 | Weg | Bedingung |
 |---|---|
@@ -37,12 +39,12 @@ Erreichbar über „Mehr → Jo fragen“, die Suche oder den Reiter „Fragen�
 | Gratis-Modell | Letzte Möglichkeit für nicht private Fragen. OpenRouter, Preis 0, ohne Training |
 | `gpt-6-luna` | „Kostenlos“ aus. Nicht private Fragen automatisch, wenn das ChatGPT-Abo nicht antwortet. Private Fragen nur einzeln bestätigt. Zusammen höchstens 2 € im Monat (`PAID_MONTHLY_EUR`), auf dem Server im Budgetbuch geprüft |
 
-- Regeln: `server/jo-policy.ts`. Privat sind Health, Relationships, Finanzen, Einträge ohne Bereich und Texte mit privaten Begriffen. Pro Eintrag änderbar unter „Bearbeiten → Jo-Fragen an Gratis-Modelle“. Die Begriffsliste erkennt nicht jede private Frage.
+- Regeln: `server/jo-policy.ts`. Privat sind Health, Relationships, Finanzen, Einträge ohne Bereich und Texte mit privaten Begriffen. Pro Eintrag änderbar unter „Bearbeiten → YO-Fragen an Gratis-Modelle“. Die Begriffsliste erkennt nicht jede private Frage.
 - Eine Folgefrage zu etwas Privatem gilt ebenfalls als privat. „Neues Thema, nicht privat“ hebt nur diese Vererbung auf, nie die festen Regeln.
 - Jev bekommt nur den Text nicht privater Fragen, nie Einträge.
 - Der Schalter liegt in `lifeos_jo_settings` und wird auf dem Server geprüft. Verlauf in `lifeos_jo_turns`, enthalten in den Datenbanksicherungen.
 - Gratis-Modelle kommen nur aus `https://openrouter.ai/api/v1/models?zdr=true` mit Preis 0. Jede Anfrage verlangt `data_collection: deny` (kein Training) und Höchstpreis 0. `zdr: true` in der Anfrage würde die zweite Gruppe sperren. Einige Anbieter dürfen Texte zur Missbrauchsprüfung speichern („Safety Retention“). Das ist seit 26.12.2026 ausdrücklich erlaubt, weil das einzige streng speicherfreie Modell (`z-ai/glm-5.3:free`) dauerhaft überlastet war. Lehnt ein Modell ab, folgt das nächste.
-- Secret `OPENROUTER_API_KEY`. Ohne Schlüssel zeigt Jo nur Fundstellen. Optional Variable `JO_FREE_MODELS` mit Modell-IDs in Wunschreihenfolge.
+- Secret `OPENROUTER_API_KEY`. Ohne Schlüssel zeigt YO nur Fundstellen. Optional Variable `JO_FREE_MODELS` mit Modell-IDs in Wunschreihenfolge.
 - Modell und Preise für bezahlte Antworten stehen in `PAID_MODEL` in `server/jo-models.ts` und müssen zusammen geändert werden.
 - Ablauftests brauchen eine leere PostgreSQL-Datenbank: `JO_TEST_DATABASE_URL=postgres://… npx vitest run ../server/jo-chat.test.ts`. Ohne diese Variable werden sie übersprungen.
 - Nach jedem Deployment prüft `infrastructure/scripts/jo-check.mjs` den laufenden Chat in einem Wegwerfraum: Privates bleibt auf dem Server, „Kostenlos“ sperrt bezahlte Modelle, fremde Geräte werden abgewiesen. Ein Verstoß lässt das Deployment rot werden, die Version bleibt aktiv. Fehlt das Gratis-Modell, gibt es nur eine Warnung.
@@ -60,19 +62,19 @@ Claude, ChatGPT und eigene Agenten lesen das LifeOS-Wissen und schlagen Neues vo
 - Datenbanktests: `JO_TEST_DATABASE_URL=postgres://… npx vitest run ../server/agents.test.ts`. Nach jedem Deployment prüft `jo-check.mjs` die Zugriffsregeln am laufenden Server.
 - Noch offen: LifeOS holt Ergebnisse aus Paperclip nicht selbst ab. Der Hermes-Agent ist pausiert.
 
-## ChatGPT-Abo in Jo (Stufe 3)
+## ChatGPT-Abo in YO (Stufe 3)
 
-Jo nutzt das ChatGPT-Abo (Plus oder Pro) des Inhabers über „Sign in with ChatGPT“. Verwaltung unter „Einstellungen → Integrationen → ChatGPT-Abo“.
+YO nutzt das ChatGPT-Abo (Plus oder Pro) des Inhabers über „Sign in with ChatGPT“. Verwaltung unter „Einstellungen → Integrationen → ChatGPT-Abo“.
 
 | Frage | Weg |
 |---|---|
-| Nicht privat | Abo, dann bezahlt (nur wenn „Kostenlos“ aus ist), dann Gratis-Modell. Springt eines ein, nennt Jo den Grund |
+| Nicht privat | Abo, dann bezahlt (nur wenn „Kostenlos“ aus ist), dann Gratis-Modell. Springt eines ein, nennt YO den Grund |
 | Privat | Nur Fundstellen. Nach einmaliger Zustimmung das Abo, nie ein anderer Anbieter |
 
 - Der Container `chatgpt` (`server/chatgpt-http.ts`, `server/chatgpt-service.ts`) hält die Anmeldung im Volume `chatgpt_data`. Er hat keinen öffentlichen Port, keinen Zugang zur Datenbank und keine Schlüssel. Das Volume ist absichtlich in keiner Sicherung: Nach einem Verlust genügt eine neue Anmeldung.
 - Die Anmeldung läuft einmal auf einem Computer mit `chatgpt-login.mjs` und einem 15 Minuten gültigen Code. Das Programm verschlüsselt das Ergebnis für den Dienst. Die LifeOS-API leitet es nur weiter und kann es nicht lesen.
 - Ein Server gehört zu einem LifeOS-Raum. Der erste verbundene Raum behält das Abo, bis er es trennt. Andere Räume erreichen es nicht. OpenAI verbietet, ein Abo für andere zu nutzen.
-- Bei erreichtem Limit pausiert Jo 15 Minuten. LifeOS wechselt nicht selbst auf Credits. Ob ChatGPT nach dem Limit Credits verwendet, stellt der Inhaber unter https://chatgpt.com/settings/usage ein.
+- Bei erreichtem Limit pausiert YO 15 Minuten. LifeOS wechselt nicht selbst auf Credits. Ob ChatGPT nach dem Limit Credits verwendet, stellt der Inhaber unter https://chatgpt.com/settings/usage ein.
 - Modell: das erste, das OpenAI für das Konto anbietet. `CHATGPT_MODEL` in der geschützten Server-Umgebung wählt ein anderes aus derselben Liste.
 - Grundlagen: https://developers.openai.com/siwc/token-sharing-open-source und https://openai.com/policies/sign-in-with-chatgpt-terms/
 - Trennen beendet die Sitzung bei OpenAI, löscht die Zugangsdaten und nimmt die Zustimmung für Privates zurück.

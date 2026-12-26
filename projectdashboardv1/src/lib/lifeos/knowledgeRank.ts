@@ -127,7 +127,7 @@ export function rankKnowledge(items: KnowledgeDoc[], query: string, limit = 20):
   return ranked.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)).slice(0, limit)
 }
 
-// Library pagination happens after filtering. Jo retains its bounded shortlist.
+// Library pagination happens after filtering. YO retains its bounded shortlist.
 export function searchLibrary<T extends KnowledgeDoc>(items: T[], query: string): T[] {
   const terms = query.trim().split(/\s+/)
   const tags = terms.filter(term => term.startsWith('#')).map(term => term.slice(1).toLowerCase())

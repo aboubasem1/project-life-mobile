@@ -1,4 +1,4 @@
-/** Workout / ritual matching for Jo AI Capture → COMPLETE_ROUTINE. */
+/** Workout / ritual matching for YO AI Capture → COMPLETE_ROUTINE. */
 
 export type WorkoutMatch = {
   kind: 'ko' | 'pushups' | 'workout'

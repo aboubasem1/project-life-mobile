@@ -48,7 +48,7 @@ function formatTimecode(seconds: number): string {
 const TAB_LABELS: Record<KnowledgeTabId, string> = {
   notes: 'Notizen',
   transcript: 'Transkript',
-  jo: 'Jo AI',
+  jo: 'YO AI',
   quiz: 'Quiz',
   links: 'Verknüpfungen',
 }
@@ -247,7 +247,7 @@ export function KnowledgeDetailView({
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [joMessages, tab])
 
-  // Lazy-load the linked reel via single-GET when transcript/Jo needs it.
+  // Lazy-load the linked reel via single-GET when transcript/YO needs it.
   useEffect(() => {
     if (tab !== 'transcript' && tab !== 'jo') return
     if (!item.sourceReelId) return
@@ -599,7 +599,7 @@ export function KnowledgeDetailView({
                   <input value={draft.topics} onChange={event => setDraft(current => ({ ...current, topics: event.target.value }))} />
                 </Field>
                 <LifeAreaSelect value={item.lifeArea} onChange={lifeArea => onChange(item.id, { lifeArea, areaLocked: true })} />
-                <Field label="Jo-Fragen an Gratis-Modelle">
+                <Field label="YO-Fragen an Gratis-Modelle">
                   <select value={item.privacy ?? ''} onChange={event => onChange(item.id, { privacy: event.target.value === 'private' || event.target.value === 'shareable' ? event.target.value : undefined })}>
                     <option value="">Automatisch</option>
                     <option value="shareable">Freigeben</option>
@@ -844,7 +844,7 @@ export function KnowledgeDetailView({
                             onTabChange('jo')
                           }}
                         >
-                          Mit Jo besprechen
+                          Mit YO besprechen
                         </button>
                         <button
                           type="button"
@@ -877,7 +877,7 @@ export function KnowledgeDetailView({
 
         {tab === 'jo' && (
           <section className="knowledge-panel knowledge-jo">
-            <div className="knowledge-jo__scope" role="group" aria-label="Jo-Kontext">
+            <div className="knowledge-jo__scope" role="group" aria-label="YO-Kontext">
               <button
                 type="button"
                 className={joScope === 'card' ? 'small-button is-active' : 'small-button'}
@@ -908,7 +908,7 @@ export function KnowledgeDetailView({
             </div>
             <div className="knowledge-jo__thread" aria-live="polite">
               {joMessages.length === 0 ? (
-                <LifeOsEmpty title="Frag Jo zu diesem Wissen" text="Antworten nutzen deine gespeicherten Karten und nennen Quellen." />
+                <LifeOsEmpty title="Frag YO zu diesem Wissen" text="Antworten nutzen deine gespeicherten Karten und nennen Quellen." />
               ) : joMessages.map(message => (
                 <article key={message.id} className={`knowledge-jo__bubble is-${message.role}`}>
                   <p>{message.text}</p>
@@ -965,7 +965,7 @@ export function KnowledgeDetailView({
                 value={joInput}
                 onChange={event => setJoInput(event.target.value)}
                 placeholder="Frage zu diesem Wissen…"
-                aria-label="Frage an Jo"
+                aria-label="Frage an YO"
                 disabled={joBusy}
               />
               <button type="submit" className="primary-button" disabled={joBusy || !joInput.trim()}>
