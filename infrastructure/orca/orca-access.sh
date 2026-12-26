@@ -8,6 +8,7 @@
 # agents: install Claude Code and Codex for the Orca user, see install-agents.sh.
 # project: give Orca its own copy of the public LifeOS repository. No GitHub access.
 # status: which agents are signed in and which connectors they see. No model call.
+# help:   print Orca's own help for terminals and workspaces.
 # Orca stays on loopback and Paperclip's own device is not touched. The workflow
 # log is public, so links are sealed and no account data is printed.
 set -euo pipefail
@@ -140,5 +141,8 @@ status)
   } | seal DISK
   echo "PHONES_PAIRED=$(as_orca "$bin" pair devices --json 2>/dev/null | field 'sum(x.get("scope") == "mobile" for x in d["result"]["devices"])')"
   echo "CONNECTIONS=$(ss -Htn state established "sport = :$port" | wc -l)" ;;
-*) echo "Usage: $0 enroll|pair|disk|clean|agents|project|status"; exit 2 ;;
+help)
+  { for c in "terminal" "terminal create" "terminal send" "terminal read" "worktree" "worktree create" "worktree list"; do as_orca "$bin" $c --help 2>&1 || true; done
+    as_orca "$bin" worktree list 2>&1 || true; } | seal DISK ;;
+*) echo "Usage: $0 enroll|pair|disk|clean|agents|project|status|help"; exit 2 ;;
 esac
