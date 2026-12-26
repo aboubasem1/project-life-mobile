@@ -1,5 +1,6 @@
 """Offline browser regression for YO; no real API calls or credentials."""
 import argparse
+import json
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
@@ -33,7 +34,12 @@ def check(browser, root, width, height):
             return route.fulfill(json=STATE)
         if parsed.path == "/api/jo/ask":
             asks.append(request.post_data_json)
-            return route.fulfill(json=STATE)
+            quiz = dict(kind="yo-learning-v1", answer="BPM misst das Tempo.", question="Was misst BPM?",
+                        options=["Tempo", "Lautstärke"], correctIndex=0, explanation="Schläge pro Minute.")
+            turn = dict(id="test-turn", parentId=None, question=request.post_data_json["question"],
+                        answer=json.dumps(quiz), status="done", route="free", model="test",
+                        costEur=0, private=False, inherited=False, sources=[], notice=None, createdAt="2026-12-26")
+            return route.fulfill(json={**STATE, "turns": [turn]})
         if request.url.startswith(ORIGIN + "/") and request.method == "GET":
             asset = (root / (parsed.path.lstrip("/") or "index.html")).resolve()
             if asset.is_relative_to(root) and asset.is_file():
@@ -62,14 +68,26 @@ def check(browser, root, width, height):
     launcher.click()
     expect(dialog).to_be_visible()
     expect(composer).to_have_value("")
+    dialog.get_by_label("Antwortstil").select_option("interactive")
     composer.fill("Hallo YO")
     dialog.get_by_role("button", name="Frage senden").click()
     expect(composer).to_have_value("")
-    assert len(asks) == 1 and asks[0]["question"] == "Hallo YO"
+    assert len(asks) == 1 and asks[0]["question"] == "Hallo YO" and asks[0]["style"] == "interactive"
+    expect(dialog.get_by_text("Verständnischeck")).to_be_visible()
+    dialog.get_by_role("button", name="Tempo", exact=True).click()
+    expect(dialog.get_by_role("status")).to_contain_text("Richtig")
+    dialog.get_by_role("button", name="Nochmal üben").click()
+    expect(dialog.get_by_role("button", name="Tempo", exact=True)).to_be_enabled()
     dialog.get_by_role("button", name="Schließen").click()
     expect(dialog).not_to_be_visible()
-    assert not errors, errors
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    launcher.click()
+    expect(dialog.get_by_label("Antwortstil")).to_have_value("interactive")
+    expect(dialog.get_by_role("link", name="Coding")).to_have_attribute("href", "/developer/")
+    dialog.get_by_role("button", name="Agenten", exact=True).click()
+    expect(dialog).not_to_be_visible()
+    assert "#/integrations" in page.url
+    assert not errors, errors
     context.close()
     print(f"PASS YO {width}x{height}")
 

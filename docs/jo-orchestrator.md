@@ -31,7 +31,9 @@ Developer debug: `?adaptiveDev=1` shows ChangeSpec JSON in the preview sheet.
 
 ## YO Chat (Stufe 1)
 
-Erreichbar über „Mehr → YO fragen“, die Suche oder den Reiter „Fragen“ im Erfassen. Das Gerät muss gekoppelt sein.
+Erreichbar über das YO-Icon im Header, die Suche oder den Reiter „Fragen“ im Erfassen. Der iPhone-Kurzbefehl öffnet `#/heute?action=yo`; eine Frage wird erst beim Senden gestellt. Das Gerät muss gekoppelt sein.
+
+Antwortstil: Präzise (Standard), ELI5, Interaktiv oder Deep Dive. Die Auswahl wird lokal auf dem Gerät gespeichert und bei jeder Anfrage bzw. erneuten Antwort mitgesendet. Der Server akzeptiert nur diese vier Werte; Kosten, Einwilligung, Datenfreigabe und Modellrouting bleiben unverändert. Interaktiv bietet bei geeigneten Antworten eine validierte Auswahlfrage mit lokalem Feedback ohne weitere Modellanfrage. Unpassende oder ungültige Ausgaben bleiben normaler Text. Über „Agenten“ erreichst du die bestehenden Integrationen, über „Coding“ die separat geschützte Developer-Konsole. Die Links führen selbst keine Aufträge aus.
 
 | Weg | Bedingung |
 |---|---|

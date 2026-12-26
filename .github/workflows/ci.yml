@@ -8,6 +8,21 @@ on:
 jobs:
   typecheck:
     runs-on: ubuntu-latest
+    services:
+      # Disposable test database only; never used by the deployment.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lifeos_test
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: lifeos_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lifeos_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: projectdashboardv1
@@ -41,6 +56,10 @@ jobs:
       - run: npx tsc -b --pretty false
       - run: npx tsc -p tsconfig.server.json --pretty false
       - run: npm test
+      - name: Test YO routing and privacy with disposable Postgres
+        env:
+          JO_TEST_DATABASE_URL: postgresql://lifeos_test:local_ci_only@127.0.0.1:5432/lifeos_test
+        run: npm test -- ../server/jo-chat.test.ts
       - run: npm run build
       - name: Test offline document import at mobile widths
         working-directory: .
