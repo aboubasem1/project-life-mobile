@@ -34,6 +34,10 @@ const fs = require('fs'); let names = process.env.PAPERCLIP_ALLOWED_HOSTNAMES?.s
 if (!names) try { names = JSON.parse(fs.readFileSync((process.env.PAPERCLIP_HOME || '/paperclip') + '/instances/default/config.json')).server.allowedHostnames } catch {}
 console.log([...new Set((names ?? []).map(n => n.trim()).filter(n => n && n !== 'paperclip'))].join(',') || 'localhost')
 """
+HASH_JS = """
+let key = ''; try { key = require('fs').readFileSync('/paperclip/.hermes/lifeos-key', 'utf8').trim() } catch {}
+console.log(key ? require('crypto').createHash('sha256').update(key).digest('hex') : 'missing')
+"""
 token = None
 
 
@@ -149,9 +153,13 @@ def owner_room():
         return os.environ["LIFEOS_ROOM_ID"]
     database = run("docker", "ps", "-q", "--filter", "label=com.docker.compose.project=lifeos", "--filter", "label=com.docker.compose.service=db")
     need(database and "\n" not in database, "LifeOS database not found")
-    found = run("docker", "exec", database, "sh", "-c", 'psql -XAt -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c '
-                '"select room_id from lifeos_sync_rooms where cardinality(device_tokens) > 0"').splitlines()
-    need(len(found) == 1, f"{len(found)} paired rooms, not clear which one is the owner's")
+    # The owner created the key of the Hermes agent in their own LifeOS, so its hash names the right room.
+    digest = run("docker", "exec", "-i", APP, "node", "-e", HASH_JS)
+    need(re.fullmatch(r"[a-f0-9]{64}", digest), "the LifeOS key of Hermes is missing in Paperclip")
+    found = run("docker", "exec", database, "sh", "-c", 'psql -XAt -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"', "sh",
+                "select r.room_id from lifeos_agent_tokens t join lifeos_agents a on a.id = t.agent_id join lifeos_sync_rooms r on r.room_id = a.room_id "
+                f"where t.token_hash = '{digest}' and t.kind = 'access' and cardinality(r.device_tokens) > 0").splitlines()
+    need(len(found) == 1, "the LifeOS key of Hermes belongs to no paired room")
     return found[0]
 
 
