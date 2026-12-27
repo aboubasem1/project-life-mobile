@@ -1,0 +1,79 @@
+.motion-cut {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 12px;
+}
+.motion-cut fieldset,
+.motion-cut label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+.motion-cut fieldset {
+  gap: 16px;
+}
+.motion-cut p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.motion-cut input,
+.motion-cut select,
+.motion-cut button {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 16px;
+}
+.motion-cut select,
+.motion-cut input[type='number'] {
+  background: transparent;
+  color: inherit;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-radius: 12px;
+  padding: 8px;
+}
+.motion-cut option {
+  background: Canvas;
+  color: CanvasText;
+}
+.motion-cut summary {
+  padding: 12px 0;
+  cursor: pointer;
+}
+.motion-cut .mc-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+}
+.motion-cut canvas {
+  max-height: 46vh;
+  max-width: 100%;
+  margin: auto;
+  border-radius: 14px;
+  background: #080c14;
+}
+.motion-cut .mc-line {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.motion-cut :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.motion-cut label {
+  overflow-wrap: anywhere;
+}
+.motion-cut textarea {
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+  width: 100%;
+  box-sizing: border-box;
+}
