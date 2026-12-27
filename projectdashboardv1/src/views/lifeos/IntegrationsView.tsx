@@ -203,7 +203,7 @@ function AvenkinAccess() {
   }
 
   return (
-    <section className="card">
+    <section className="card" style={{ display: 'grid', gap: 12 }}>
       <strong>Ray-Ban Meta · Avenkin</strong>
       <p className="field-hint">In Avenkin als MCP-Server über HTTP eintragen. Der Token erlaubt sieben Tage lang das Speichern von Notizen und Tagesaufgaben.</p>
       <code style={{ overflowWrap: 'anywhere' }}>{endpoint}</code>
