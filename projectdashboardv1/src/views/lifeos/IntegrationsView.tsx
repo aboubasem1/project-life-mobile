@@ -179,6 +179,7 @@ export function IntegrationsView({
 
 function AvenkinAccess() {
   const [agenda, setAgenda] = useState(false)
+  const [agent, setAgent] = useState(false)
   const [status, setStatus] = useState('')
   const endpoint = window.location.origin + '/api/integrations/avenkin/mcp'
 
@@ -186,7 +187,7 @@ function AvenkinAccess() {
     const credentials = loadSyncCredentials()
     if (!credentials) return setStatus('Kopple zuerst dieses Gerät über Geräte-Sync.')
     try {
-      const token = makeAvenkinToken(credentials.roomId, credentials.deviceToken, agenda).then(value => 'Bearer ' + value)
+      const token = makeAvenkinToken(credentials.roomId, credentials.deviceToken, agenda, undefined, agent).then(value => 'Bearer ' + value)
       // Safari requires clipboard access to start within the tap gesture.
       if (typeof ClipboardItem !== 'undefined') {
         await navigator.clipboard.write([new ClipboardItem({
@@ -195,7 +196,7 @@ function AvenkinAccess() {
       } else {
         await navigator.clipboard.writeText(await token)
       }
-      setStatus(agenda ? 'Token mit Lesezugriff kopiert.' : 'Token nur zum Speichern kopiert.')
+      setStatus(agent ? 'Token mit Agentenrecht kopiert.' : agenda ? 'Token mit Lesezugriff kopiert.' : 'Token nur zum Speichern kopiert.')
     } catch {
       setStatus('Kopieren fehlgeschlagen. Prüfe HTTPS und die Zwischenablage.')
     }
@@ -220,6 +221,16 @@ function AvenkinAccess() {
           setStatus('')
         }} /> Offene Tagesaufgaben auch vorlesen lassen
       </label>
+      <LifeOsDisclosure title="Agenten per Sprache (optional)">
+        <label className="lifeos-check-row">
+          <input type="checkbox" checked={agent} onChange={event => {
+            setAgent(event.target.checked)
+            setStatus('')
+          }} />
+          <span>OpenCode und Hermes beauftragen und Auftragsstatus abrufen</span>
+        </label>
+        <p className="field-hint">Nur bei serverseitiger Freigabe. Aufträge verbrauchen das bestehende Agentenbudget. Keine privaten Daten diktieren. Kein Merge oder Deployment per Sprache. Bereits ausgestellte Tokens behalten ihre Rechte bis zum Ablauf.</p>
+      </LifeOsDisclosure>
       <p className="field-hint">In Avenkin unter „Authorization“ als Header-Wert einfügen. „Bearer“ ist enthalten. Danach „Discover Tools“ wählen. Bereits kopierte Tokens bleiben bis zum Ablauf gültig.</p>
       <div className="lifeos-actions">
         <button className="secondary-button" type="button" onClick={copyToken}>Header-Wert kopieren</button>

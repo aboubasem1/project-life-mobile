@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { accessLifetime, makeAvenkinToken } from '../projectdashboardv1/src/lib/avenkin.js'
 import { getRoom } from './sync-store.js'
 import { applyInboundHook } from './hook-core.js'
+import { agentTools, agentAccessConfigured, callAgentTool } from './avenkin-agent.js'
 
 export const mcpVersions = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
 const serverInfo = { name: 'lifeos-avenkin', version: '1.0.0' }
@@ -25,17 +26,18 @@ function resolveDay(value: unknown) {
 }
 
 async function authenticate(header: string) {
-  const match = /^Bearer (av1\.([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.(capture|agenda)\.(\d{13})\.[a-f0-9]{64})$/i.exec(header)
+  const match = /^Bearer (av1\.([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.(capture|agenda|agent|agent-agenda)\.(\d{13})\.[a-f0-9]{64})$/i.exec(header)
   if (!match) return
   const [, token, roomId, scope, expires] = match
   const until = Number(expires)
   if (until <= Date.now() || until > Date.now() + accessLifetime + 60000) return
   const room = await getRoom(roomId)
   if (!room) return
-  const read = scope === 'agenda'
+  const read = scope === 'agenda' || scope === 'agent-agenda'
+  const agent = scope === 'agent' || scope === 'agent-agenda'
   for (const deviceToken of room.deviceTokens) {
-    const expected = await makeAvenkinToken(roomId, deviceToken, read, until)
-    if (timingSafeEqual(Buffer.from(token), Buffer.from(expected))) return { room, deviceToken, read }
+    const expected = await makeAvenkinToken(roomId, deviceToken, read, until, agent)
+    if (timingSafeEqual(Buffer.from(token), Buffer.from(expected))) return { room, deviceToken, read, agent }
   }
 }
 
@@ -87,7 +89,7 @@ export async function handleAvenkin(request: Request): Promise<Response> {
     const ok = (result: object) => Response.json({ jsonrpc: '2.0', id, result }, { headers })
     const reply = (text: string) => ok({ content: [{ type: 'text', text }] })
     const params = object(rpc.params) ? rpc.params : {}
-    const available = auth.read ? tools : tools.slice(0, 2)
+    const available = [...(auth.read ? tools : tools.slice(0, 2)), ...(auth.agent && agentAccessConfigured(auth.room.roomId) ? agentTools : [])]
     switch (rpc.method) {
       case 'initialize':
         return ok({ protocolVersion: mcpVersions.find(v => v === params.protocolVersion) ?? mcpVersions[0], capabilities: { tools: {} }, serverInfo })
@@ -99,6 +101,9 @@ export async function handleAvenkin(request: Request): Promise<Response> {
     const tool = available.find(item => item.name === params.name)
     const args = params.arguments === undefined ? {} : params.arguments
     if (!tool || !object(args) || Object.keys(args).some(k => !Object.hasOwn(tool.inputSchema.properties, k))) return error(-32602, 'Invalid tool or arguments')
+    if (agentTools.some(item => item.name === tool.name)) {
+      return reply(JSON.stringify(await callAgentTool(auth.room.roomId, tool.name, args)))
+    }
     const date = resolveDay(args.day)
     if (!date) return error(-32602, 'Invalid day')
     const { room, deviceToken } = auth
