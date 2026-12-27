@@ -118,3 +118,15 @@ it('requires a separate signed permission for both gates', async () => {
   await call(enabled, { gate: 'evening', cursor: status.cursor, answer: 'okay' })
   assert.equal(room.snapshot.revision, 2)
 })
+
+it('appends a spoken task without inheriting a stale completion flag and rejects invalid days', async () => {
+  const token = await makeAvenkinToken(room.roomId, room.deviceTokens[0], true)
+  const date = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })
+  room.snapshot = { revision: 1, updatedAt: '', entries: [{ date, anchors: ['Alt'], anchorsDone: [true, true] }] }
+  const add = (day: string) => send(token, 'tools/call', { name: 'lifeos_task', arguments: { title: 'Neuer Punkt', day } })
+  assert.ok((await (await add('2027-02-29')).json()).error)
+  await Promise.all([add('heute'), add('today')])
+  const response = await send(token, 'tools/call', { name: 'lifeos_agenda', arguments: { day: 'Heute' } })
+  assert.deepEqual(JSON.parse((await response.json()).result.content[0].text).tasks, ['Neuer Punkt'])
+  assert.equal(room.snapshot.revision, 2)
+})

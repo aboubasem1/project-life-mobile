@@ -110,3 +110,17 @@ it('never automatically retries an ambiguous external write', async () => {
   assert.ok('dispatch_state' in duplicate && duplicate.dispatch_state === 'uncertain')
   assert.equal(posts, 1)
 })
+
+it('checks readiness and quota without starting work, and resolves latest within the room', async () => {
+  const check = () => callAgentTool(room, 'lifeos_agent_list', { check: true })
+  assert.deepEqual(await check(), { paperclip: 'connected', remaining: 5, targets: [{ target: 'opencode', ready: true }] })
+  agentStatus = 'paused'
+  assert.deepEqual(await check(), { paperclip: 'connected', remaining: 5, targets: [{ target: 'opencode', ready: false }] })
+  assert.equal(posts, 0)
+  assert.equal(jobs.length, 0)
+  agentStatus = 'idle'
+  await submit()
+  const status = await callAgentTool(room, 'lifeos_agent_status', { job_id: 'latest' })
+  assert.equal('status' in status && status.status, 'done')
+  assert.equal(posts, 1)
+})

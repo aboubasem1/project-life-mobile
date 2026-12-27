@@ -167,6 +167,11 @@ function addTask(entry: LooseEntry, title: string): void {
   const anchors = Array.isArray(entry.anchors) ? entry.anchors.map(item => String(item)) : []
   const done = Array.isArray(entry.anchorsDone) ? entry.anchorsDone.map(item => Boolean(item)) : []
   const minutes = Array.isArray(entry.anchorMinutes) ? entry.anchorMinutes.map(item => Number(item)) : []
+  // Older clients may omit the parallel arrays or leave trailing values.
+  while (done.length < anchors.length) done.push(false)
+  while (minutes.length < anchors.length) minutes.push(25)
+  done.length = anchors.length
+  minutes.length = anchors.length
   anchors.push(title)
   done.push(false)
   minutes.push(25)
