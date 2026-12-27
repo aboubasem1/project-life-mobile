@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowLeft, Plus } from 'lucide-react'
 import type { GoalLike, ProjectLike } from '../../lib/lifeos'
-import { Field, LifeAreaSelect, LifeOsEmpty, LifeOsPage } from './lifeosUi'
+import { Field, LifeAreaSelect, LifeOsDisclosure, LifeOsEmpty, LifeOsPage, LifeOsProgress } from './lifeosUi'
 
 export function GoalDetailView({
   goal,
@@ -36,7 +36,11 @@ export function GoalDetailView({
       title={goal.title}
       action={<button type="button" className="small-button" onClick={onBack}><ArrowLeft size={14} /> Lab</button>}
     >
-      <section className="card">
+      <section className="card workspace-next">
+        <LifeOsProgress label="Zielfortschritt" value={goal.percent} detail={goal.dueDate ? `Zieltermin: ${goal.dueDate}` : undefined} />
+        {goal.outcome && <p className="workspace-next__value">{goal.outcome}</p>}
+      </section>
+      <LifeOsDisclosure title="Zieleinstellungen bearbeiten">
         <Field label="Titel"><input value={goal.title} onChange={event => onChange({ title: event.target.value })} /></Field>
         <Field label="Beschreibung"><textarea value={goal.description ?? ''} onChange={event => onChange({ description: event.target.value })} rows={2} /></Field>
         <Field label="Gewünschtes Outcome"><textarea value={goal.outcome ?? ''} onChange={event => onChange({ outcome: event.target.value })} rows={2} /></Field>
@@ -60,23 +64,25 @@ export function GoalDetailView({
           <Field label="Fortschritt %"><input type="number" min={0} max={100} value={goal.percent} onChange={event => onChange({ percent: Number(event.target.value) || 0 })} /></Field>
         </div>
         <LifeAreaSelect value={goal.lifeArea} onChange={lifeArea => onChange({ lifeArea })} />
-        <div className="mini-progress" aria-hidden="true"><span style={{ width: `${goal.percent}%` }} /></div>
-      </section>
+      </LifeOsDisclosure>
 
       <section className="card">
-        <span className="eyebrow">Check-ins</span>
+        <h3>Check-in</h3>
+        <LifeOsDisclosure title={`Bisherige Check-ins (${goal.checkIns?.length ?? 0})`}>
         {(goal.checkIns ?? []).map(item => (
           <div key={item.id} className="lifeos-list-item">
             <strong>{item.note || 'Check-in'}</strong>
             <span>{item.at}{item.value != null ? ` · ${item.value}` : ''}</span>
           </div>
         ))}
+        </LifeOsDisclosure>
         <div className="lifeos-inline">
-          <input className="dashboard-plus-input" value={note} onChange={event => setNote(event.target.value)} placeholder="Kurzer Stand" />
-          <input className="dashboard-plus-input" value={value} onChange={event => setValue(event.target.value)} placeholder="Zahl optional" />
+          <input className="dashboard-plus-input" value={note} onChange={event => setNote(event.target.value)} aria-label="Kurzer Stand" placeholder="Kurzer Stand" />
+          <input className="dashboard-plus-input" value={value} onChange={event => setValue(event.target.value)} type="number" step="any" aria-label="Messwert optional" placeholder="Zahl optional" />
           <button
             type="button"
-            className="secondary-button"
+            className="primary-button"
+            disabled={!note.trim() && !value.trim()}
             onClick={() => {
               if (!note.trim() && !value.trim()) return
               onAddCheckIn(note.trim(), value ? Number(value) : undefined)

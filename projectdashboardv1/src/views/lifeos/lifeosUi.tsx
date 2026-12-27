@@ -1,4 +1,6 @@
 import type { FormEvent, ReactNode } from 'react'
+import { motion, useReducedMotion } from 'motion/react'
+import { ChevronDown } from 'lucide-react'
 import {
   LIFE_AREAS,
   areaLabel,
@@ -19,17 +21,18 @@ export function LifeOsPage({
   action?: ReactNode
   children: ReactNode
 }) {
+  const reduced = useReducedMotion()
   return (
-    <div className="view-stack lifeos-page">
+    <motion.div className="view-stack lifeos-page" initial={reduced ? false : { opacity: .97 }} animate={{ opacity: 1 }} transition={{ duration: .18, ease: [.23, 1, .32, 1] }}>
       <div className="page-intro">
         <div>
           <span className="eyebrow">{eyebrow}</span>
           <h2>{title}</h2>
         </div>
-        {action}
+        {action && <div className="lifeos-page__action">{action}</div>}
       </div>
       {children}
-    </div>
+    </motion.div>
   )
 }
 
@@ -50,6 +53,27 @@ export function LifeOsEmpty({
       {action}
     </div>
   )
+}
+
+/** Shared secondary content: native keyboard disclosure, no unmount or data loss. */
+export function LifeOsDisclosure({ title, children, className = '' }: { title: ReactNode; children: ReactNode; className?: string }) {
+  return <details className={`card lifeos-disclosure lifeos-disclosure--shared ${className}`}>
+    <summary><span>{title}</span><ChevronDown size={17} aria-hidden="true" /></summary>
+    <div className="lifeos-disclosure__body">{children}</div>
+  </details>
+}
+
+/** Real progress only; no simulated activity or decorative counters. */
+export function LifeOsProgress({ value, label, detail }: { value: number; label: string; detail?: ReactNode }) {
+  const reduced = useReducedMotion()
+  const bounded = Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0
+  return <div className="lifeos-progress">
+    <div className="lifeos-progress__head"><strong>{label}</strong><span>{Math.round(bounded)}%</span></div>
+    <div className="lifeos-progress__track" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={bounded}>
+      <motion.span initial={false} animate={{ scaleX: bounded / 100 }} transition={{ duration: reduced ? 0 : .21, ease: [.23, 1, .32, 1] }} />
+    </div>
+    {detail != null && <small className="field-hint">{detail}</small>}
+  </div>
 }
 
 export function Field({

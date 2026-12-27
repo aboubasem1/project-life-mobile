@@ -1,5 +1,5 @@
 import type { Insight } from '../../lib/lifeos'
-import { LifeOsEmpty, LifeOsPage } from './lifeosUi'
+import { LifeOsDisclosure, LifeOsEmpty, LifeOsPage } from './lifeosUi'
 
 export function InsightsView({
   insights,
@@ -27,12 +27,14 @@ export function InsightsView({
             <span className="eyebrow">{item.source === 'interpretation' ? 'Interpretation' : 'Deterministisch'} · {Math.round(item.confidence * 100)}%</span>
             <h3>{item.title}</h3>
             <p className="lifeos-body">{item.message}</p>
+            {item.suggestedAction && <p className="field-hint">Nächster Schritt: {item.suggestedAction}</p>}
+            <LifeOsDisclosure title="Datengrundlage">
             <ul className="lifeos-plain-list">
               {item.evidence.map(row => (
                 <li key={`${row.label}-${row.value}`}>{row.label}: {row.value}</li>
               ))}
             </ul>
-            {item.suggestedAction && <p className="field-hint">Nächster Schritt: {item.suggestedAction}</p>}
+            </LifeOsDisclosure>
           </section>
         ))
       )}
