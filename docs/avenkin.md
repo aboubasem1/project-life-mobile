@@ -17,3 +17,15 @@ POST /api/integrations/avenkin/mcp mit application/json. JSON-RPC über zustands
 - lifeos_agenda benötigt Leserecht. Ergebnis sind Anzahl und maximal 20 offene Tagesanker mit jeweils bis zu 180 Zeichen. Keine Kalendertermine. Zeitzone Europe/Berlin.
 
 Gleiche Schreibvorgänge innerhalb von 15 Sekunden werden pro Serverprozess zusammengefasst. Kein globaler Schutz bei mehreren Instanzen oder Neustart. Keine Zugangsdaten, Header oder Mitschnitte in Fehlerberichte aufnehmen.
+
+## Agentenaufträge (opt-in)
+
+The existing capture/agenda tokens cannot dispatch work. Enable the optional agent permission on a paired device, copy the new token and run Discover Tools again. The server exposes the three agent tools only when configured for the owner's room. Without configuration the old MCP behaviour is unchanged.
+
+Configure the existing API container through its protected environment, never in Git: AVENKIN_AGENT_ROOM_ID (exact owner room), AVENKIN_PAPERCLIP_URL (existing private HTTPS origin), AVENKIN_PAPERCLIP_TOKEN (company issue read/write and agent read only), AVENKIN_PAPERCLIP_COMPANY_ID, AVENKIN_OPENCODE_AGENT_ID and/or AVENKIN_HERMES_AGENT_ID. Only an enabled existing agent is accepted. Verify network access from the API container and installed Paperclip API compatibility. Keep agent budgets and production approvals in force; no new services are required.
+
+Example: “Beauftrage OpenCode, eine kleine nicht-private UI-Verbesserung auf einem separaten Branch vorzubereiten. Frage mich vorher nach Bestätigung.” Then “Welche Sprachaufträge habe ich?” and “Wie ist der Status von [Auftrags-ID]?” No merge, production deployment, secret changes or private context. Dispatch acknowledgement is not proof of completed work.
+
+Only the job identifier, target, fingerprint, dispatch state and remote issue ID are stored in LifeOS; the confirmed brief is sent to Paperclip. The new scope is explicitly requested, expires with the existing seven-day token lifetime, and the server room setting acts as a kill switch. Five new jobs per rolling 24-hour window. Identical brief/target/day requests are coalesced with a durable reservation. If a timeout occurs after submission, the job is marked uncertain (or submitting if the process crashes); never automatically repeat it. Check the matching LifeOS Voice ID in Paperclip manually before proceeding.
+
+Before release: confirm scope isolation, CI and a bounded live test on a non-production branch with the existing agent. Status is read-only and currently structural; detailed results remain in Paperclip. Physical glasses test remains separate.

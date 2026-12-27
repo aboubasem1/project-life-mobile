@@ -11,6 +11,12 @@ vi.mock('./sync-store.js', () => ({
 }))
 vi.mock('./sync-core.js', () => ({ SyncHttpError: Error }))
 
+vi.mock('./avenkin-agent.js', () => ({
+  agentTools: [{ name: 'lifeos_agent_submit', inputSchema: { properties: { target: {}, brief: {}, confirmed: {} } } }],
+  agentAccessConfigured: () => true,
+  callAgentTool: async () => ({ dispatch_state: 'submitted' }),
+}))
+
 const room: SyncRoom = {
   roomId: randomUUID(), deviceTokens: [randomUUID()], snapshot: null,
   pairCode: null, pairCodeExpiresAt: null, createdAt: '', updatedAt: '',
@@ -59,4 +65,19 @@ it('stores notes and tasks, deduplicates retries and reads only open titles', as
   entry.anchorsDone.push(true)
   const response = await send(token, 'tools/call', { name: 'lifeos_agenda', arguments: { day: 'tomorrow' } })
   assert.deepEqual(JSON.parse((await response.json()).result.content[0].text), { date: tomorrow, total: 1, tasks: ['CoolPod testen'] })
+})
+
+it('requires a separately signed agent scope and preserves optional agenda permission', async () => {
+  const ordinary = await makeAvenkinToken(room.roomId, room.deviceTokens[0], true)
+  const agent = await makeAvenkinToken(room.roomId, room.deviceTokens[0], false, undefined, true)
+  const combined = await makeAvenkinToken(room.roomId, room.deviceTokens[0], true, undefined, true)
+  const names = async (token: string) => (await (await send(token, 'tools/list')).json()).result.tools.map((tool: {name: string}) => tool.name)
+  assert.equal((await names(ordinary)).includes('lifeos_agent_submit'), false)
+  assert.equal((await names(agent)).includes('lifeos_agent_submit'), true)
+  assert.equal((await names(agent)).includes('lifeos_agenda'), false)
+  assert.equal((await names(combined)).includes('lifeos_agenda'), true)
+  const params = { name: 'lifeos_agent_submit', arguments: { target: 'opencode', brief: 'Test', confirmed: true } }
+  assert.equal((await (await send(ordinary, 'tools/call', params)).json()).error.code, -32602)
+  assert.equal((await send(ordinary.replace('.agenda.', '.agent-agenda.'), 'ping')).status, 401)
+  assert.equal(JSON.parse((await (await send(agent, 'tools/call', params)).json()).result.content[0].text).dispatch_state, 'submitted')
 })
