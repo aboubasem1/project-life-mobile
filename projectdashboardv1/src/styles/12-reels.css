@@ -8,7 +8,6 @@
 
 .reel-import__header,
 .reel-import__actions,
-.reel-import__stats,
 .reel-review-detail__meta,
 .reel-review-actions {
   display: flex;
@@ -29,7 +28,6 @@
 }
 
 .reel-import__steps span,
-.reel-import__stats span,
 .reel-review-detail__meta span {
   padding: 9px 11px;
   border: 1px solid var(--border);
@@ -294,14 +292,6 @@
   font-size: 12px;
 }
 
-.lifeos-file-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.lifeos-file-name,
 .lifeos-preview {
   max-width: 100%;
   border-radius: 12px;
@@ -452,4 +442,3 @@
 .life-area-review {
   margin: 12px 0 16px;
 }
-

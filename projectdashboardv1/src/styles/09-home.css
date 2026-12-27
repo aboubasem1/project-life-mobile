@@ -1,4 +1,3 @@
-
 .heute-head {
   display: grid;
   gap: 6px;
@@ -443,29 +442,6 @@
   box-shadow: none;
 }
 
-.now-row__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.task-chip {
-  display: inline-flex;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--surface-soft);
-  font-size: 10px;
-  font-style: normal;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.task-chip--urgency {
-  background: color-mix(in srgb, var(--warning) 16%, transparent);
-}
-
 .overview-week {
   display: grid;
   gap: 8px;
@@ -508,26 +484,6 @@
 .month-cell.is-outside { opacity: 0.35; }
 .month-cell.is-today { box-shadow: inset 0 0 0 1px var(--text); }
 .month-cell.has-entry { background: var(--accent-soft); }
-
-.protocol-toggle {
-  display: flex;
-  width: 100%;
-  min-height: 48px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.protocol-toggle span:first-child {
-  display: grid;
-  gap: 2px;
-}
 
 .morning-gate__script {
   margin: 0;
@@ -645,15 +601,6 @@
     font-size: clamp(30px, 2.6vw, 40px);
   }
 
-  .morning-gate__card .energy-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .morning-gate__card .energy-option {
-    grid-template-columns: 16px 1fr;
-    min-height: 108px;
-  }
-
   .morning-gate__meds {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -736,4 +683,3 @@
     gap: 8px;
   }
 }
-

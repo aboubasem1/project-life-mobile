@@ -55,11 +55,6 @@
   color: var(--mg-ink);
 }
 
-.evening-gate .morning-gate__chip.is-on {
-  background: var(--mg-ice);
-  color: #101519;
-}
-
 .evening-gate .morning-gate__med.is-taken {
   color: #101519;
 }
@@ -403,15 +398,6 @@
     max-height: 94dvh;
     padding: 22px 17px calc(18px + env(safe-area-inset-bottom));
     border-radius: 26px 26px 0 0;
-  }
-
-  .capture-modal-actions {
-    align-items: stretch;
-    flex-direction: column-reverse;
-  }
-
-  .capture-modal-actions button {
-    width: 100%;
   }
 }
 

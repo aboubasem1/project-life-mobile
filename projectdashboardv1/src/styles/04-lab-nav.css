@@ -94,11 +94,6 @@ button.status-chip.status-chip--good {
   color: var(--warning);
 }
 
-.status-chip--bad {
-  background: color-mix(in srgb, var(--danger) 16%, transparent);
-  color: var(--danger);
-}
-
 .project-tab.active .tab-count {
   background: rgba(255, 255, 255, 0.24);
 }
@@ -727,29 +722,4 @@ button.status-chip.status-chip--good {
   .lab-data-mobile {
     display: none !important;
   }
-}
-
-.dashboard-plus-tabbar {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.dashboard-plus-tab {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 12px 4px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: 10px;
-  font-weight: 600;
-  text-align: center;
-  touch-action: manipulation;
-  transition: border-color 150ms ease, background 150ms ease, color 150ms ease, transform 150ms ease;
 }

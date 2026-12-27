@@ -1,75 +1,5 @@
 /* ---------- Quick note widget ---------- */
 
-.quick-note-card {
-  position: relative;
-  grid-column: span 12;
-  background:
-    linear-gradient(160deg, color-mix(in srgb, var(--accent-soft) 68%, var(--surface)) 0%, var(--surface) 78%);
-}
-
-.quick-note-card__pin {
-  position: absolute;
-  top: -7px;
-  left: 50%;
-  width: 14px;
-  height: 14px;
-  border: 3px solid var(--surface-solid);
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 4px 10px rgba(27, 28, 27, 0.22);
-  transform: translateX(-50%);
-}
-
-.quick-note-card__input {
-  width: 100%;
-  min-height: 84px;
-  padding: 12px 14px;
-  border: 1px dashed color-mix(in srgb, var(--accent) 34%, var(--border-strong));
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--surface-solid) 74%, transparent);
-  color: var(--text);
-  font: inherit;
-  font-size: 14px;
-  line-height: 1.55;
-  resize: vertical;
-}
-
-.quick-note-card__input:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--accent) 36%, transparent);
-  outline-offset: 1px;
-}
-
-.quick-note-card__foot {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 8px;
-  color: var(--text-muted);
-  font-size: 10px;
-}
-
-.quick-note-card__actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.quick-note-card__hint {
-  opacity: 0.75;
-}
-
-.quick-note-card.is-highlighted {
-  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  outline-offset: 2px;
-  animation: quick-note-pulse 1.2s ease;
-}
-
-@keyframes quick-note-pulse {
-  0% { transform: scale(1); }
-  40% { transform: scale(1.01); }
-  100% { transform: scale(1); }
-}
-
 .shortcut-recipe-list {
   display: grid;
   gap: 10px;
@@ -242,80 +172,7 @@
   .mobile-nav__item:active {
     transform: scale(0.94);
   }
-  .quick-note-card { grid-column: 1; }
   .splash-screen__orbs { filter: blur(34px); }
-}
-
-.day-shield {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface);
-}
-
-.day-shield p {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--text-soft);
-}
-
-.day-shield.is-on {
-  border-color: color-mix(in srgb, var(--sage) 45%, var(--border));
-  background: color-mix(in srgb, var(--sage) 10%, var(--surface));
-}
-
-.habit-kind__chip,
-.habit-kind__step {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-soft);
-  color: inherit;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.habit-kind__amount,
-.habit-kind__timer,
-.habit-kind__steps {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.habit-kind__amount span,
-.habit-kind__timer strong {
-  min-width: 4.5ch;
-  font-size: 12px;
-  font-weight: 650;
-  text-align: center;
-}
-
-.habit-kind__steps {
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-.habit-kind__steps ul {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.habit-kind__step.is-on {
-  background: color-mix(in srgb, var(--sage) 16%, var(--surface));
 }
 
 .habit-detail-sheet {
@@ -703,4 +560,3 @@
   grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.4fr);
   gap: 16px;
 }
-
