@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { makeAvenkinToken } from '../projectdashboardv1/src/lib/avenkin.js'
 import { handleAvenkin } from './avenkin.js'
 import type { SyncRoom } from './sync-store.js'
+import { inboxCaptures, normalizeLifeOsState } from '../projectdashboardv1/src/lib/lifeos/store.js'
 
 vi.mock('./sync-store.js', () => ({
   getRoom: async (id: string) => id === room.roomId ? room : null,
@@ -41,7 +42,7 @@ it('limits access by room, scope, origin and expiry', async () => {
   const handshake = await send(token, 'initialize', { protocolVersion: '2024-11-05' }, 0)
   assert.equal((await handshake.json()).result.protocolVersion, '2024-11-05')
   assert.equal((await send(token, 'notifications/initialized', {}, null)).status, 202)
-  assert.equal((await (await send(token, 'tools/list')).json()).result.tools.length, 2)
+  assert.equal((await (await send(token, 'tools/list')).json()).result.tools.length, 3)
   for (const params of [
     { name: 'lifeos_agenda' },
     { name: 'lifeos_task', arguments: { day: '2026-02-30', title: 'X' } },
@@ -82,4 +83,21 @@ it('requires a separately signed agent scope and preserves optional agenda permi
   assert.equal((await (await send(ordinary, 'tools/call', params)).json()).error.code, -32602)
   assert.equal((await send(ordinary.replace('.agenda.', '.agent-agenda.'), 'ping')).status, 401)
   assert.equal(JSON.parse((await (await send(agent, 'tools/call', params)).json()).result.content[0].text).dispatch_state, 'submitted')
+})
+
+it('puts notes into the inbox and keeps everything else', async () => {
+  const token = await makeAvenkinToken(room.roomId, room.deviceTokens[0], false)
+  const before = structuredClone((room as SyncRoom).snapshot)
+  const save = { name: 'lifeos_inbox', arguments: { text: 'Brillentest' } }
+  const answers = await Promise.all([send(token, 'tools/call', save), send(token, 'tools/call', save)])
+  assert.equal((await answers[0].json()).result.content[0].text, 'Im Eingang gespeichert')
+  await send(token, 'tools/call', { name: 'lifeos_inbox', arguments: { text: 'Zweite Idee' } })
+  const after = (room as SyncRoom).snapshot
+  const captures = inboxCaptures(normalizeLifeOsState(after?.lifeOs))
+  assert.deepEqual(captures.map(item => item.title).sort(), ['Brillentest', 'Zweite Idee'])
+  assert.equal(captures[0].source, 'Avenkin')
+  assert.equal(captures[0].lifeArea, undefined)
+  assert.deepEqual(after?.entries, before?.entries)
+  assert.deepEqual(after?.quickNote, before?.quickNote)
+  assert.equal(after?.revision, (before?.revision ?? 0) + 2)
 })

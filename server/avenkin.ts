@@ -1,14 +1,18 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { accessLifetime, makeAvenkinToken } from '../projectdashboardv1/src/lib/avenkin.js'
-import { getRoom } from './sync-store.js'
+import { getRoom, saveRoom } from './sync-store.js'
 import { applyInboundHook } from './hook-core.js'
+import { createCapture } from '../projectdashboardv1/src/lib/lifeos/domain.js'
+import { normalizeLifeOsState } from '../projectdashboardv1/src/lib/lifeos/store.js'
 import { agentTools, agentToolsFor, callAgentTool } from './avenkin-agent.js'
 
 export const mcpVersions = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
 const serverInfo = { name: 'lifeos-avenkin', version: '1.0.0' }
 const day = { type: 'string', description: 'today or tomorrow in Europe/Berlin, or YYYY-MM-DD' }
 const tools = [
-  { name: 'lifeos_note', description: 'Save a dictated note or confirmed scene description to the journal. Only on explicit request.',
+  { name: 'lifeos_inbox', description: 'Save a note, idea or confirmed scene description to the LifeOS inbox (Eingang), where the owner sorts it later. Use this by default for "Notiz", "Idee" and "Merk dir". Short texts are complete, do not ask for more. Only on explicit request.',
+    inputSchema: { type: 'object', properties: { text: { type: 'string', maxLength: 550 } }, required: ['text'], additionalProperties: false } },
+  { name: 'lifeos_note', description: 'Add a line to today\'s diary. Only when the owner says "Journal" or "Tagebuch", otherwise use lifeos_inbox.',
     inputSchema: { type: 'object', properties: { text: { type: 'string', maxLength: 550 } }, required: ['text'], additionalProperties: false } },
   { name: 'lifeos_task', description: 'Add a day task on explicit request. Default today.',
     inputSchema: { type: 'object', properties: { title: { type: 'string', maxLength: 180 }, day }, required: ['title'], additionalProperties: false } },
@@ -63,6 +67,17 @@ async function write(roomId: string, key: string, action: () => Promise<string>)
   try { return await next } finally { if (pending.get(roomId) === next) pending.delete(roomId) }
 }
 
+async function addToInbox(roomId: string, text: string) {
+  const room = await getRoom(roomId)
+  if (!room) throw new Error('Room not found')
+  const lifeOs = normalizeLifeOsState(room.snapshot?.lifeOs)
+  lifeOs.captures = [createCapture({ raw: text, source: 'Avenkin' }), ...lifeOs.captures]
+  const updatedAt = new Date().toISOString()
+  room.snapshot = { ...room.snapshot, entries: room.snapshot?.entries ?? [], revision: (room.snapshot?.revision ?? 0) + 1, updatedAt, lifeOs }
+  room.updatedAt = updatedAt
+  await saveRoom(room)
+}
+
 export async function handleAvenkin(request: Request): Promise<Response> {
   const headers = { 'Cache-Control': 'no-store' }
   const url = new URL(request.url)
@@ -89,7 +104,7 @@ export async function handleAvenkin(request: Request): Promise<Response> {
     const ok = (result: object) => Response.json({ jsonrpc: '2.0', id, result }, { headers })
     const reply = (text: string) => ok({ content: [{ type: 'text', text }] })
     const params = object(rpc.params) ? rpc.params : {}
-    const available = [...(auth.read ? tools : tools.slice(0, 2)), ...(auth.agent ? agentToolsFor(auth.room.roomId) : [])]
+    const available = [...tools.filter(item => auth.read || item.name !== 'lifeos_agenda'), ...(auth.agent ? agentToolsFor(auth.room.roomId) : [])]
     switch (rpc.method) {
       case 'initialize':
         return ok({ protocolVersion: mcpVersions.find(v => v === params.protocolVersion) ?? mcpVersions[0], capabilities: { tools: {} }, serverInfo })
@@ -114,13 +129,18 @@ export async function handleAvenkin(request: Request): Promise<Response> {
       const open = titles.filter((t, i) => typeof t === 'string' && t.trim() && !done[i])
       return reply(JSON.stringify({ date, total: open.length, tasks: open.slice(0, 20).map(t => t.slice(0, 180)) }))
     }
-    const note = tool.name === 'lifeos_note'
+    const inbox = tool.name === 'lifeos_inbox'
+    const note = inbox || tool.name === 'lifeos_note'
     const value = note ? args.text : args.title
     if (typeof value !== 'string' || !value.trim() || value.length > (note ? 550 : 180) || value.includes('\0')) return error(-32602, 'Invalid text')
     const roomId = room.roomId
     const payload = note ? { type: 'note' as const, text: value.trim() } : { type: 'task' as const, title: value.trim() }
-    const key = createHash('sha256').update(JSON.stringify([roomId, date, payload])).digest('hex')
+    const key = createHash('sha256').update(JSON.stringify([roomId, date, inbox, payload])).digest('hex')
     return reply(await write(roomId, key, async () => {
+      if (inbox) {
+        await addToInbox(roomId, value.trim())
+        return 'Im Eingang gespeichert'
+      }
       await applyInboundHook({ roomId, deviceToken, date, ...payload })
       return (note ? 'Notiz gespeichert am ' : 'Aufgabe gespeichert für ') + date
     }))
