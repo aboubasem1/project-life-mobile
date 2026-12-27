@@ -1,4 +1,4 @@
-import { gateTool, runGate } from './avenkin-gate.js'
+import { gateTool, gateConversation } from './avenkin-gate.js'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { accessLifetime, makeAvenkinToken } from '../projectdashboardv1/src/lib/avenkin.js'
 import { getRoom, saveRoom } from './sync-store.js'
@@ -131,7 +131,7 @@ export async function handleAvenkin(request: Request): Promise<Response> {
       return reply(await write(roomId, null, async () => {
         const current = await getRoom(roomId)
         if (!current?.snapshot || !current.deviceTokens.includes(deviceToken)) return 'Bitte zuerst LifeOS synchronisieren.'
-        const result = runGate(current.snapshot, date, args)
+        const result = gateConversation(current.snapshot, date, args)
         if (result.snapshot) {
           if (result.memo) {
             const lifeOs = normalizeLifeOsState(result.snapshot.lifeOs)

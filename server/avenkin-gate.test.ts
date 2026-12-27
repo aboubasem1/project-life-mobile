@@ -1,6 +1,6 @@
 import { it } from 'vitest'
 import assert from 'node:assert/strict'
-import { runGate } from './avenkin-gate.js'
+import { runGate, gateConversation } from './avenkin-gate.js'
 import { DEFAULT_MORNING_RITUAL, MORNING_RITUAL_STEP_IDS } from '../projectdashboardv1/src/lib/morningGate.js'
 import type { SyncSnapshot } from './sync-store.js'
 
@@ -58,4 +58,38 @@ it('does not infer medication or close the day on generic completion', () => {
       assert.equal(runGate(snapshot, date, { gate, cursor, answer }).snapshot, undefined)
     }
   }
+})
+
+it('previews without writing, repeats locally and commits one block atomically', () => {
+  const snapshot = { revision: 5, entries: [], updatedAt: '' }
+  const talk = (args: object) => gateConversation(snapshot, '2026-12-28', { gate: 'evening', ...args })
+  const plan = talk({})
+  const questions = (plan.status as { questions: { cursor: string; choices: string[] }[] }).questions
+  assert.ok(questions.length > 10)
+  assert.equal(plan.snapshot, undefined)
+  for (const answer of ['Wie bitte?', 'Kannst du die Frage nochmal wiederholen?', 'Was meinst du damit?']) {
+    assert.deepEqual(talk({ cursor: questions[0].cursor, answer }), plan)
+  }
+  const answers = questions.map(q => ({ cursor: q.cursor, answer: q.choices[0] ?? 'memo:Test' }))
+  assert.equal(talk({ answers: [...answers.slice(0, 3), answers[0]] }).snapshot, undefined)
+  assert.equal(talk({ answers: [answers[0], { ...answers[1], answer: 'nochmal' }] }).snapshot, undefined)
+  const result = talk({ answers })
+  assert.equal(result.snapshot?.revision, 6)
+  assert.equal(result.memo, 'Test')
+  assert.equal((result.status as { complete: boolean }).complete, true)
+  assert.deepEqual(snapshot, { revision: 5, entries: [], updatedAt: '' })
+})
+
+it('accepts a partial morning block and returns only remaining questions', () => {
+  const snapshot = { revision: 1, entries: [], updatedAt: '' }
+  const date = '2026-12-28'
+  const gate = 'morning'
+  const plan = gateConversation(snapshot, date, { gate })
+  const questions = (plan.status as { questions: { cursor: string }[] }).questions
+  const answers = ['Gut', 'Okay', '7,5', 'nein', '65'].map((answer, i) => ({ cursor: questions[i].cursor, answer }))
+  const result = gateConversation(snapshot, date, { gate, answers })
+  assert.ok(result.snapshot)
+  assert.equal((result.snapshot.entries[0] as { weightKg: number }).weightKg, 65)
+  assert.equal((result.status as { cursor: string }).cursor, questions[5].cursor)
+  assert.equal(gateConversation(result.snapshot, date, { gate, answers }).snapshot, undefined)
 })
