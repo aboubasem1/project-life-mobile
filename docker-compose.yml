@@ -123,6 +123,7 @@ services:
       - internal
       - chatgpt
       - hf-local
+      - agents
     volumes:
       - object_data:/data/object-storage
       - ${LIFEOS_INFRA_METRICS_DIR:-./.infra-metrics}:/data/infra-metrics:ro
@@ -248,6 +249,10 @@ volumes:
 
 networks:
   hf-local:
+    internal: true
+  # Only the API and the separate Paperclip instance, see docs/avenkin.md.
+  agents:
+    name: lifeos-agents
     internal: true
   internal:
     driver: bridge

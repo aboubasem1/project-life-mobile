@@ -1,0 +1,13 @@
+# Extra Compose file for the separate Paperclip instance, see docs/avenkin.md.
+# The network is created by the LifeOS deployment, so deploy LifeOS first.
+services:
+  paperclip:
+    environment:
+      # Set PAPERCLIP_ALLOWED_HOSTNAMES in pilot.env to the names allowed so far, or the private access stops working.
+      PAPERCLIP_ALLOWED_HOSTNAMES: ${PAPERCLIP_ALLOWED_HOSTNAMES:?set the current names first},paperclip
+    networks:
+      - default
+      - lifeos-agents
+networks:
+  lifeos-agents:
+    external: true

@@ -25,7 +25,9 @@ function config(roomId: string): Config | undefined {
   if (!raw || !token || !validId(company) || (!validId(opencode) && !validId(hermes))) return
   try {
     const url = new URL(raw)
-    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/') return
+    // Plain HTTP only inside the private container network shared with Paperclip.
+    const internal = url.origin === 'http://paperclip:3100'
+    if ((url.protocol !== 'https:' && !internal) || url.username || url.password || url.search || url.hash || url.pathname !== '/') return
     return { base: url.origin, token, company, agents: { opencode: validId(opencode) ? opencode : undefined, hermes: validId(hermes) ? hermes : undefined } }
   } catch { return }
 }
@@ -35,10 +37,14 @@ function obj(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v)
 }
 
+// Paperclip refused the request, so nothing was created. Everything else stays uncertain.
+class Refused extends Error {}
+
 async function paperclip(c: Config, path: string, body?: object): Promise<unknown> {
   const res = await fetch(c.base + path, { method: body ? 'POST' : 'GET', redirect: 'error',
     headers: { Authorization: 'Bearer ' + c.token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(12000) })
+  if ([400, 401, 403, 404, 422].includes(res.status)) throw new Refused('Paperclip refused')
   if (!res.ok || !res.body) throw new Error('Paperclip unavailable')
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
@@ -112,7 +118,11 @@ export async function callAgentTool(roomId: string, tool: string, args: Record<s
     if (!obj(issue) || !validId(issue.id)) throw new Error('Unknown issue result')
     await databaseQuery("UPDATE lifeos_avenkin_agent_jobs SET dispatch_state='submitted', issue_id=$1 WHERE id=$2 AND room_id=$3", [issue.id, job.id, roomId])
     return publicJob({ ...job, dispatch_state: 'submitted' })
-  } catch {
+  } catch (error) {
+    if (error instanceof Refused) {
+      await databaseQuery("DELETE FROM lifeos_avenkin_agent_jobs WHERE id=$1 AND room_id=$2 AND dispatch_state='submitting'", [job.id, roomId])
+      return { error: 'Paperclip hat den Auftrag abgelehnt. Kein Auftrag gesendet.' }
+    }
     await databaseQuery("UPDATE lifeos_avenkin_agent_jobs SET dispatch_state='uncertain' WHERE id=$1 AND room_id=$2", [job.id, roomId])
     return { ...publicJob({ ...job, dispatch_state: 'uncertain' }), notice: 'Nicht wiederholen. Auftrag zuerst in Paperclip prüfen.' }
   }

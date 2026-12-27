@@ -59,7 +59,7 @@ jobs:
       - name: Test YO routing and privacy with disposable Postgres
         env:
           JO_TEST_DATABASE_URL: postgresql://lifeos_test:local_ci_only@127.0.0.1:5432/lifeos_test
-        run: npm test -- ../server/jo-chat.test.ts
+        run: npm test -- ../server/jo-chat.test.ts ../server/avenkin-agent-db.test.ts
       - run: npm run build
       - name: Test offline document import at mobile widths
         working-directory: .
