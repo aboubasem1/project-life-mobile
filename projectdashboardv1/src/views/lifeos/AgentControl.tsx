@@ -4,6 +4,7 @@ import { buildDelegateCommand, OPENCODE_RULES, OPENCODE_RUNS_URL, slugifyRequest
 import { loadAgents, type Agent, type Proposal } from '../../lib/agents'
 import { loadSyncCredentials } from '../../lib/deviceSync'
 import { navigateHash } from '../../lib/routing'
+import { LifeOsDisclosure } from './lifeosUi'
 
 /** Direct steering of the existing agents: OpenCode-Go briefs and the Paperclip memory access. */
 export function AgentControl() {
@@ -44,15 +45,18 @@ export function AgentControl() {
         <p className="field-hint">Gibt einen kleinen Auftrag an die bestehende OpenCode-Infrastruktur weiter: Der Lauf startet über GitHub Actions, arbeitet auf einer Wegwerf-Maschine und stellt einen Branch zum Prüfen bereit. Nichts geht automatisch live.</p>
         <label className="text-field"><span>Aufgabe (Kurzbeschreibung für den Brief)</span>
           <textarea rows={4} maxLength={4000} value={task} placeholder="Zum Beispiel: Verschiebe X aus App.tsx in eine eigene Komponente."
-            onChange={event => setTask(event.target.value)} onBlur={suggestName} />
+            onChange={event => setTask(event.target.value)} onBlur={() => { if (!name.trim()) suggestName() }} />
         </label>
         <label className="text-field"><span>Kurzname für den Lauf</span>
           <input value={name} onChange={event => setName(event.target.value)} placeholder="z. B. move-x-1226" autoCapitalize="off" autoComplete="off" spellCheck={false} maxLength={64} />
         </label>
-        <label className="lifeos-check-row">
-          <input type="checkbox" checked={strong} onChange={event => setStrong(event.target.checked)} />
-          <span>Stärkeres Modell (mehr Venice-Kosten)</span>
-        </label>
+        <LifeOsDisclosure title="Modell & Ausführungsregeln">
+          <label className="lifeos-check-row">
+            <input type="checkbox" checked={strong} onChange={event => setStrong(event.target.checked)} />
+            <span>Stärkeres Modell (mehr Venice-Kosten)</span>
+          </label>
+          <ul className="agent-control__rules">{OPENCODE_RULES.map(rule => <li key={rule}>{rule}</li>)}</ul>
+        </LifeOsDisclosure>
         <div className="lifeos-actions">
           <button type="button" className="secondary-button" disabled={!task.trim()} onClick={suggestName}>Namen vorschlagen</button>
           <button type="button" className="primary-button" disabled={!nameValid || !task.trim()}
@@ -63,9 +67,6 @@ export function AgentControl() {
         {!nameValid && name.length > 0 && <p className="field-hint">Der Name braucht 8 bis 64 Zeichen: a-z, 0-9 und Bindestriche.</p>}
         {nameValid && task.trim() && <pre className="agent-control__code">{command}</pre>}
         {copied && <p role="status" className="field-hint">{copied}</p>}
-        <ul className="agent-control__rules">
-          {OPENCODE_RULES.map(rule => <li key={rule}>{rule}</li>)}
-        </ul>
         <a className="secondary-button" href={OPENCODE_RUNS_URL} target="_blank" rel="noopener noreferrer">
           <ExternalLink size={15} aria-hidden /> Läufe auf GitHub ansehen
         </a>

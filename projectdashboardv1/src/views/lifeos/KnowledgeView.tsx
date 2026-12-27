@@ -428,6 +428,7 @@ export function KnowledgeView({
           <button
             type="button"
             className={showFilters ? 'small-button is-active' : 'small-button'}
+            aria-expanded={showFilters} aria-controls={showFilters ? 'knowledge-filters' : undefined}
             onClick={() => setShowFilters(open => !open)}
           >
             <ListFilter size={14} /> Filter
@@ -445,11 +446,11 @@ export function KnowledgeView({
               <option value="title">Titel</option>
             </select>
           </label>
-          <span className="knowledge-library__count">{filtered.length} {filtered.length === 1 ? 'Eintrag' : 'Einträge'}</span>
+          <span className="knowledge-library__count" aria-live="polite">{filtered.length} {filtered.length === 1 ? 'Eintrag' : 'Einträge'}</span>
         </div>
 
         {showFilters && (
-          <div className="knowledge-library__filters">
+          <div className="knowledge-library__filters" id="knowledge-filters">
             <label className="text-field">
               <span>Thema</span>
               <select aria-label="Thema" value={topic} onChange={event => setTopic(event.target.value)}>
@@ -481,6 +482,7 @@ export function KnowledgeView({
                 {LIFE_AREAS.map(area => <option key={area.key} value={area.key}>{area.name}</option>)}
               </select>
             </label>
+            {(topic || sourceFilter !== 'all' || typeFilter !== 'all' || areaFilter) && <button type="button" className="secondary-button" onClick={() => { setTopic(''); setSourceFilter('all'); setTypeFilter('all'); setAreaFilter('') }}>Filter zurücksetzen</button>}
           </div>
         )}
 
