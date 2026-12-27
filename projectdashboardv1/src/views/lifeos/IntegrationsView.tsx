@@ -229,7 +229,15 @@ function AvenkinAccess() {
           }} />
           <span>OpenCode und Hermes beauftragen und Auftragsstatus abrufen</span>
         </label>
-        <p className="field-hint">Nur bei serverseitiger Freigabe. Aufträge verbrauchen das bestehende Agentenbudget. Keine privaten Daten diktieren. Kein Merge oder Deployment per Sprache. Bereits ausgestellte Tokens behalten ihre Rechte bis zum Ablauf.</p>
+        <p className="field-hint">Nur bei serverseitiger Freigabe. Aufträge an OpenCode sind auf GitHub öffentlich und verbrauchen das bestehende Agentenbudget. Keine privaten Daten diktieren. Kein Merge oder Deployment per Sprache. Bereits ausgestellte Tokens behalten ihre Rechte bis zum Ablauf.</p>
+        <button className="secondary-button" type="button" onClick={async () => {
+          const credentials = loadSyncCredentials()
+          if (!credentials) return setStatus('Kopple zuerst dieses Gerät über Geräte-Sync.')
+          try {
+            await navigator.clipboard.writeText(credentials.roomId)
+            setStatus('Raum-ID für die Serverfreigabe kopiert.')
+          } catch { setStatus('Kopieren fehlgeschlagen. Prüfe HTTPS und die Zwischenablage.') }
+        }}>Raum-ID kopieren</button>
       </LifeOsDisclosure>
       <p className="field-hint">In Avenkin unter „Authorization“ als Header-Wert einfügen. „Bearer“ ist enthalten. Danach „Discover Tools“ wählen. Bereits kopierte Tokens bleiben bis zum Ablauf gültig.</p>
       <div className="lifeos-actions">

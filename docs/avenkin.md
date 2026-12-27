@@ -20,12 +20,27 @@ Gleiche Schreibvorgänge innerhalb von 15 Sekunden werden pro Serverprozess zusa
 
 ## Agentenaufträge (opt-in)
 
-The existing capture/agenda tokens cannot dispatch work. Enable the optional agent permission on a paired device, copy the new token and run Discover Tools again. The server exposes the three agent tools only when configured for the owner's room. Without configuration the old MCP behaviour is unchanged.
+Per Sprache Aufträge an OpenCode und Hermes geben und den Stand abfragen. Kein Merge, kein Deployment, keine Schlüssel.
 
-Configure the existing API container through its protected environment, never in Git: AVENKIN_AGENT_ROOM_ID (exact owner room), AVENKIN_PAPERCLIP_URL (existing private HTTPS origin), AVENKIN_PAPERCLIP_TOKEN (company issue read/write and agent read only), AVENKIN_PAPERCLIP_COMPANY_ID, AVENKIN_OPENCODE_AGENT_ID and/or AVENKIN_HERMES_AGENT_ID. Only an enabled existing agent is accepted. Verify network access from the API container and installed Paperclip API compatibility. Keep agent budgets and production approvals in force; no new services are required.
+### Einschalten
 
-Example: “Beauftrage OpenCode, eine kleine nicht-private UI-Verbesserung auf einem separaten Branch vorzubereiten. Frage mich vorher nach Bestätigung.” Then “Welche Sprachaufträge habe ich?” and “Wie ist der Status von [Auftrags-ID]?” No merge, production deployment, secret changes or private context. Dispatch acknowledgement is not proof of completed work.
+1. In LifeOS unter Integrationen → Ray-Ban Meta · Avenkin → „Agenten per Sprache“ die Raum-ID kopieren und als GitHub-Secret `AVENKIN_AGENT_ROOM_ID` speichern. Das nächste Deployment überträgt sie auf den Server. `GITHUB_ADMIN_TOKEN` muss ebenfalls gesetzt sein (Actions lesen und schreiben für dieses Repository).
+2. Das Agentenrecht ankreuzen, neuen Header-Wert kopieren, in Avenkin ersetzen und „Discover Tools“ wählen. Alte Tokens können keine Aufträge geben.
 
-Only the job identifier, target, fingerprint, dispatch state and remote issue ID are stored in LifeOS; the confirmed brief is sent to Paperclip. The new scope is explicitly requested, expires with the existing seven-day token lifetime, and the server room setting acts as a kill switch. Five new jobs per rolling 24-hour window. Identical brief/target/day requests are coalesced with a durable reservation. If a timeout occurs after submission, the job is marked uncertain (or submitting if the process crashes); never automatically repeat it. Check the matching LifeOS Voice ID in Paperclip manually before proceeding.
+Ausschalten: Wert in der geschützten Serverumgebung leeren und die API neu starten. Das Löschen des GitHub-Secrets allein reicht nicht, weil ein Deployment fehlende Werte unverändert lässt.
 
-Before release: confirm scope isolation, CI and a bounded live test on a non-production branch with the existing agent. Status is read-only and currently structural; detailed results remain in Paperclip. Physical glasses test remains separate.
+### Werkzeuge
+
+- `lifeos_agent_submit`: Ziel, Auftrag bis 2.000 Zeichen und Bestätigung. Höchstens fünf neue Aufträge in 24 Stunden. Gleicher Auftrag am selben Tag wird nicht doppelt gestartet.
+- `lifeos_agent_list`: die letzten zehn Aufträge mit Name und aktuellem Stand, für „Was gibt's Neues?“.
+- `lifeos_agent_status`: ein einzelner Auftrag über seine ID.
+
+### Weg für OpenCode
+
+Ohne eigenen Paperclip-Agenten startet der Auftrag den vorhandenen Ablauf `ai-change.yml`: OpenCode ändert nur `projectdashboardv1/`, Typen, Tests und Build werden geprüft, danach entsteht ein Pull Request. `ready_for_review` heißt geprüft und bereit, nicht live. **Auftrag, Name und Ergebnis sind auf GitHub öffentlich.**
+
+### Weg über Paperclip (Hermes, optional OpenCode)
+
+Zusätzlich nötig: `AVENKIN_PAPERCLIP_URL` (private HTTPS-Adresse), `AVENKIN_PAPERCLIP_TOKEN`, `AVENKIN_PAPERCLIP_COMPANY_ID` und die Agenten-ID. Ist `AVENKIN_OPENCODE_AGENT_ID` gesetzt, hat Paperclip Vorrang. Nur aktive Agenten bekommen Arbeit. **Offen:** Paperclip hört nur auf dem Host selbst, der API-Container erreicht es nicht. Dafür fehlt noch ein eigenes Netz zwischen beiden Diensten.
+
+Gespeichert werden Auftrags-ID, Ziel, Prüfsumme, Versandstand und die externe Kennung. Bei OpenCode enthält sie die ersten Wörter des Auftrags. Bricht der Versand ab, gilt der Auftrag als `uncertain` und wird nie automatisch wiederholt.

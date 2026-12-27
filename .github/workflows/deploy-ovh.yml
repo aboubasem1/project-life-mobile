@@ -136,6 +136,12 @@ jobs:
       VITE_JEV_ENABLED: ${{ vars.VITE_JEV_ENABLED }}
       VITE_JEV_AUTO_ACTIONS_ENABLED: ${{ vars.VITE_JEV_AUTO_ACTIONS_ENABLED }}
       GITHUB_ADMIN_TOKEN: ${{ secrets.GITHUB_ADMIN_TOKEN }}
+      AVENKIN_AGENT_ROOM_ID: ${{ secrets.AVENKIN_AGENT_ROOM_ID }}
+      AVENKIN_PAPERCLIP_URL: ${{ secrets.AVENKIN_PAPERCLIP_URL }}
+      AVENKIN_PAPERCLIP_TOKEN: ${{ secrets.AVENKIN_PAPERCLIP_TOKEN }}
+      AVENKIN_PAPERCLIP_COMPANY_ID: ${{ secrets.AVENKIN_PAPERCLIP_COMPANY_ID }}
+      AVENKIN_OPENCODE_AGENT_ID: ${{ secrets.AVENKIN_OPENCODE_AGENT_ID }}
+      AVENKIN_HERMES_AGENT_ID: ${{ secrets.AVENKIN_HERMES_AGENT_ID }}
     steps:
       - uses: actions/checkout@v4
       - name: Validate deployment configuration
@@ -236,6 +242,12 @@ jobs:
           append_optional VITE_JEV_ENABLED "${VITE_JEV_ENABLED:-true}"
           append_optional VITE_JEV_AUTO_ACTIONS_ENABLED "${VITE_JEV_AUTO_ACTIONS_ENABLED:-false}"
           append_optional GITHUB_ADMIN_TOKEN "$GITHUB_ADMIN_TOKEN"
+          append_optional AVENKIN_AGENT_ROOM_ID "$AVENKIN_AGENT_ROOM_ID"
+          append_optional AVENKIN_PAPERCLIP_URL "$AVENKIN_PAPERCLIP_URL"
+          append_optional AVENKIN_PAPERCLIP_TOKEN "$AVENKIN_PAPERCLIP_TOKEN"
+          append_optional AVENKIN_PAPERCLIP_COMPANY_ID "$AVENKIN_PAPERCLIP_COMPANY_ID"
+          append_optional AVENKIN_OPENCODE_AGENT_ID "$AVENKIN_OPENCODE_AGENT_ID"
+          append_optional AVENKIN_HERMES_AGENT_ID "$AVENKIN_HERMES_AGENT_ID"
       - name: Update protected server environment
         shell: bash
         run: |
