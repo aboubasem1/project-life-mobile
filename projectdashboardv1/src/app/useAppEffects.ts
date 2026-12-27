@@ -63,7 +63,7 @@ export function useAppEffects(app: AppState & AppDerived) {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hashFromView(view)}`)
     } else consumeAction()
     return () => window.removeEventListener('hashchange', onHash)
-  }, [])
+  }, [actionBridgeRef, setGateBypass, setLabDataSection, setLifeOsEntityId, setStudiosSection, setView])
 
   useEffect(() => {
     const media = window.matchMedia(`(max-width: ${PHONE_MAX_WIDTH_PX}px)`)
@@ -71,7 +71,7 @@ export function useAppEffects(app: AppState & AppDerived) {
     apply()
     media.addEventListener('change', apply)
     return () => media.removeEventListener('change', apply)
-  }, [])
+  }, [setRole])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -82,7 +82,7 @@ export function useAppEffects(app: AppState & AppDerived) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [setPaletteOpen])
 
   useEffect(() => {
     const upload = delayedPush(() => { void pushDeviceSync().catch(() => {}) }, 600)
@@ -193,7 +193,7 @@ export function useAppEffects(app: AppState & AppDerived) {
       window.removeEventListener(LIFE_OS_DAILY_EVENTS_EVENT, reloadEvents)
       window.removeEventListener('storage', onStorage)
     }
-  }, [today])
+  }, [today, setBodyMeasurementTick, setDailyEvents, setDashboardPlus, setDeviceSyncCreds, setRitualProgress, setSettings])
 
   useEffect(() => {
     const root = document.documentElement
@@ -226,7 +226,7 @@ export function useAppEffects(app: AppState & AppDerived) {
       }, 550)
       return () => window.clearTimeout(timer)
     }
-  }, [splashPhase, today])
+  }, [splashPhase, today, setSplashPhase])
 
   const dismissSplash = () => {
     if (splashPhase === 'visible') setSplashPhase('leaving')
@@ -237,13 +237,13 @@ export function useAppEffects(app: AppState & AppDerived) {
     setRitualProgress(loadMorningRitualProgress(today))
     setGateFinale(false)
     setReviewStep(null)
-  }, [today])
+  }, [today, setGateFinale, setGateSkipped, setReviewStep, setRitualProgress])
 
   useEffect(() => {
     if (!toast) return
     const timer = window.setTimeout(() => setToast(null), toast.actionLabel ? 6000 : 4200)
     return () => window.clearTimeout(timer)
-  }, [toast])
+  }, [toast, setToast])
 
   const showToast = (message: string, actionLabel?: string, onAction?: () => void) => {
     setToast({ message, actionLabel, onAction })
@@ -291,7 +291,7 @@ export function useAppEffects(app: AppState & AppDerived) {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [settings.medisRemindersEnabled, dashboardPlus.medications, today])
+  }, [settings.medisRemindersEnabled, dashboardPlus.medications, today, setToast])
 
   return { dismissSplash, showToast }
 }

@@ -197,7 +197,7 @@ export function revertChange(input: {
     return { ok: false, settings: input.settings, history: failed, error: failed.error }
   }
 
-  let next = cloneMergeBefore(input.settings, record)
+  const next = cloneMergeBefore(input.settings, record)
   const undoRecord: ChangeHistoryRecord = {
     id: createId('hist'),
     timestamp: nowIso(),

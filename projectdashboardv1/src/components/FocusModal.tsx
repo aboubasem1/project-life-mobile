@@ -33,7 +33,6 @@ export function FocusModal({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSecondsLeft(session.minutes * 60)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setRunning(false)
     finishedRef.current = false
     setDraftMinutes(String(session.minutes))

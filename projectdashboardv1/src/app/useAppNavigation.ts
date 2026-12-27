@@ -15,7 +15,7 @@ export function useAppNavigation(app: AppState & AppDerived & AppEffects & AppEn
   const {
     view, setView, selectedDate, setSelectedDate, setFocusOverviewOpen, settings, dashboardPlus,
     setSettingsOpen, setSearchTask, setPhoneMoreOpen, setCaptureOpen, setCapturePreset,
-    setCaptureTab, setCaptureClassifyAs, captureMode, setCaptureMode, setLifeOsEntityId, today,
+    setCaptureTab, setCaptureClassifyAs, setCaptureMode, setLifeOsEntityId, today,
   } = app
 
   const currentViewLabel = VIEW_LABELS[view] ?? 'Heute'
@@ -47,7 +47,7 @@ export function useAppNavigation(app: AppState & AppDerived & AppEffects & AppEn
   const openUniversalCapture = (options?: {
     raw?: string
     classifyAs?: CaptureTargetType
-    mode?: typeof captureMode
+    mode?: AppState['captureMode']
     tab?: 'capture' | 'ask'
   }) => {
     setCapturePreset(options?.raw ?? '')

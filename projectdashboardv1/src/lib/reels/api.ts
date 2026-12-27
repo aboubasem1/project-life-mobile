@@ -211,9 +211,8 @@ async function putFile(
     }
     request.onload = () => {
       signal?.removeEventListener('abort', onAbort)
-      request.status >= 200 && request.status < 300
-        ? resolve()
-        : reject(readXhrError(request, request.status))
+      if (request.status >= 200 && request.status < 300) resolve()
+      else reject(readXhrError(request, request.status))
     }
     request.onerror = () => {
       signal?.removeEventListener('abort', onAbort)

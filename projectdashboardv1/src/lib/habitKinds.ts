@@ -86,7 +86,7 @@ export function habitLogFor(entry: DashboardEntry, key: string): HabitLog {
 }
 
 export function isHabitComplete(entry: DashboardEntry, key: HabitKey, config: HabitKindConfig): boolean {
-  if (Boolean(entry[key])) return true
+  if (entry[key]) return true
   const log = habitLogFor(entry, key)
   switch (config.kind) {
     case 'toggle':
@@ -108,7 +108,7 @@ export function habitProgressLabel(entry: DashboardEntry, key: HabitKey, config:
   const log = habitLogFor(entry, key)
   switch (config.kind) {
     case 'toggle':
-      return Boolean(entry[key]) ? 'Erledigt' : 'Offen'
+      return entry[key] ? 'Erledigt' : 'Offen'
     case 'amount':
       return `${Math.min(config.target, log.value ?? 0)}/${config.target} ${config.unit}`.trim()
     case 'timer': {
