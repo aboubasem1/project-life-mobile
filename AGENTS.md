@@ -3,14 +3,14 @@
 Mobile-first, local-first PWA for one owner. UI texts are German, code and commits English.
 The repository and its Actions logs are **public**: no keys, private content or server details in files, commits or logs.
 
-Save tokens: search with `grep -n`, then read only those lines. Never read `App.tsx`, `launch.css` or a lock file as a whole. All documents are listed in `docs/README.md`.
+Save tokens: search with `grep -n`, then read only those lines. Never read `App.tsx` or a lock file as a whole. All documents are listed in `docs/README.md`.
 
 ## Where things are
 
 | Path | Content |
 |---|---|
-| `projectdashboardv1/src/App.tsx` | about 9,600 lines: state and main screens, see below |
-| `projectdashboardv1/src/launch.css` | about 10,000 lines, all styles. Find a class with `grep -n "^\.name"` |
+| `projectdashboardv1/src/App.tsx` | about 3,700 lines: `App` holds state, handlers and layout |
+| `projectdashboardv1/src/launch.css` | only the list of the files in `src/styles/`. Order matters, later files override earlier ones. Find a class with `grep -rn "^\.name" projectdashboardv1/src/styles` |
 | `projectdashboardv1/src/views/lifeos/` | newer screens: capture (`CaptureSheet`), chat (`JoChat`), knowledge, reels, integrations |
 | `projectdashboardv1/src/components/` | reusable parts. New components go here or into `views/`, not into `App.tsx` |
 | `projectdashboardv1/src/lib/` | logic without UI, tests next to the file. `deviceSync.ts` sync, `storage.ts` local data, `routing.ts` routes |
@@ -23,7 +23,8 @@ Save tokens: search with `grep -n`, then read only those lines. Never read `App.
 | `server/reel-*.ts`, `memory-mcp.ts`, `agent-*.ts` | reel processing, knowledge access for agents |
 | `infrastructure/scripts/`, `docker-compose.yml` | deployment and backups, see `docs/infrastructure/OPERATIONS.md` |
 
-In `App.tsx`, find a part with `grep -n "^function Name"`: `App` (state, handlers, layout), `TodayView`, `PlanView`, `CheckinView`, `ProgressView`, `DashboardPlusView`, `TaskEditor`, `QuickAddModal`, `FocusModal`, `SettingsModal`.
+Screens: `views/TodayView`, `PlanView`, `CheckinView`, `ProgressView`, `DashboardPlusView` (Lab data). Dialogs: `components/SettingsModal`, `TaskEditor`, `QuickAddModal`, `FocusModal`. Small shared parts: `components/ui.tsx`.
+Shared logic: `lib/lab/` (Lab data types and state), `lib/appSettings.ts`, `lib/appDates.ts`, `lib/habitDefs.ts`, `lib/quickAdd.ts`. Never import from `App.tsx`.
 
 ## Commands (from the repository root)
 

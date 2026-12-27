@@ -1,6 +1,6 @@
 # Handoff for a new session
 
-**Updated:** 2026-12-26. Read `AGENTS.md` first. Older handoffs are in the git history.
+**Updated:** 2026-12-27. Read `AGENTS.md` first. Older handoffs are in the git history.
 
 ## State
 
@@ -21,7 +21,7 @@ The brief is public. Write: which file and function, what to change, what must s
 OpenCode works on a throwaway GitHub machine without a GitHub token. A second machine runs types, tests and build, a third one pushes the branch `ai/chg-NAME`. Changes outside `projectdashboardv1/` are refused.
 Review the diff, take it over with `git cherry-pick -n`, then release. First real task: moving one component cost about 0.006 USD.
 
-Good for it: moving parts out of `App.tsx`, texts, small UI fixes, tests. Not for it: privacy, sign-in, sync, database, deployment.
+Good for it: moving parts out of large files, texts, small UI fixes, tests. Not for it: privacy, sign-in, sync, database, deployment.
 
 ## Release
 
@@ -38,9 +38,10 @@ infrastructure/scripts/release.sh          # last commit goes live, with backup 
 4. Pull request 71 (YO incognito) is a draft.
 5. Free models rarely answer. They are only the last resort.
 6. Optional: Codex access to LifeOS knowledge, Claude as second service in YO (needs an API key with a limit).
-7. `App.tsx` can shrink step by step with small handed-out tasks.
+7. `App()` in `App.tsx` still holds all state in about 3,300 lines. Next step: move groups of state and handlers into hooks, one per task, each with a browser check.
 8. Design check of 2026-12-26 (`.agents/skills/design-check/SKILL.md`), not fixed yet:
    - Search: no recent searches. A found task opens the inbox instead of the task (`onOpenHit` in `App.tsx`).
    - Capture: file import sits above the text field, the end only says "Gespeichert".
    - Today: three equally strong cards, navigation text only 10 px.
 9. Capture reads only heute, morgen and übermorgen as dates, no weekdays or calendar dates.
+10. From the finished migration plan, state not checked: is the Upstash bridge (`SYNC_UPSTASH_BRIDGE`) still on, and can the old Vercel app go.
