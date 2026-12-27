@@ -145,6 +145,18 @@ project)
   rm -f /tmp/orca-add.$$
   check_orca ;;
 status)
+  # Check the private HTTPS/WebSocket route without rotating phone pairing.
+  if [[ $(ts status --json 2>/dev/null | field 'd.get("BackendState")' 2>/dev/null || true) == Running ]]; then
+    echo TAILNET=running
+    if ts serve status --json 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin); assert not any((d.get("AllowFunnel") or {}).values()); assert "http://127.0.0.1:6768" in json.dumps(d)' >/dev/null 2>&1; then
+      echo PRIVATE_SERVE=ready
+      dns=$(ts status --json | field 'd["Self"]["DNSName"].rstrip(".")')
+      if [[ $dns =~ ^[a-z0-9.-]+\.ts\.net$ ]]; then
+        route=$(timeout 55 python3 "$here/check-tailnet.py" "$dns" 2>/dev/null || true)
+        if [[ $route == TAILNET_CHECK=ok* ]]; then echo WEBSOCKET=ok; else echo WEBSOCKET=failed; fi
+      else echo WEBSOCKET=invalid_dns; fi
+    else echo PRIVATE_SERVE=not_ready; fi
+  else echo TAILNET=not_running; fi
   agent() { as_orca sh -c "cd ~/projects/project-life-mobile && PATH=\"\$HOME/.local/bin:\$PATH\" $1"; }
   # Only the yes or no leaves the host, never the account.
   agent 'claude auth status --json' 2>/dev/null | field '"CLAUDE_SIGNED_IN=" + str(d.get("loggedIn")) + " VIA=" + str(d.get("authMethod"))' || true
