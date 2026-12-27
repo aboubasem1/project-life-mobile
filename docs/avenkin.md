@@ -22,10 +22,22 @@ Gleiche Schreibvorgänge innerhalb von 15 Sekunden werden pro Serverprozess zusa
 
 The existing capture/agenda tokens cannot dispatch work. Enable the optional agent permission on a paired device, copy the new token and run Discover Tools again. The server exposes the three agent tools only when configured for the owner's room. Without configuration the old MCP behaviour is unchanged.
 
-Configure the existing API container through its protected environment, never in Git: AVENKIN_AGENT_ROOM_ID (exact owner room), AVENKIN_PAPERCLIP_URL (existing private HTTPS origin), AVENKIN_PAPERCLIP_TOKEN (company issue read/write and agent read only), AVENKIN_PAPERCLIP_COMPANY_ID, AVENKIN_OPENCODE_AGENT_ID and/or AVENKIN_HERMES_AGENT_ID. Only an enabled existing agent is accepted. Verify network access from the API container and installed Paperclip API compatibility. Keep agent budgets and production approvals in force; no new services are required.
+Configure the existing API container through GitHub secrets of the same names, never in Git. The deployment passes them on: AVENKIN_AGENT_ROOM_ID (exact owner room), AVENKIN_PAPERCLIP_URL (`http://paperclip:3100` on the shared container network, or a private HTTPS origin), AVENKIN_PAPERCLIP_TOKEN (key of a separate agent, never an admin key), AVENKIN_PAPERCLIP_COMPANY_ID, AVENKIN_OPENCODE_AGENT_ID and/or AVENKIN_HERMES_AGENT_ID. Only an enabled existing agent is accepted. Verify network access from the API container and installed Paperclip API compatibility. Keep agent budgets and production approvals in force; no new services are required.
 
 Example: “Beauftrage OpenCode, eine kleine nicht-private UI-Verbesserung auf einem separaten Branch vorzubereiten. Frage mich vorher nach Bestätigung.” Then “Welche Sprachaufträge habe ich?” and “Wie ist der Status von [Auftrags-ID]?” No merge, production deployment, secret changes or private context. Dispatch acknowledgement is not proof of completed work.
 
 Only the job identifier, target, fingerprint, dispatch state and remote issue ID are stored in LifeOS; the confirmed brief is sent to Paperclip. The new scope is explicitly requested, expires with the existing seven-day token lifetime, and the server room setting acts as a kill switch. Five new jobs per rolling 24-hour window. Identical brief/target/day requests are coalesced with a durable reservation. If a timeout occurs after submission, the job is marked uncertain (or submitting if the process crashes); never automatically repeat it. Check the matching LifeOS Voice ID in Paperclip manually before proceeding.
 
 Before release: confirm scope isolation, CI and a bounded live test on a non-production branch with the existing agent. Status is read-only and currently structural; detailed results remain in Paperclip. Physical glasses test remains separate.
+
+### Switch it on
+
+1. Deploy LifeOS. This creates the container network `lifeos-agents`. The feature stays off.
+2. On the Paperclip host add `infrastructure/paperclip/lifeos-voice.yaml` as an extra `-f` file. Before that, set PAPERCLIP_ALLOWED_HOSTNAMES in `pilot.env` to the names allowed so far. Paperclip publishes its port on the host's loopback only and refuses unknown names, so without this step LifeOS cannot reach it. `install-hermes.sh` does not know this file: add it again after running that script.
+3. In Paperclip create an agent "LifeOS Voice" that does no work itself, and a key for it. A normal agent key may list agents, assign issues and read their status.
+4. Target agents must not be paused. The Hermes reels agent has no web or file access and turns every brief into a knowledge card, so it is no research agent. Leave AVENKIN_HERMES_AGENT_ID empty until a suitable agent exists.
+5. Set the secrets, deploy again, copy a new token with the agent permission and run Discover Tools.
+
+Switch off: delete AVENKIN_AGENT_ROOM_ID and deploy again. The deployment then writes `off`.
+
+A clear refusal by Paperclip (400, 401, 403, 404, 422) releases the reservation. Only unclear results stay marked as uncertain.

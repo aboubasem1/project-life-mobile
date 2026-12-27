@@ -7,6 +7,7 @@ const jobs: Job[] = []
 let posts = 0
 let agentStatus = 'idle'
 let postFails = false
+let postStatus = 200
 const room = 'owner-room'
 async function query(sql: string, values: unknown[] = []) {
   if (sql.includes('pg_advisory_xact_lock')) return { rows: [] }
@@ -16,6 +17,10 @@ async function query(sql: string, values: unknown[] = []) {
     const job = { id, room: r, fingerprint, target, dispatch_state: 'submitting', issue_id: null }
     jobs.push(job)
     return { rows: [{ ...job }] }
+  }
+  if (sql.startsWith('DELETE')) {
+    jobs.splice(jobs.findIndex(j => j.id === values[0]), 1)
+    return { rows: [] }
   }
   if (sql.startsWith('UPDATE')) {
     const submitted = sql.includes("'submitted'")
@@ -34,7 +39,7 @@ vi.mock('./database.js', () => ({
   databaseTransaction: (fn: (q: typeof query) => unknown) => fn(query),
 }))
 beforeEach(() => {
-  jobs.length = 0; posts = 0; agentStatus = 'idle'; postFails = false
+  jobs.length = 0; posts = 0; agentStatus = 'idle'; postFails = false; postStatus = 200
   for (const [k,v] of Object.entries({ AVENKIN_AGENT_ROOM_ID: room, AVENKIN_PAPERCLIP_URL: 'https://paperclip.example', AVENKIN_PAPERCLIP_TOKEN: 'test-token', AVENKIN_PAPERCLIP_COMPANY_ID: 'company', AVENKIN_OPENCODE_AGENT_ID: 'coder', AVENKIN_HERMES_AGENT_ID: '' })) vi.stubEnv(k,v)
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     assert.equal(init?.redirect, 'error')
@@ -46,7 +51,7 @@ beforeEach(() => {
       assert.equal(body.status, 'todo')
       assert.match(body.description, /Do not merge, deploy/)
       if (postFails) throw new Error('timeout')
-      return Response.json({ id: 'issue-1' })
+      return Response.json({ id: 'issue-1' }, { status: postStatus })
     }
     return Response.json({ id: 'issue-1', companyId: 'company', status: 'done' })
   }))
@@ -63,6 +68,21 @@ it('fails closed outside the configured owner, without confirmation or for pause
   await submit()
   assert.equal(posts, 0)
   assert.equal(jobs.length, 0)
+})
+it('allows plain HTTP only for the private Paperclip container', () => {
+  for (const [url, allowed] of [['http://paperclip:3100', true], ['http://paperclip.example', false], ['http://paperclip:80', false], ['http://user@paperclip:3100', false]] as const) {
+    vi.stubEnv('AVENKIN_PAPERCLIP_URL', url)
+    assert.equal(agentAccessConfigured(room), allowed, url)
+  }
+})
+it('releases the reservation only when Paperclip clearly refused', async () => {
+  postStatus = 403
+  assert.ok('error' in await submit())
+  assert.equal(jobs.length, 0)
+  postStatus = 500
+  const unclear = await submit()
+  assert.ok('dispatch_state' in unclear && unclear.dispatch_state === 'uncertain')
+  assert.equal(jobs.length, 1)
 })
 it('submits once, reports real state and enforces the rolling quota', async () => {
   const first = await submit()
