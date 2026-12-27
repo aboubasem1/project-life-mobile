@@ -235,6 +235,7 @@ import {
 } from './lib/decision-engine'
 import { CaptureSheet } from './views/lifeos/CaptureSheet'
 import { YoLauncher } from './views/lifeos/YoLauncher'
+import { FocusHome } from './views/lifeos/FocusHome'
 import { StudiosView } from './views/lifeos/StudiosView'
 import { saveJoStyle } from './lib/jo-chat'
 import { ChangePreviewSheet } from './components/ChangePreviewSheet'
@@ -1605,6 +1606,7 @@ function App() {
   const [role, setRole] = useState<DeviceRole>(() => readDeviceRole())
   const [view, setView] = useState<View>(() => resolveLaunchView(readDeviceRole(), window.location.hash))
   const [selectedDate, setSelectedDate] = useState(() => dateKey(new Date()))
+  const [focusOverviewOpen, setFocusOverviewOpen] = useState(false)
   const [settings, setSettings] = useState<AppSettings>(loadSettings)
   const [dashboardPlus, setDashboardPlus] = useState<DashboardPlusState>(loadDashboardPlusState)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -1626,7 +1628,7 @@ function App() {
   })
   const [gatePreview, setGatePreview] = useState(false)
   const [previewIndex, setPreviewIndex] = useState(0)
-  const [gateBypass, setGateBypass] = useState(() => shouldBypassMorningGate(peekAppAction()))
+  const [gateBypass, setGateBypass] = useState(() => resolveLaunchView(readDeviceRole(), window.location.hash) === 'today' || shouldBypassMorningGate(peekAppAction()))
   const [gateSkipped, setGateSkipped] = useState(() => loadMorningGateSkip(dateKey(new Date())))
   const [gateFinale, setGateFinale] = useState(false)
   const [reviewStep, setReviewStep] = useState<MorningRitualStepId | null>(null)
@@ -1831,6 +1833,7 @@ function App() {
   const ritualHeuteLock = !gatePreview && !gateBypass && !showMorningGate && splashPhase === 'done' && (ritualPhase === 'heute')
     ? ritualNext
     : null
+  const focusHomeVisible = view === 'today' && selectedDate === today && !focusOverviewOpen && ritualHeuteLock !== 'todos'
 
   const settleMorningStep = (
     progress: MorningRitualProgress,
@@ -2613,6 +2616,7 @@ function App() {
     if (entityId) navigateHashWithId(nextView, entityId)
     else navigateHash(nextView)
     if (nextView === 'today' || nextView === 'dashboardPlus') setSelectedDate(today)
+    if (nextView === 'today') setFocusOverviewOpen(false)
     if (nextView === 'checkin' && selectedDate > today) setSelectedDate(today)
   }
 
@@ -3313,7 +3317,7 @@ function App() {
             <strong>Life OS</strong>
           </div>
           <div className="mobile-header__actions">
-            <YoLauncher onOpen={() => openUniversalCapture({ tab: 'ask' })} expanded={captureOpen && captureTab === 'ask'} />
+            {!focusHomeVisible && <YoLauncher onOpen={() => openUniversalCapture({ tab: 'ask' })} expanded={captureOpen && captureTab === 'ask'} />}
             <IconButton label="Suchen oder erfassen" onClick={() => setPaletteOpen(true)}>
               <Search size={18} />
             </IconButton>
@@ -3333,7 +3337,7 @@ function App() {
               <h1>{greeting()}{settings.name.trim() ? `, ${settings.name.trim()}` : ''}.</h1>
             </div>
             <div className="topbar-actions">
-              <YoLauncher onOpen={() => openUniversalCapture({ tab: 'ask' })} expanded={captureOpen && captureTab === 'ask'} />
+              {!focusHomeVisible && <YoLauncher onOpen={() => openUniversalCapture({ tab: 'ask' })} expanded={captureOpen && captureTab === 'ask'} />}
               <span
                 className={`sync-pill sync-pill--${syncStatus}`}
                 title={deviceSyncCreds ? 'Automatischer Sync zwischen gekoppelten Geräten' : 'Daten bleiben in diesem Browser'}
@@ -3354,8 +3358,26 @@ function App() {
             <ProgressHubNav view={view} onNavigate={navigateTo} />
           )}
 
-          {view === 'today' && selectedCapacity.status !== 'ok' && <CapacityPanel result={selectedCapacity} onSettings={() => setSettingsOpen(true)} onMove={applyCapacityMove} />}
-          {view === 'today' && (
+          {focusHomeVisible && (
+            <FocusHome
+              key={selectedDate}
+              dateLabel={formatLongDate(selectedDate)}
+              anchors={anchors}
+              anchorsDone={anchorsDone}
+              yoExpanded={captureOpen && captureTab === 'ask'}
+              onOpenYo={() => openUniversalCapture({ tab: 'ask' })}
+              onOpenRoutine={() => setRoutineSelectorOpen(true)}
+              onToggleAnchor={toggleAnchor}
+              onOpenTask={(index, title) => openFocus(title, index, undefined, anchorMinutes[index])}
+              onAddTask={() => openUniversalCapture({ classifyAs: 'task' })}
+              onOverview={() => setFocusOverviewOpen(true)}
+            />
+          )}
+          {view === 'today' && !focusHomeVisible && selectedDate === today && ritualHeuteLock !== 'todos' && (
+            <button type="button" className="focus-home-return" onClick={() => setFocusOverviewOpen(false)}><ChevronLeft size={17} /> Zurück zum Fokus</button>
+          )}
+          {view === 'today' && !focusHomeVisible && selectedCapacity.status !== 'ok' && <CapacityPanel result={selectedCapacity} onSettings={() => setSettingsOpen(true)} onMove={applyCapacityMove} />}
+          {view === 'today' && !focusHomeVisible && (
             <TodayView
               entry={entry}
               entries={entries}

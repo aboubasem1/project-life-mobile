@@ -61,6 +61,17 @@ def check(browser, root, width, height):
         assert bounds["width"] >= width - 2 and bounds["height"] >= height - 2, bounds
     page.keyboard.press("Escape")
     expect(dialog).not_to_be_visible()
+    focus_home = page.get_by_role("region", name="Heute", exact=True)
+    expect(focus_home).to_be_visible()
+    assert focus_home.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    routine = focus_home.get_by_role("button", name="Routine Mode öffnen")
+    routine.click()
+    selector = page.get_by_role("dialog", name="Welcher Modus?")
+    expect(selector).to_be_visible()
+    expect(selector.get_by_role("button", name="Morning", exact=False)).to_be_visible()
+    expect(selector.get_by_role("button", name="Evening", exact=False)).to_be_visible()
+    selector.get_by_role("button", name="Schließen").click()
+    expect(selector).not_to_be_visible()
     launcher = page.get_by_role("button", name="YO öffnen", exact=True)
     expect(launcher).to_be_visible()
     assert launcher.bounding_box()["width"] >= 44
