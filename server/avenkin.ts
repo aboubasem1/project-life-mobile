@@ -22,6 +22,10 @@ const tools = [
 ]
 
 function resolveDay(value: unknown) {
+  if (typeof value === 'string') {
+    const day = value.trim().toLowerCase()
+    value = day === 'heute' ? 'today' : day === 'morgen' ? 'tomorrow' : day
+  }
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })
   if (value === undefined || value === 'today') return today
   if (value === 'tomorrow') return new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10)
@@ -44,7 +48,7 @@ async function authenticate(header: string) {
   const agent = scope === 'agent' || scope === 'agent-agenda'
   for (const deviceToken of room.deviceTokens) {
     const expected = await makeAvenkinToken(roomId, deviceToken, read, until, agent, gates)
-    if (timingSafeEqual(Buffer.from(token), Buffer.from(expected))) return { room, deviceToken, read, agent, gates }
+    if (timingSafeEqual(Buffer.from(token), Buffer.from(expected))) return { room, deviceToken, read, agent, gates, until }
   }
 }
 
@@ -120,7 +124,13 @@ export async function handleAvenkin(request: Request): Promise<Response> {
     const args = params.arguments === undefined ? {} : params.arguments
     if (!tool || !object(args) || Object.keys(args).some(k => !Object.hasOwn(tool.inputSchema.properties, k))) return error(-32602, 'Invalid tool or arguments')
     if (agentTools.some(item => item.name === tool.name)) {
-      return reply(JSON.stringify(await callAgentTool(auth.room.roomId, tool.name, args)))
+      const result = await callAgentTool(auth.room.roomId, tool.name, args)
+      if (tool.name === 'lifeos_agent_list' && args.check === true) {
+        return reply(JSON.stringify({ ...result, lifeos: 'connected', tools: available.length,
+          gates: auth.gates, agenda: auth.read, synced: !!auth.room.snapshot,
+          tokenExpires: new Date(auth.until).toISOString(), timezone: 'Europe/Berlin' }))
+      }
+      return reply(JSON.stringify(result))
     }
     const date = resolveDay(args.day)
     if (!date) return error(-32602, 'Invalid day')
@@ -142,7 +152,7 @@ export async function handleAvenkin(request: Request): Promise<Response> {
           current.updatedAt = result.snapshot.updatedAt
           await saveRoom(current)
         }
-        return JSON.stringify(result.status)
+        return JSON.stringify({ ...result.status, date })
       }))
     }
     if (tool.name === 'lifeos_agenda') {

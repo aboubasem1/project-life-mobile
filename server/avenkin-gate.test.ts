@@ -93,3 +93,22 @@ it('accepts a partial morning block and returns only remaining questions', () =>
   assert.equal((result.status as { cursor: string }).cursor, questions[5].cursor)
   assert.equal(gateConversation(result.snapshot, date, { gate, answers }).snapshot, undefined)
 })
+
+it('preserves old events, accepts German units, rejects stale blocks and identifies a correction', () => {
+  const date = '2026-12-29'
+  const gate = 'morning'
+  const old = { id: 'keep', type: 'entry_patch', date, source: 'ui', changes: { steps: 100 },
+    occurredAt: '2026-12-29T04:00:00Z', recordedAt: '2026-12-29T04:00:00Z' }
+  const original = { entries: [], dailyEvents: [old], revision: 1, updatedAt: '' }
+  const plan = gateConversation(original, date, { gate })
+  const questions = (plan.status as { questions: { cursor: string }[] }).questions
+  const answers = ['gut', 'okay', '7,5 Stunden', 'Nein', '65,2 kg'].map((answer, i) => ({ cursor: questions[i].cursor, answer }))
+  const invalid = gateConversation(original, date, { gate, answers: [...answers.slice(0, 4), { ...answers[4], answer: 'weiß nicht' }] })
+  assert.equal(invalid.snapshot, undefined)
+  assert.equal((invalid.status as {position: number}).position, 5)
+  assert.equal(gateConversation(original, '2026-12-30', { gate, answers }).snapshot, undefined)
+  const result = gateConversation(original, date, { gate, answers })
+  assert.ok(result.snapshot)
+  assert.ok((result.snapshot.dailyEvents as {id: string}[]).some(e => e.id === 'keep'))
+  assert.equal((result.snapshot.entries[0] as {weightKg: number}).weightKg, 65.2)
+})
