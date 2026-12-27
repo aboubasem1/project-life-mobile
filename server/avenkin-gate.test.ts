@@ -45,3 +45,17 @@ it('completes evening care, three rounds and custom prep before explicit close',
   assert.equal(entry.eveningGate.careChecked.length, 6)
   assert.ok(entry.eveningGate.preparationItems[0].done)
 })
+
+it('does not infer medication or close the day on generic completion', () => {
+  const date = '2026-12-28'
+  const snapshot = { revision: 1, updatedAt: '', entries: [{ date, eveningGate: { done: ['windDown', 'shower', 'skinSmile', 'breathing', 'prepare', 'preRoll', 'memo'] } }],
+    settings: { morningRitual: { ...DEFAULT_MORNING_RITUAL, stepOrder: [...MORNING_RITUAL_STEP_IDS], hiddenSteps: [] } },
+    dashboardPlus: { medications: [{ id: 'm', name: 'Test', dosage: 'A', doseOptions: ['A', 'B'] }] } }
+  for (const gate of ['morning', 'evening']) {
+    const { cursor } = runGate(snapshot, date, { gate }).status
+    assert.ok(cursor)
+    for (const answer of ['done', 'taken:C', 'yes']) {
+      assert.equal(runGate(snapshot, date, { gate, cursor, answer }).snapshot, undefined)
+    }
+  }
+})

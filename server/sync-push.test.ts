@@ -95,3 +95,14 @@ describe('push revision storm', () => {
     }
   })
 })
+
+it('preserves partial voice answers across device pushes', () => {
+  const current = entrySnapshot(3, 0)
+  current.morningRitualProgress = { date: '2026-11-01', supplementsTaken: ['s'], gratitudeConfirmed: [0], medsSkipped: ['m'] }
+  const incoming = entrySnapshot(2, 0)
+  incoming.morningRitualProgress = { date: '2026-11-01', checkinSkipped: ['dream'], gratitudeConfirmed: [1] }
+  const { snapshot } = mergeIncomingSnapshot(current, incoming)
+  expect(snapshot.morningRitualProgress).toMatchObject({
+    supplementsTaken: ['s'], gratitudeConfirmed: [0, 1], medsSkipped: ['m'], checkinSkipped: ['dream'],
+  })
+})

@@ -1,3 +1,4 @@
+import { mergeMorningRitualProgress } from '../projectdashboardv1/src/lib/morningGate.js'
 import { randomInt, randomUUID } from 'node:crypto'
 import { sanitizeJsonValue } from './json-text.js'
 import { SyncHttpError } from './http-error.js'
@@ -76,51 +77,13 @@ function assertDevice(room: SyncRoom, deviceToken: string): void {
   }
 }
 
-type LooseRitualProgress = {
-  date: string
-  done: string[]
-  selfcareChecked: string[]
-  pushups: number
-  ko: number
-}
-
-function normalizeRitualProgress(raw: unknown): LooseRitualProgress | null {
-  if (!raw || typeof raw !== 'object') return null
-  const value = raw as Partial<LooseRitualProgress>
-  if (typeof value.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value.date)) return null
-  return {
-    date: value.date,
-    done: Array.isArray(value.done) ? [...new Set(value.done.map(String))] : [],
-    selfcareChecked: Array.isArray(value.selfcareChecked)
-      ? [...new Set(value.selfcareChecked.map(String))]
-      : [],
-    pushups: Math.max(0, Number(value.pushups) || 0),
-    ko: Math.max(0, Number(value.ko) || 0),
-  }
-}
-
-function mergeRitualProgress(current: unknown, incoming: unknown, events: unknown = []): LooseRitualProgress | undefined {
-  const previous = normalizeRitualProgress(current)
-  const next = normalizeRitualProgress(incoming)
-  if (!previous && !next) return undefined
-  let merged: LooseRitualProgress
-  if (!previous) merged = next!
-  else if (!next) merged = previous
-  else if (previous.date !== next.date) {
-    merged = previous.date > next.date ? previous : next
-  } else {
-    merged = {
-      date: previous.date,
-      done: [...new Set([...previous.done, ...next.done])],
-      selfcareChecked: [...new Set([...previous.selfcareChecked, ...next.selfcareChecked])],
-      pushups: Math.max(previous.pushups, next.pushups),
-      ko: Math.max(previous.ko, next.ko),
-    }
-  }
-  return {
-    ...merged,
-    done: projectRitualDoneFromEvents(merged.date, merged.done, mergeDailyEvents([], events)),
-  }
+// Use the same progress model as device sync. Partial questions, skips and
+// confirmations must survive a push from a second device.
+function mergeRitualProgress(current: unknown, incoming: unknown, events: unknown = []) {
+  const merged = mergeMorningRitualProgress(current, incoming)
+  if (!merged) return undefined
+  const done = projectRitualDoneFromEvents(merged.date, merged.done, mergeDailyEvents([], events))
+  return { ...merged, done, skipped: merged.skipped.filter(step => !done.includes(step)) }
 }
 
 export async function createSyncRoom(): Promise<{

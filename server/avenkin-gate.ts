@@ -110,8 +110,9 @@ export function runGate(original: SyncSnapshot, date: string, args: Record<strin
   }
 
   function morningQuestion(): Question | undefined {
-    const settled = completedRitualSteps({ entry, progress, config }).filter(id => id !== 'medsShake')
-    const step = steps.find(id => !progress.done.includes(id) && !progress.skipped.includes(id) && !settled.includes(id))
+    const settled = new Set(completedRitualSteps({ entry, progress, config }))
+    settled.delete('medsShake')
+    const step = steps.find(id => !progress.done.includes(id) && !progress.skipped.includes(id) && !settled.has(id))
     if (!step) return
     const finish = (skip = false) => {
       if (skip) progress.skipped.push(step)
