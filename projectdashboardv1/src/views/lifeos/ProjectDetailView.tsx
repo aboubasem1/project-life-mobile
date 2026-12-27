@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { projectProgress, resolveLifeArea, resolveNextAction, type GoalLike, type KnowledgeItem, type Decision, type ActivityRecord, type LifeAreaKey } from '../../lib/lifeos'
 import { Field, LifeAreaMark, LifeAreaSelect, LifeOsEmpty, LifeOsPage } from './lifeosUi'
@@ -23,6 +23,7 @@ export type ProjectBoard = {
 }
 
 export function ProjectDetailView({
+  searchTask,
   project,
   goals,
   knowledge,
@@ -37,6 +38,7 @@ export function ProjectDetailView({
   onOpenDecision,
   onOpenKnowledge,
 }: {
+  searchTask?: { id: string } | null
   project: ProjectBoard | null
   goals: GoalLike[]
   knowledge: KnowledgeItem[]
@@ -55,6 +57,13 @@ export function ProjectDetailView({
   const next = useMemo(() => project ? resolveNextAction(project) : null, [project])
   const progress = project ? projectProgress(project) : 0
 
+  const focusedTask = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!searchTask) return
+    focusedTask.current?.scrollIntoView({ block: 'center', behavior: 'auto' })
+    focusedTask.current?.focus({ preventScroll: true })
+  }, [searchTask, project?.id])
+
   if (!project) {
     return (
       <LifeOsPage eyebrow="Projekte" title="Projekt">
@@ -71,7 +80,9 @@ export function ProjectDetailView({
       title={project.label}
       action={<button type="button" className="small-button" onClick={onBack}><ArrowLeft size={14} /> Lab</button>}
     >
-      <section className="card">
+      <details className="card lifeos-disclosure">
+        <summary>Projektdetails · {progress}%</summary>
+        <div className="lifeos-disclosure__body">
         <Field label="Titel">
           <input value={project.label} onChange={event => onChange({ label: event.target.value })} />
         </Field>
@@ -137,7 +148,8 @@ export function ProjectDetailView({
           </div>
           <div className="prog-num">{progress}%</div>
         </div>
-      </section>
+        </div>
+      </details>
 
       <section className="card">
         <span className="eyebrow">Next Action</span>
@@ -156,8 +168,9 @@ export function ProjectDetailView({
         </p>
       </section>
 
-      <section className="card">
-        <span className="eyebrow">Milestones</span>
+      <details className="card lifeos-disclosure">
+        <summary>Meilensteine · {project.milestones?.filter(item => item.done).length ?? 0}/{project.milestones?.length ?? 0}</summary>
+        <div className="lifeos-disclosure__body">
         <div className="editable-task-list">
           {(project.milestones ?? []).map(item => (
             <label key={item.id} className="lifeos-check-row">
@@ -188,7 +201,8 @@ export function ProjectDetailView({
             <Plus size={14} />
           </button>
         </div>
-      </section>
+        </div>
+      </details>
 
       <section className="card">
         <span className="eyebrow">Tasks</span>
@@ -200,7 +214,10 @@ export function ProjectDetailView({
               goal: goals.find(item => item.id === project.goalId),
             })
             return (
-              <div key={task.id} className={task.done ? 'lifeos-list-item is-done' : 'lifeos-list-item'}>
+              <div key={task.id} className={task.done ? 'lifeos-list-item is-done' : 'lifeos-list-item'}
+                ref={searchTask?.id === task.id ? focusedTask : undefined}
+                tabIndex={searchTask?.id === task.id ? -1 : undefined}
+                data-search-target={searchTask?.id === task.id ? 'true' : undefined}>
                 <button type="button" className="lifeos-task-toggle" onClick={() => onToggleTask(task.id)}>
                   <strong>{task.title}</strong>
                   <span>

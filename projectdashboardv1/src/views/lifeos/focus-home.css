@@ -1,0 +1,85 @@
+/* Focus Home: existing theme tokens are the shared design contract. */
+.focus-home {
+  width: min(100%, 560px);
+  margin: 0 auto;
+  padding: 18px 4px 24px;
+  min-width: 0;
+  display: grid;
+  gap: 24px;
+  color: var(--text);
+}
+.focus-home button { font: inherit; }
+.focus-home button:focus-visible, .yo-launcher--hero:focus-visible {
+  outline: 2px solid var(--accent-strong); outline-offset: 3px;
+}
+.focus-home__header, .focus-home__priorities-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.focus-home__header time, .focus-home__priorities-head > span { color:var(--text-soft); font-size:.82rem; font-variant-numeric:tabular-nums; }
+.focus-home__overview { min-height:44px; display:inline-flex; align-items:center; gap:6px; background:none; border:0; color:var(--text-soft); cursor:pointer; padding:0 6px; font-size:.82rem!important; }
+.focus-home__hero { display:flex; flex-direction:column; align-items:center; gap:13px; padding:9px 0 7px; }
+.focus-home__hero h2 { font-size:clamp(1.3rem, 3.6vw, 1.65rem); font-weight:550; margin:0; letter-spacing:-.04em; }
+.yo-launcher.yo-launcher--hero {
+  width:94px; height:94px; min-width:94px; min-height:94px; border-radius:50%;
+  position:relative; isolation:isolate; display:grid; place-items:center;
+  border:1px solid color-mix(in srgb, var(--accent-strong) 35%, transparent);
+  background:radial-gradient(ellipse at 29% 21%, color-mix(in srgb, var(--accent) 45%, white) 0%, var(--accent) 42%, var(--accent-strong) 100%);
+  color:#18272c; box-shadow:inset 0 0 0 5px color-mix(in srgb, white 18%, transparent), 0 9px 35px color-mix(in srgb, var(--accent-strong) 23%, transparent);
+  transition:box-shadow 180ms ease; overflow:hidden; touch-action:manipulation;
+}
+.yo-launcher--hero .yo-launcher__mark { font-size:2rem; font-weight:650; letter-spacing:-.13em; line-height:1; padding-right:.12em; }
+.yo-launcher.yo-launcher--hero:hover { box-shadow:0 12px 40px color-mix(in srgb, var(--accent-strong) 33%, transparent); }
+/* React Bits SpotlightCard, adapted for the YO action. No idle animation. */
+.yo-launcher--hero::before {
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; opacity:0;
+  background:radial-gradient(circle at var(--mouse-x,50%) var(--mouse-y,50%), rgba(255,255,255,.55), transparent 70%);
+  transition:opacity 180ms ease;
+}
+.yo-launcher--hero:focus-visible::before { opacity:.45; }
+@media (hover:hover) and (pointer:fine) { .yo-launcher--hero:hover::before { opacity:.6; } }
+.yo-launcher--hero .yo-launcher__mark { position:relative; }
+@media (prefers-reduced-motion:reduce) { .yo-launcher--hero::before { display:none; } }
+.focus-home__routine {
+  display:flex; align-items:center; gap:12px; text-align:left; width:100%; min-height:64px;
+  background:var(--surface); color:var(--text); border:1px solid var(--border);
+  border-radius:var(--radius-md); padding:11px 14px; cursor:pointer; transition:background 180ms ease;
+}
+.focus-home__routine:hover { background:var(--surface-solid); border-color:var(--border-strong); }
+.focus-home__routine-icon { display:grid; place-items:center; width:39px; height:39px; flex:none; border-radius:12px; background:var(--accent-soft); color:var(--text); }
+.focus-home__routine strong, .focus-home__routine small { display:block; }
+.focus-home__routine strong { font-size:.94rem; font-weight:600; }
+.focus-home__routine small { margin-top:3px; color:var(--text-soft); font-size:.77rem; }
+.focus-home__routine-arrow { margin-left:auto; color:var(--text-soft); flex:none; }
+.focus-home__priorities { display:grid; gap:10px; min-width:0; }
+.focus-home__priorities h2 { margin:0; font-size:1.24rem; font-weight:600; letter-spacing:-.035em; }
+.focus-home__progress { display:flex; gap:5px; margin:3px 0 5px; }
+.focus-home__progress span { height:4px; background:var(--track); border-radius:10px; flex:1; transition:background 260ms ease; }
+.focus-home__progress span.is-complete { background:var(--accent-strong); }
+.focus-home__tasks, .focus-home__history ul { list-style:none; margin:0; padding:0; }
+.focus-home__tasks { display:grid; gap:5px; }
+.focus-home__tasks li { display:flex; align-items:stretch; gap:1px; min-height:52px; border:1px solid transparent; border-radius:var(--radius-sm); min-width:0; transition:background 180ms ease, border-color 180ms ease; }
+.focus-home__tasks li.is-next { background:var(--surface); border-color:var(--border-strong); }
+.focus-home__check { flex:none; min-width:48px; min-height:48px; display:grid; place-items:center; border:0; background:none; cursor:pointer; color:var(--text); }
+.focus-home__check span { width:20px; height:20px; border:1.5px solid var(--text-soft); border-radius:50%; transition:box-shadow 180ms ease, background 180ms ease; }
+.focus-home__tasks li.is-next .focus-home__check span { border-color:var(--accent-strong); box-shadow:0 0 0 3px var(--accent-soft); }
+.focus-home__check:hover span { background:var(--accent-soft); }
+.focus-home__task-title { min-width:0; flex:1; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 13px 8px 0; text-align:left; border:0; background:none; color:var(--text); cursor:pointer; font-size:.94rem!important; }
+.focus-home__task-title span { overflow-wrap:anywhere; }
+.focus-home__tasks li.is-next .focus-home__task-title span { font-weight:600; }
+.focus-home__task-title svg { flex:none; color:var(--text-soft); }
+.focus-home__history-toggle { width:100%; min-height:44px; display:flex; justify-content:space-between; align-items:center; border:0; background:none; color:var(--text-soft); text-align:left; cursor:pointer; padding:0 4px; font-size:.83rem!important; }
+.focus-home__history-toggle[aria-expanded=true] svg { transform:rotate(180deg); }
+.focus-home__history ul:not([hidden]) { display:grid; gap:3px; }
+.focus-home__history li { display:flex; align-items:center; min-height:44px; gap:8px; padding:3px 4px; color:var(--text-soft); font-size:.85rem; }
+.focus-home__history li > svg { flex:none; color:var(--success); }
+.focus-home__history li > span { flex:1; min-width:0; overflow-wrap:anywhere; text-decoration:line-through; }
+.focus-home__history li button { min-height:44px; padding:0 6px; color:var(--text-soft); border:0; background:none; cursor:pointer; font-size:.76rem; flex:none; }
+.focus-home__empty, .focus-home__complete { border-radius:var(--radius-md); padding:15px; background:var(--surface); border:1px solid var(--border); }
+.focus-home__empty p { margin:0; color:var(--text-soft); font-size:.87rem; }
+.focus-home__add { display:inline-flex; min-height:44px; align-items:center; gap:6px; border:0; background:none; cursor:pointer; color:var(--text); padding:0; }
+.focus-home__complete { display:flex; align-items:center; gap:12px; }
+.focus-home__complete > svg { flex:none; color:var(--success); }
+.focus-home__complete strong, .focus-home__complete small { display:block; }
+.focus-home__complete small { color:var(--text-soft); font-size:.8rem; margin-top:3px; }
+.focus-home__quote { margin:0; padding:16px 6px 0; border-top:1px solid var(--border); color:var(--text-soft); text-align:center; font-style:italic; font-size:.85rem; line-height:1.5; }
+.focus-home-return { display:flex; align-items:center; gap:8px; width:fit-content; min-height:44px; padding:0 12px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface); color:var(--text); cursor:pointer; }
+@media (max-width: 390px) { .focus-home { gap:20px; padding:10px 0 18px; } .focus-home__hero { padding:5px 0; } }
+@media (prefers-reduced-motion: reduce) { .focus-home *, .yo-launcher--hero { transition:none!important; animation:none!important; } }

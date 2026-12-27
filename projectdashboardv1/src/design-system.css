@@ -1,0 +1,45 @@
+/* LifeOS Design Engine — existing palette remains the single source of color. */
+:root {
+  --lifeos-ease-out: cubic-bezier(.23, 1, .32, 1);
+  --lifeos-ease-drawer: cubic-bezier(.32, .72, 0, 1);
+  --lifeos-duration-fast: 140ms;
+  --lifeos-duration-layout: 210ms;
+  --lifeos-ice-focus: #5ea9b8;
+}
+.lifeos-page { min-width: 0; }
+.lifeos-page .page-intro > div { min-width: 0; }
+.lifeos-page .page-intro h2 { overflow-wrap: anywhere; text-wrap: balance; }
+.lifeos-page .card { min-width: 0; }
+.lifeos-page :is(button, input, select, textarea, summary):focus-visible,
+.lifeos-palette :is(button, input):focus-visible,
+.routine-selector button:focus-visible {
+  outline: 2px solid var(--lifeos-ice-focus);
+  outline-offset: 3px;
+}
+.lifeos-page :is(.secondary-button, .small-button, .lifeos-task-toggle, .life-area-chip),
+.lifeos-palette .lifeos-palette-item,
+.lifeos-recent-searches button {
+  min-height: 44px;
+  transition: background-color var(--lifeos-duration-fast) var(--lifeos-ease-out),
+    border-color var(--lifeos-duration-fast) var(--lifeos-ease-out);
+}
+.lifeos-disclosure > summary {
+  display: list-item;
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+  font-weight: 650;
+}
+.lifeos-disclosure__body { display: grid; gap: 12px; min-width: 0; }
+.lifeos-recent-searches { display: grid; gap: 6px; min-width: 0; }
+.lifeos-recent-searches > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lifeos-recent-searches > div:first-child { justify-content: space-between; }
+.lifeos-recent-searches button { max-width: 100%; overflow-wrap: anywhere; }
+[data-search-target="true"] { outline: 2px solid var(--lifeos-ice-focus); outline-offset: 2px; border-radius: 12px; scroll-margin-block: 24px; }
+@media (prefers-reduced-motion: reduce) {
+  .lifeos-page *, .lifeos-palette *, .routine-selector *, .focus-home * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

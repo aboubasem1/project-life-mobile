@@ -132,6 +132,7 @@ export function LifeAreaFilter({
           key={option.id}
           type="button"
           className={value === option.id ? 'life-area-chip is-active' : 'life-area-chip'}
+          aria-pressed={value === option.id}
           data-area={option.id}
           onClick={() => onChange(option.id)}
         >

@@ -126,7 +126,6 @@ def check_search(page):
         location.hash='/knowledge'
     }""")
     page.reload()
-    page.get_by_role("button", name="Später fortsetzen").click()
     query = page.get_by_label("Wissen durchsuchen")
     count = page.locator(".knowledge-library__count")
     query.fill("#Labor")
@@ -176,6 +175,11 @@ def check(browser, root, width, height, document=None, search=False):
         context.close()
         print(f"PASS knowledge {width}x{height}")
         return
+    def open_morning():
+        page.get_by_role("button", name="Routine Mode öffnen").click()
+        page.get_by_role("dialog", name="Welcher Modus?").get_by_role("button", name="Morning Tag beginnen").click()
+
+    open_morning()
     question = page.get_by_role("button", name="Diese Frage auslassen")
     question.click()
     expect(page.get_by_role("heading", name="Wie erholt fühlst du dich?")).to_be_visible()
@@ -185,9 +189,10 @@ def check(browser, root, width, height, document=None, search=False):
     nav = page.get_by_role("navigation", name="Mobile Navigation")
     nav.get_by_role("button", name="Eingang").click()
     nav.get_by_role("button", name="Heute").click()
-    page.get_by_role("button", name="Morning Gate 6 Schritte offen Fortsetzen").click()
+    open_morning()
     expect(page.get_by_role("dialog")).to_contain_text("Schritt 2 von 7")
     page.reload()
+    open_morning()
     expect(page.get_by_role("dialog")).to_contain_text("Schritt 2 von 7")
     page.get_by_role("button", name="Später fortsetzen").click()
     if not document:

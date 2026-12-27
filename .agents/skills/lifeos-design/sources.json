@@ -1,0 +1,25 @@
+{
+  "pinned": {
+    "Leonxlnx/taste-skill": "033b4aa63209158a6a8dd90c8a20bc2e782efbca",
+    "emilkowalski/skills": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+    "anthropics/skills": "719bc4d770751e89b8937629f83a2f87bcdef070",
+    "greensock/gsap-skills": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+    "vercel-labs/agent-skills": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+    "motiondivision/motion": "95c12c662dafdc03a923567d930a132b33e585f4",
+    "shadcn-ui/ui": "7d685c2bd1f478c9227ccf762c5724d98d15bbcd",
+    "magicuidesign/magicui": "e1d111a58d13ec15f094c734f0d8367e8e7ff9d3",
+    "DavidHDev/react-bits": "7b3b7c299dcb84a213443be19245cbdf9df617a4"
+  },
+  "runtime": "React, Lucide, CSS and Motion 15.0.3; selective source adaptations: React Bits SpotlightCard and Magic UI NumberTicker.",
+  "review": [
+    "Taste: dashboard information hierarchy, no external hooks",
+    "Emil: short ease-out interaction motion",
+    "Anthropic: deliberate design direction",
+    "Vercel: accessibility and lazy loading",
+    "GSAP: reserved for creative scope"
+  ],
+  "adaptations": {
+    "reactBits": "https://github.com/DavidHDev/react-bits/blob/4731fcb3ae0d5bf760ff989c5dd12b7fc4520241/src/ts-default/Components/SpotlightCard/SpotlightCard.tsx",
+    "magicUI": "https://github.com/magicuidesign/magicui/blob/e1d111a58d13ec15f094c734f0d8367e8e7ff9d3/apps/www/registry/magicui/number-ticker.tsx"
+  }
+}

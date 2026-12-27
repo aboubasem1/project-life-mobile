@@ -44,7 +44,7 @@ Database tests are skipped unless `JO_TEST_DATABASE_URL` points to an empty loca
 - Privacy: health, relationships, finances and entries without an area are private. They never go to a model or agent without the owner's consent. Changes to `jo-policy.ts`, sign-in, sync, database or deployment need a careful review.
 - Paid model calls only within the existing budgets (`server/ai-budget.ts`).
 - One step, one decision in forms and flows: `.cursor/rules/progressive-disclosure-ui.mdc`. Check layouts at 390 px width.
-- When building or reviewing a screen, use the checklist in `.agents/skills/design-check/SKILL.md`.
+- When building or reviewing a screen, use `.agents/skills/lifeos-design/SKILL.md` and the checklist in `.agents/skills/design-check/SKILL.md`. The pinned external design sources are catalogued there; do not install unreviewed hooks or duplicate animation runtimes.
 - A push to `main` goes live. Only tested changes, through `infrastructure/scripts/release.sh`.
 - Call something done only after it was checked, and say what was not checked.
 

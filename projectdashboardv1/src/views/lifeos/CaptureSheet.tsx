@@ -771,6 +771,17 @@ export function CaptureSheet({
         <div className="capture-sheet__body" key={step}>
           {step === 'input' && (
             <>
+              <textarea
+                ref={inputRef}
+                className="capture-sheet__input"
+                aria-label="Text erfassen"
+                value={raw}
+                onChange={event => setRaw(event.target.value)}
+                onKeyDown={onTextKeyDown}
+                placeholder={inputPlaceholder}
+                rows={3}
+                autoFocus
+              />
               {captureMode === 'default' && !raw && !fileName && !url && !audioRef && !documentText && (
                 <label className="text-field" style={{ minWidth: 0 }}>
                   <span>Text importieren · TXT, Markdown oder Docling-JSON</span>
@@ -786,16 +797,7 @@ export function CaptureSheet({
                   <button type="button" className="small-button" onClick={() => { setRaw(''); setDocumentText(false) }}>Import verwerfen</button>
                 </div>
               )}
-              <textarea
-                ref={inputRef}
-                className="capture-sheet__input"
-                value={raw}
-                onChange={event => setRaw(event.target.value)}
-                onKeyDown={onTextKeyDown}
-                placeholder={inputPlaceholder}
-                rows={3}
-                autoFocus
-              />
+
             </>
           )}
 
