@@ -82,7 +82,7 @@ import { buildWeekInsights } from './lib/insights'
 import { deriveLaborOverview, deriveLaborStats, smartLaborHints } from './lib/laborLive'
 import { searchLabor } from './lib/laborSearch'
 import { buildMonthGrid, monthLabel } from './lib/calendarGrid'
-import { hashFromView, hashPathOnly, isProgressHubView, labDataSectionFromHash, navigateHash, navigateHashWithId, navigateLabDataSection, peekAppAction, studiosSectionFromHash, takeAppActionFromLocation, viewFromHash, entityIdFromHash, buildActionUrl, SHORTCUT_RECIPES, VIEW_LABELS, type AppAction, type AppView, type LabDataSection, type StudiosSection } from './lib/routing'
+import { hashFromView, hashPathOnly, isProgressHubView, labDataSectionFromHash, navigateHash, navigateHashWithId, navigateLabDataSection, studiosSectionFromHash, takeAppActionFromLocation, viewFromHash, entityIdFromHash, buildActionUrl, SHORTCUT_RECIPES, VIEW_LABELS, type AppAction, type AppView, type LabDataSection, type StudiosSection } from './lib/routing'
 import {
   PHONE_MAX_WIDTH_PX,
   readDeviceRole,
@@ -1628,7 +1628,7 @@ function App() {
   })
   const [gatePreview, setGatePreview] = useState(false)
   const [previewIndex, setPreviewIndex] = useState(0)
-  const [gateBypass, setGateBypass] = useState(() => resolveLaunchView(readDeviceRole(), window.location.hash) === 'today' || shouldBypassMorningGate(peekAppAction()))
+  const [gateBypass, setGateBypass] = useState(true)
   const [gateSkipped, setGateSkipped] = useState(() => loadMorningGateSkip(dateKey(new Date())))
   const [gateFinale, setGateFinale] = useState(false)
   const [reviewStep, setReviewStep] = useState<MorningRitualStepId | null>(null)
@@ -1637,6 +1637,8 @@ function App() {
   const [dailyEvents, setDailyEvents] = useState<DailyEvent[]>(() => loadDailyEvents())
   const lifeOs = useLifeOs()
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [recentSearches, setRecentSearches] = useState<string[]>([])
+  const [searchTask, setSearchTask] = useState<{ id: string } | null>(null)
   const [phoneMoreOpen, setPhoneMoreOpen] = useState(false)
   const [studiosSection, setStudiosSection] = useState<StudiosSection | undefined>(() => studiosSectionFromHash())
   const [captureOpen, setCaptureOpen] = useState(false)
@@ -2611,6 +2613,7 @@ function App() {
 
   const currentViewLabel = VIEW_LABELS[view] ?? 'Heute'
   const navigateTo = (nextView: View, entityId?: string) => {
+    setSearchTask(null)
     setView(nextView)
     setLifeOsEntityId(entityId)
     if (entityId) navigateHashWithId(nextView, entityId)
@@ -3224,7 +3227,7 @@ function App() {
 
   return (
     <div className={view === 'today' ? 'life-app life-app--heute' : 'life-app'}>
-      <aside className="sidebar" aria-label="Hauptnavigation" inert={showMorningGate || eveningGateOpen || privateNotesOpen || captureOpen || undefined}>
+      <aside className="sidebar" aria-label="Hauptnavigation" inert={showMorningGate || eveningGateOpen || privateNotesOpen || captureOpen || routineSelectorOpen || paletteOpen || undefined}>
         <div className="brand">
           <div className="brand__mark" aria-hidden="true">
             <span />
@@ -3310,7 +3313,7 @@ function App() {
         </div>
       </aside>
 
-      <div className="app-stage" inert={showMorningGate || eveningGateOpen || privateNotesOpen || captureOpen || undefined}>
+      <div className="app-stage" inert={showMorningGate || eveningGateOpen || privateNotesOpen || captureOpen || routineSelectorOpen || paletteOpen || undefined}>
         <header className="mobile-header">
           <div className="brand brand--mobile">
             <div className="brand__mark" aria-hidden="true"><span /></div>
@@ -3483,6 +3486,7 @@ function App() {
 
           {view === 'dashboardPlus' && (
             <DashboardPlusView
+              searchTask={searchTask}
               dashboard={dashboardPlus}
               onChange={setDashboardPlus}
               onBackToToday={() => navigateTo('today')}
@@ -3550,6 +3554,7 @@ function App() {
           )}
           {view === 'project' && (
             <ProjectDetailView
+              searchTask={searchTask}
               project={dashboardPlus.boards.find(board => board.id === lifeOsEntityId) ?? dashboardPlus.boards[0] ?? null}
               goals={dashboardPlus.goals}
               knowledge={lifeOs.state.knowledge.filter(item => relatedIds(lifeOs.state, 'knowledge', item.id, 'project').includes(lifeOsEntityId ?? '') || lifeOs.state.captures.some(capture => capture.converted?.id === item.id && capture.projectId === lifeOsEntityId))}
@@ -4036,6 +4041,9 @@ function App() {
 
       {paletteOpen && (
         <CommandPalette
+          recentSearches={recentSearches}
+          onRememberSearch={query => setRecentSearches(previous => [query, ...previous.filter(item => item !== query)].slice(0, 5))}
+          onClearSearches={() => setRecentSearches([])}
           state={lifeOs.state}
           projects={dashboardPlus.boards}
           goals={dashboardPlus.goals}
@@ -4063,6 +4071,18 @@ function App() {
             else if (hit.kind === 'decision') navigateTo('decisions', hit.id)
             else if (hit.kind === 'knowledge' || hit.kind === 'note') navigateTo('knowledge', hit.id)
             else if (hit.kind === 'capture') navigateTo('inbox', hit.id)
+            else if (hit.kind === 'task') {
+              const board = dashboardPlus.boards.find(item => item.tasks.some(task => task.id === hit.id))
+              if (board) {
+                navigateTo('project', board.id)
+                setSearchTask({ id: hit.id })
+              } else if (dashboardPlus.focusTodos.some(task => task.id === hit.id)) {
+                navigateTo('dashboardPlus')
+                setLabDataSection('todos')
+                navigateLabDataSection('todos')
+                setSearchTask({ id: hit.id })
+              } else navigateTo('inbox')
+            }
             else navigateTo('inbox')
           }}
         />
@@ -6541,6 +6561,7 @@ function ProgressView({
 }
 
 function DashboardPlusView({
+  searchTask,
   dashboard,
   onChange,
   onBackToToday,
@@ -6559,6 +6580,7 @@ function DashboardPlusView({
   onSectionChange,
   onQuickAction,
 }: {
+  searchTask?: { id: string } | null
   dashboard: DashboardPlusState
   onChange: Dispatch<SetStateAction<DashboardPlusState>>
   onBackToToday: () => void
@@ -6633,6 +6655,19 @@ function DashboardPlusView({
     bills: [...dashboard.finances.recurring, ...dashboard.finances.openBills],
   }), [searchQuery, dashboard])
   const laborSearching = searchQuery.trim().length > 0
+  const focusedSearchTask = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!searchTask || currentSection !== 'todos') return
+    setSearchQuery('')
+    setTodoAreaFilter('all')
+  }, [searchTask, currentSection])
+
+  useEffect(() => {
+    if (!searchTask || currentSection !== 'todos' || laborSearching || todoAreaFilter !== 'all') return
+    focusedSearchTask.current?.scrollIntoView({ block: 'center', behavior: 'auto' })
+    focusedSearchTask.current?.focus({ preventScroll: true })
+  }, [searchTask, currentSection, laborSearching, todoAreaFilter])
 
   useEffect(() => {
     if (!dashboard.boards.some(board => board.id === activeBoardId)) {
@@ -7156,7 +7191,10 @@ function DashboardPlusView({
                 onSwipeRight={() => moveFocusToBoard(index)}
                 onLongPress={point => setTaskMenu({ x: point.x, y: point.y, kind: 'focus', index, title: task.title })}
               >
-                <div className={task.done ? 'editable-task is-done' : 'editable-task'}>
+                <div className={task.done ? 'editable-task is-done' : 'editable-task'}
+                  ref={searchTask?.id === task.id ? focusedSearchTask : undefined}
+                  tabIndex={searchTask?.id === task.id ? -1 : undefined}
+                  data-search-target={searchTask?.id === task.id ? 'true' : undefined}>
                   <button
                     type="button"
                     className="task-check"

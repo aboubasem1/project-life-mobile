@@ -1,11 +1,12 @@
 import { Bot, BookOpen, CalendarCheck, CalendarDays, ChevronRight, GraduationCap, History, Inbox, Palette, Plug, Printer } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { dueReviews, type KnowledgeItem, type KnowledgeReview } from '../../lib/lifeos'
 import { navigateHash, navigateKnowledgeHash, navigateStudiosSection, type StudiosSection } from '../../lib/routing'
 import { AgentControl } from './AgentControl'
 import { ActiveRecallPanel } from './ActiveRecallPanel'
-import { CreativeGLPreview } from './CreativeGLPreview'
 import { LifeOsEmpty, LifeOsPage } from './lifeosUi'
+
+const CreativeGLPreview = lazy(() => import('./CreativeGLPreview').then(module => ({ default: module.CreativeGLPreview })))
 
 export function StudiosView({ section, items, reviews, onReviewsChange, onAskYo, onOpenWerkstatt, inboxCount }: {
   section: StudiosSection | undefined
@@ -172,7 +173,7 @@ function CreativeStudio() {
       <section className="card">
         <h3>Übergangs-Vorschau</h3>
         <p className="field-hint">Lokale WebGL-Vorschau für Übergänge, ohne Medienupload und ohne Render.</p>
-        <CreativeGLPreview />
+        <Suspense fallback={<p role="status">Vorschau wird geladen…</p>}><CreativeGLPreview /></Suspense>
       </section>
 
       <section className="card">

@@ -38,6 +38,9 @@ const KIND_LABELS: Record<EntityKind, string> = {
 }
 
 export function CommandPalette({
+  recentSearches,
+  onRememberSearch,
+  onClearSearches,
   state,
   projects,
   goals,
@@ -48,6 +51,9 @@ export function CommandPalette({
   onAskJo,
   onOpenHit,
 }: {
+  recentSearches: string[]
+  onRememberSearch: (query: string) => void
+  onClearSearches: () => void
   state: LifeOsState
   projects: Array<{ id: string; label: string; description?: string; outcome?: string; nextAction?: string; tasks: Array<{ id: string; title: string; done: boolean }> }>
   goals: Array<{ id: string; title: string; timeframe: 'Jahr' | 'Quartal' | 'Monat' | 'Woche'; percent: number; dueDate: string; description?: string; outcome?: string; metric?: string }>
@@ -104,6 +110,12 @@ export function CommandPalette({
             />
           </div>
         </label>
+        {!query.trim() && recentSearches.length > 0 && (
+          <section className="lifeos-recent-searches" aria-label="Letzte Suchen">
+            <div><strong>Letzte Suchen</strong><button type="button" className="small-button" onClick={onClearSearches}>Löschen</button></div>
+            <div>{recentSearches.map(recent => <button key={recent} type="button" className="secondary-button" onClick={() => setQuery(recent)}>{recent}</button>)}</div>
+          </section>
+        )}
         <div className="lifeos-palette-list">
           <button type="button" className="lifeos-palette-item" onClick={() => onAskJo(query.trim())}>
             <strong>YO fragen</strong>
@@ -128,7 +140,7 @@ export function CommandPalette({
               key={`${hit.kind}-${hit.id}`}
               type="button"
               className="lifeos-palette-item"
-              onClick={() => onOpenHit(hit)}
+              onClick={() => { if (query.trim()) onRememberSearch(query.trim()); onOpenHit(hit) }}
             >
               <strong>{hit.title}</strong>
               <span>{hit.snippet === KIND_LABELS[hit.kind] ? hit.snippet : `${KIND_LABELS[hit.kind]} · ${hit.snippet}`}</span>
