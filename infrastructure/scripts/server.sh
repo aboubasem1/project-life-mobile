@@ -22,7 +22,7 @@ done
 [[ -n $run ]] || { echo "The run did not start."; exit 1; }
 show() { # job name: wait for its end, print the states
   local job= state=
-  for _ in $(seq 1 180); do
+  for _ in $(seq 1 320); do
     read -r job state < <(gh api "$repo/actions/runs/$run/jobs" --jq ".jobs[]|select(.name==\"$1\")|\"\(.id) \(.conclusion // \"-\")\"") || true
     [[ -z $state || $state == - ]] || break
     sleep 5
@@ -33,6 +33,6 @@ show() { # job name: wait for its end, print the states
 }
 show action
 if [[ $action == connect-voice ]]; then
-  echo "Approve in Paperclip within ten minutes, path: $(sed -n 's/^APPROVAL=//p' "$d/out" | base64 -d | openssl pkeyutl -decrypt -inkey "$d/key" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256)"
+  echo "Approve in Paperclip within ten minutes, then approve the new agent under approvals. Path: $(sed -n 's/^APPROVAL=//p' "$d/out" | base64 -d | openssl pkeyutl -decrypt -inkey "$d/key" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256)"
   show approved
 fi
