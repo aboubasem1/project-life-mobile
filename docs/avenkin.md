@@ -24,7 +24,7 @@ Per Sprache Aufträge an OpenCode und Hermes geben und den Stand abfragen. Kein 
 
 ### Einschalten
 
-1. In LifeOS unter Integrationen → Ray-Ban Meta · Avenkin → „Agenten per Sprache“ die Raum-ID kopieren und als GitHub-Secret `AVENKIN_AGENT_ROOM_ID` speichern. Das nächste Deployment überträgt sie auf den Server. `GITHUB_ADMIN_TOKEN` muss ebenfalls gesetzt sein (Actions lesen und schreiben für dieses Repository).
+1. In LifeOS unter Integrationen → Ray-Ban Meta · Avenkin → „Agenten per Sprache“ die Raum-ID kopieren und als GitHub-Secret `AVENKIN_AGENT_ROOM_ID` speichern. Das nächste Deployment überträgt sie auf den Server. Zusätzlich nötig ist das Secret `REPO_ADMIN_TOKEN`: ein Fine-grained Token nur für dieses Repository mit Actions, Contents und Pull requests (lesen und schreiben). Der Server bekommt es als `GITHUB_ADMIN_TOKEN`, der Ablauf öffnet damit den Pull Request.
 2. Das Agentenrecht ankreuzen, neuen Header-Wert kopieren, in Avenkin ersetzen und „Discover Tools“ wählen. Alte Tokens können keine Aufträge geben.
 
 Ausschalten: Wert in der geschützten Serverumgebung leeren und die API neu starten. Das Löschen des GitHub-Secrets allein reicht nicht, weil ein Deployment fehlende Werte unverändert lässt.
