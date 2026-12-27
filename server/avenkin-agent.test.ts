@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, it, vi } from 'vitest'
 import assert from 'node:assert/strict'
-import { agentAccessConfigured, callAgentTool } from './avenkin-agent.js'
+import { agentAccessConfigured, agentToolsFor, callAgentTool } from './avenkin-agent.js'
 
 type Job = { id: string; target: string; dispatch_state: string; issue_id: string | null; room: string; fingerprint: string }
 const jobs: Job[] = []
@@ -68,6 +68,11 @@ it('fails closed outside the configured owner, without confirmation or for pause
   await submit()
   assert.equal(posts, 0)
   assert.equal(jobs.length, 0)
+})
+it('offers only connected agents', () => {
+  const submitTool = agentToolsFor(room).find(tool => tool.name === 'lifeos_agent_submit')
+  assert.deepEqual((submitTool?.inputSchema.properties as { target: { enum: string[] } }).target.enum, ['opencode'])
+  assert.deepEqual(agentToolsFor('other'), [])
 })
 it('allows plain HTTP only for the private Paperclip container', () => {
   for (const [url, allowed] of [['http://paperclip:3100', true], ['http://paperclip.example', false], ['http://paperclip:80', false], ['http://user@paperclip:3100', false]] as const) {

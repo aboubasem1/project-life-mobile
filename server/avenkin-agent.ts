@@ -32,6 +32,14 @@ function config(roomId: string): Config | undefined {
   } catch { return }
 }
 export const agentAccessConfigured = (roomId: string) => Boolean(config(roomId))
+// Offer only connected agents, so the assistant does not suggest others.
+export function agentToolsFor(roomId: string) {
+  const c = config(roomId)
+  if (!c) return []
+  const targets = targetSchema.enum.filter(name => c.agents[name as Target])
+  return agentTools.map(tool => tool.name !== 'lifeos_agent_submit' ? tool
+    : { ...tool, inputSchema: { ...tool.inputSchema, properties: { ...tool.inputSchema.properties, target: { ...targetSchema, enum: targets } } } })
+}
 
 function obj(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v)

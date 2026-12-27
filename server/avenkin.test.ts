@@ -12,8 +12,10 @@ vi.mock('./sync-store.js', () => ({
 vi.mock('./sync-core.js', () => ({ SyncHttpError: Error }))
 
 vi.mock('./avenkin-agent.js', () => ({
-  agentTools: [{ name: 'lifeos_agent_submit', inputSchema: { properties: { target: {}, brief: {}, confirmed: {} } } }],
-  agentAccessConfigured: () => true,
+  ...(() => {
+    const agentTools = [{ name: 'lifeos_agent_submit', inputSchema: { properties: { target: {}, brief: {}, confirmed: {} } } }]
+    return { agentTools, agentToolsFor: () => agentTools }
+  })(),
   callAgentTool: async () => ({ dispatch_state: 'submitted' }),
 }))
 
