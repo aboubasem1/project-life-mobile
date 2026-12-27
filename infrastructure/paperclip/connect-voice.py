@@ -178,6 +178,17 @@ def prepare():
     ask()
 
 
+def wait_for_hire(agent):
+    # The company may ask the owner about each new agent. Only the owner decides that, in Paperclip under approvals.
+    for _ in range(120):
+        status = api("GET", "/agents/" + agent)["status"]
+        need(status != "terminated", "the new agent was declined")
+        if status != "pending_approval":
+            return
+        time.sleep(5)
+    raise SystemExit("Stop: the new agent was not approved within ten minutes, run connect-voice again")
+
+
 def finish():
     room = owner_room()
     wait_for_approval()
@@ -196,9 +207,11 @@ def finish():
             sender = voice[0]["id"]
         else:
             # Only owns the key. It never gets work, so it stays without a schedule or wake-ups.
-            sender = api("POST", f"/companies/{company}/agents", {
+            hired = api("POST", f"/companies/{company}/agent-hires", {
                 "name": VOICE, "role": "general", "adapterType": "process", "adapterConfig": {"command": "true"},
-                "runtimeConfig": {"heartbeat": {"enabled": False, "wakeOnDemand": False}}})["id"]
+                "runtimeConfig": {"heartbeat": {"enabled": False, "wakeOnDemand": False}}})
+            sender = (hired.get("agent") or hired)["id"]
+        wait_for_hire(sender)
         old = [k for k in rows(api("GET", f"/agents/{sender}/keys"), "keys") if not k.get("revokedAt")]
         key = api("POST", f"/agents/{sender}/keys", {"name": "lifeos"})["token"]
         store({"AVENKIN_AGENT_ROOM_ID": room, "AVENKIN_PAPERCLIP_URL": "http://paperclip:3100", "AVENKIN_PAPERCLIP_TOKEN": key,
