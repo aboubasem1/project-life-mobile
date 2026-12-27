@@ -9,7 +9,7 @@ import {
   type OutboundWebhook,
   type WebhookLog,
 } from '../../lib/lifeos'
-import { Field, LifeOsEmpty, LifeOsPage } from './lifeosUi'
+import { Field, LifeOsDisclosure, LifeOsEmpty, LifeOsPage } from './lifeosUi'
 import { AgentAccess } from './AgentAccess'
 import { ChatGptAccess } from './ChatGptAccess'
 import { InfrastructureCenter } from './InfrastructureCenter'
@@ -46,20 +46,29 @@ export function IntegrationsView({
   onAddOutbound: (url: string, events: DomainEventType[]) => void
   onToggleOutbound: (id: string, enabled: boolean) => void
 }) {
-  const [secret, setSecret] = useState('')
+  const [secrets, setSecrets] = useState<Record<string, string>>({})
+  const [section, setSection] = useState<'agents' | 'devices' | 'connectors'>('agents')
   const [outUrl, setOutUrl] = useState('')
   const [events, setEvents] = useState<DomainEventType[]>(['review.completed'])
 
   return (
     <LifeOsPage eyebrow="Einstellungen" title="Integrationen">
-      <InfrastructureCenter />
-      <ChatGptAccess />
-      <AgentAccess />
-      <AvenkinAccess />
+      <div className="workspace-filter" role="group" aria-label="Integrationsbereiche">
+        <button type="button" aria-pressed={section === 'agents'} onClick={() => setSection('agents')}>KI &amp; Agenten</button>
+        <button type="button" aria-pressed={section === 'devices'} onClick={() => setSection('devices')}>Geräte &amp; Server</button>
+        <button type="button" aria-pressed={section === 'connectors'} onClick={() => setSection('connectors')}>Connectoren &amp; Webhooks</button>
+      </div>
+      <div className="workspace-panel" hidden={section !== 'agents'}>
+        <ChatGptAccess />
+        <AgentAccess />
+      </div>
+      <div className="workspace-panel" hidden={section !== 'devices'}>
+        <AvenkinAccess />
+        <InfrastructureCenter />
+      </div>
+      <div className="workspace-panel" hidden={section !== 'connectors'}>
       <section className="card">
-        <p className="lifeos-body">
-          Connectoren sind die Steckdose. Externe Apps bleiben austauschbar. n8n ist optionaler Transport, nicht das Gehirn.
-        </p>
+        <h3>Verbindungen</h3>
         {CONNECTOR_CATALOG.map(definition => {
           const instance = instances.find(item => item.connectorId === definition.id)
           return (
@@ -67,20 +76,19 @@ export function IntegrationsView({
               <div>
                 <strong>{definition.provider}</strong>
                 <p className="field-hint">{definition.description}</p>
-                <p className="field-hint">
-                  Auth: {definition.authentication} · {definition.capabilities.join(', ')}
-                  {instance ? ` · ${instance.status}` : ' · nicht verbunden'}
-                  {instance?.lastSyncAt ? ` · Sync ${new Date(instance.lastSyncAt).toLocaleString('de-DE')}` : ''}
-                </p>
-                {instance?.lastError && <p className="lifeos-error">{instance.lastError}</p>}
+                <p className="field-hint">{instance?.status === 'connected' ? 'Verbunden' : instance?.status ?? 'Nicht verbunden'}{instance?.lastSyncAt ? ` · Sync ${new Date(instance.lastSyncAt).toLocaleString('de-DE')}` : ''}</p>
+                <details><summary>Technische Details</summary><p className="field-hint">Auth: {definition.authentication} · {definition.capabilities.join(', ')}</p>
                 {instance && <p className="field-hint">Config: {JSON.stringify(redactConfig(instance.configuration))}</p>}
+                </details>
+                {instance?.lastError && <p className="lifeos-error">{instance.lastError}</p>}
               </div>
               <div className="lifeos-actions">
                 {definition.authentication === 'webhook' && (
                   <input
                     className="dashboard-plus-input"
-                    value={secret}
-                    onChange={event => setSecret(event.target.value)}
+                    type="password" autoComplete="off" aria-label={`Webhook-Secret für ${definition.provider}`}
+                    value={secrets[definition.id] ?? ''}
+                    onChange={event => setSecrets(current => ({ ...current, [definition.id]: event.target.value }))}
                     placeholder="Webhook-Secret (wird gehasht)"
                   />
                 )}
@@ -91,8 +99,8 @@ export function IntegrationsView({
                     type="button"
                     className="secondary-button"
                     onClick={() => {
-                      onConnect(definition.id, secret || undefined)
-                      setSecret('')
+                      onConnect(definition.id, secrets[definition.id] || undefined)
+                      setSecrets(current => ({ ...current, [definition.id]: '' }))
                     }}
                   >
                     Verbinden
@@ -124,6 +132,7 @@ export function IntegrationsView({
             <button
               key={item}
               type="button"
+              aria-pressed={events.includes(item)}
               className={events.includes(item) ? 'choice-button is-active' : 'choice-button'}
               onClick={() => setEvents(current => current.includes(item) ? current.filter(value => value !== item) : [...current, item])}
             >
@@ -151,8 +160,7 @@ export function IntegrationsView({
         ))}
       </section>
 
-      <section className="card">
-        <span className="eyebrow">Logs</span>
+      <LifeOsDisclosure title={`Webhook-Protokoll (${logs.length})`}>
         {logs.length === 0 ? (
           <LifeOsEmpty title="Keine Webhook-Logs" text="Inbound-Requests erscheinen hier ohne Secrets." />
         ) : (
@@ -163,7 +171,8 @@ export function IntegrationsView({
             </div>
           ))
         )}
-      </section>
+      </LifeOsDisclosure>
+      </div>
     </LifeOsPage>
   )
 }

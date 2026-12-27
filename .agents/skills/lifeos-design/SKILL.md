@@ -15,6 +15,13 @@ Read design-check and progressive-disclosure-ui before UI edits. Preserve the ex
 - Search history is session-only; do not persist or send private searches. Reuse existing YO privacy modes.
 - Verify behavior, scrolling, focus, contrast and bundle size. Never deploy failing changes.
 
+## Workspace standards
+- Keep navigation and surface structure consistent with LifeOsPage; use LifeOsDisclosure for technical settings, historical data and optional fields, not primary actions.
+- Real progress comes from the existing task/project/goal/review data. Keep completed work discoverable and reversible. Move keyboard focus to a surviving action after completing a task.
+- Group Integrations by user intent, retain input drafts while switching, obscure secret input and keep logs secondary. Never log credentials.
+- Learning Studio presents one due card; WebGL is opt-in. Prefer real infrastructure metrics to decorative graphics.
+- Verify new workspace behavior at 320px, 390px and desktop in the existing browser checks, including keyboard disclosure and overflow. No parallel component library.
+
 ## Pinned source library
 The following sources were reviewed or catalogued; they are references, not all installed runtime dependencies. No executable external hooks are installed.
 

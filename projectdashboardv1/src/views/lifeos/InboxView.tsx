@@ -8,7 +8,7 @@ import {
 } from '../../lib/lifeos'
 import { getLifeOsFileUrl } from '../../lib/objectStorage'
 import { reviewDocument } from '../../lib/lifeos/documentReview'
-import { ChipRow, LifeAreaSelect, LifeOsEmpty, LifeOsPage } from './lifeosUi'
+import { ChipRow, LifeAreaSelect, LifeOsDisclosure, LifeOsEmpty, LifeOsPage } from './lifeosUi'
 import { MemoryProposals } from './MemoryProposals'
 
 const TARGETS: CaptureTargetType[] = ['task', 'note', 'knowledge', 'goal', 'event', 'decision', 'reference']
@@ -90,6 +90,7 @@ export function InboxView({
                 key={item.id}
                 type="button"
                 className={item.id === selected?.id ? 'lifeos-list-item is-active' : 'lifeos-list-item'}
+                aria-pressed={item.id === selected?.id}
                 onClick={() => {
                   setOpenId(item.id)
                   onOpen(item.id)
@@ -141,6 +142,7 @@ export function InboxView({
                   <button
                     key={type}
                     type="button"
+                    aria-pressed={selected.targetType === type}
                     className={selected.targetType === type ? 'choice-button is-active' : 'choice-button'}
                     onClick={() => onClassify(selected.id, type)}
                   >
@@ -148,6 +150,7 @@ export function InboxView({
                   </button>
                 ))}
               </ChipRow>
+              <LifeOsDisclosure title="Projekt, Ziel & Lebensbereich zuordnen">
               <label className="text-field">
                 <span>Projekt</span>
                 <select
@@ -172,6 +175,7 @@ export function InboxView({
                 value={selected.lifeArea}
                 onChange={lifeArea => onLink(selected.id, { projectId: selected.projectId, goalId: selected.goalId, lifeArea })}
               />
+              </LifeOsDisclosure>
               <div className="lifeos-actions">
                 <button type="button" className="primary-button" onClick={() => onConvert(selected.id)} disabled={selected.targetType === 'inbox'}>
                   Umwandeln

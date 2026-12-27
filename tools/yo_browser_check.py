@@ -123,6 +123,22 @@ def check(browser, root, width, height):
     dialog.get_by_role("button", name="Agenten", exact=True).click()
     expect(dialog).not_to_be_visible()
     assert "#/integrations" in page.url
+    # Workspace: a single active integration group, keyboard-accessible disclosure.
+    integration_group = page.get_by_role("group", name="Integrationsbereiche")
+    expect(integration_group.get_by_role("button", name="KI & Agenten")).to_have_attribute("aria-pressed", "true")
+    infra = page.get_by_role("heading", name="Infrastructure Command Center")
+    expect(infra).not_to_be_visible()
+    integration_group.get_by_role("button", name="Geräte & Server").click()
+    expect(infra).to_be_visible()
+    integration_group.get_by_role("button", name="Connectoren & Webhooks").click()
+    expect(infra).not_to_be_visible()
+    expect(page.get_by_role("heading", name="Verbindungen", exact=True)).to_be_visible()
+    logs = page.locator("details").filter(has_text="Webhook-Protokoll")
+    expect(logs).not_to_have_attribute("open", "")
+    logs.locator("summary").focus()
+    page.keyboard.press("Enter")
+    expect(logs).to_have_attribute("open", "")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     assert not errors, errors
     context.close()
     print(f"PASS YO {width}x{height}")

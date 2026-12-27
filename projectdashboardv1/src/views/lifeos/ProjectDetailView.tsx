@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { projectProgress, resolveLifeArea, resolveNextAction, type GoalLike, type KnowledgeItem, type Decision, type ActivityRecord, type LifeAreaKey } from '../../lib/lifeos'
-import { Field, LifeAreaMark, LifeAreaSelect, LifeOsEmpty, LifeOsPage } from './lifeosUi'
+import { Field, LifeAreaMark, LifeAreaSelect, LifeOsDisclosure, LifeOsEmpty, LifeOsPage, LifeOsProgress } from './lifeosUi'
 
 type ProjectStatus = 'active' | 'paused' | 'done' | 'archived'
 
@@ -54,6 +55,18 @@ export function ProjectDetailView({
   onOpenKnowledge: (id: string) => void
 }) {
   const [milestoneDraft, setMilestoneDraft] = useState('')
+  const [showDone, setShowDone] = useState(false)
+  const [showAreas, setShowAreas] = useState(false)
+  const taskList = useRef<HTMLDivElement>(null)
+  const historyButton = useRef<HTMLButtonElement>(null)
+  const moveFocus = useRef(false)
+  const reduced = useReducedMotion()
+  useLayoutEffect(() => {
+    if (!moveFocus.current) return
+    moveFocus.current = false
+    const next = taskList.current?.querySelector<HTMLButtonElement>('.lifeos-list-item:not(.is-done) .lifeos-task-toggle')
+    ;(next ?? historyButton.current)?.focus({ preventScroll: true })
+  }, [project?.tasks])
   const next = useMemo(() => project ? resolveNextAction(project) : null, [project])
   const progress = project ? projectProgress(project) : 0
 
@@ -80,9 +93,67 @@ export function ProjectDetailView({
       title={project.label}
       action={<button type="button" className="small-button" onClick={onBack}><ArrowLeft size={14} /> Lab</button>}
     >
+      <section className="card workspace-next">
+        <LifeOsProgress label="Projektfortschritt" value={progress} detail={`${project.tasks.filter(task => task.done).length} von ${project.tasks.length} Aufgaben`} />
+        <h3>Nächster konkreter Schritt</h3>
+        <p className="workspace-next__value">{next?.text ?? 'Keine offene Aufgabe'}</p>
+      </section>
+      <section className="card">
+        <div className="workspace-heading"><h3>Aufgaben</h3><span className="field-hint">{project.tasks.filter(task => !task.done).length} offen</span></div>
+        <div ref={taskList} className="editable-task-list">
+          {project.tasks.filter(task => !task.done || showDone || task.id === searchTask?.id).map(task => {
+            const resolved = resolveLifeArea({
+              explicit: task.lifeArea,
+              project,
+              goal: goals.find(item => item.id === project.goalId),
+            })
+            return (
+              <motion.div layout={reduced ? false : 'position'} transition={{ layout: { duration: .21, ease: [.23,1,.32,1] } }} key={task.id} className={task.done ? 'lifeos-list-item is-done' : 'lifeos-list-item'}
+                ref={searchTask?.id === task.id ? focusedTask : undefined}
+                tabIndex={searchTask?.id === task.id ? -1 : undefined}
+                data-search-target={searchTask?.id === task.id ? 'true' : undefined}>
+                <button type="button" className="lifeos-task-toggle workspace-task-toggle" aria-pressed={task.done} onClick={event => {
+                  moveFocus.current = !task.done && event.detail === 0 && !showDone
+                  onToggleTask(task.id)
+                }}>
+                  <span className="workspace-task-toggle__mark" aria-hidden="true">{task.done ? '✓' : ''}</span>
+                  <strong>{task.title}</strong>
+                  <span className="workspace-task-toggle__meta">
+                    {task.done ? 'Erledigt' : 'Offen'}
+                    {task.plannedMinutes != null ? ` · geplant ${task.plannedMinutes}m` : ''}
+                    {task.actualMinutes != null ? ` · tatsächlich ${task.actualMinutes}m` : ''}
+                    {` · ${resolved.key ? resolved.key : 'Unclassified'}${resolved.source !== 'explicit' && resolved.key ? ' · geerbt' : ''}`}
+                  </span>
+                </button>
+                {showAreas && <LifeAreaSelect
+                  compact
+                  value={task.lifeArea}
+                  inherited={resolved.source === 'explicit' ? undefined : resolved.key}
+                  onChange={lifeArea => onPatchTask(task.id, { lifeArea })}
+                />}
+              </motion.div>
+            )
+          })}
+        </div>
+        {project.tasks.length > 0 && <button type="button" className="small-button workspace-areas-toggle" aria-pressed={showAreas} onClick={() => setShowAreas(current => !current)}>{showAreas ? 'Bereichsauswahl ausblenden' : 'Aufgabenbereiche bearbeiten'}</button>}
+        {project.tasks.some(task => task.done) && <button ref={historyButton} type="button" className="secondary-button" aria-expanded={showDone} onClick={() => setShowDone(current => !current)}>{showDone ? 'Erledigte ausblenden' : `Erledigte anzeigen (${project.tasks.filter(task => task.done).length})`}</button>}
+        <div className="lifeos-inline">
+          <button
+            type="button"
+            className="secondary-button secondary-button--full"
+            onClick={() => onAddTask()}
+          >
+            <Plus size={14} /> Aufgabe erfassen
+          </button>
+        </div>
+      </section>
+
       <details className="card lifeos-disclosure">
-        <summary>Projektdetails · {progress}%</summary>
+        <summary>Projektdetails</summary>
         <div className="lifeos-disclosure__body">
+        <Field label="Nächsten Schritt selbst festlegen">
+          <input value={project.nextAction ?? ''} onChange={event => onChange({ nextAction: event.target.value })} placeholder="Optional" />
+        </Field>
         <Field label="Titel">
           <input value={project.label} onChange={event => onChange({ label: event.target.value })} />
         </Field>
@@ -141,32 +212,8 @@ export function ProjectDetailView({
             inherited={!project.lifeArea && Boolean(goals.find(item => item.id === project.goalId)?.lifeArea)}
           />
         </p>
-        <div className="progress-ring-wrap">
-          <div>
-            <div className="prog-label">Progress</div>
-            <div className="prog-sub">{project.tasks.filter(task => task.done).length} von {project.tasks.length} Aufgaben</div>
-          </div>
-          <div className="prog-num">{progress}%</div>
-        </div>
         </div>
       </details>
-
-      <section className="card">
-        <span className="eyebrow">Next Action</span>
-        <h3>Nächster konkreter Schritt</h3>
-        <Field label="Manuell setzen">
-          <input
-            value={project.nextAction ?? ''}
-            onChange={event => onChange({ nextAction: event.target.value })}
-            placeholder="Nur setzen, wenn du ihn kennst"
-          />
-        </Field>
-        <p className="field-hint">
-          {next
-            ? `${next.source === 'manual' ? 'Manuell' : 'Aus offener Aufgabe'}: ${next.text}`
-            : 'Keine Next Action — keine offene Aufgabe vorhanden.'}
-        </p>
-      </section>
 
       <details className="card lifeos-disclosure">
         <summary>Meilensteine · {project.milestones?.filter(item => item.done).length ?? 0}/{project.milestones?.length ?? 0}</summary>
@@ -186,10 +233,10 @@ export function ProjectDetailView({
           ))}
         </div>
         <div className="lifeos-inline">
-          <input className="dashboard-plus-input" value={milestoneDraft} onChange={event => setMilestoneDraft(event.target.value)} placeholder="Milestone" />
+          <input className="dashboard-plus-input" value={milestoneDraft} onChange={event => setMilestoneDraft(event.target.value)} aria-label="Meilenstein" placeholder="Meilenstein" />
           <button
             type="button"
-            className="secondary-button"
+            className="secondary-button" aria-label="Meilenstein hinzufügen" disabled={!milestoneDraft.trim()}
             onClick={() => {
               if (!milestoneDraft.trim()) return
               onChange({
@@ -204,53 +251,7 @@ export function ProjectDetailView({
         </div>
       </details>
 
-      <section className="card">
-        <span className="eyebrow">Tasks</span>
-        <div className="editable-task-list">
-          {project.tasks.map(task => {
-            const resolved = resolveLifeArea({
-              explicit: task.lifeArea,
-              project,
-              goal: goals.find(item => item.id === project.goalId),
-            })
-            return (
-              <div key={task.id} className={task.done ? 'lifeos-list-item is-done' : 'lifeos-list-item'}
-                ref={searchTask?.id === task.id ? focusedTask : undefined}
-                tabIndex={searchTask?.id === task.id ? -1 : undefined}
-                data-search-target={searchTask?.id === task.id ? 'true' : undefined}>
-                <button type="button" className="lifeos-task-toggle" onClick={() => onToggleTask(task.id)}>
-                  <strong>{task.title}</strong>
-                  <span>
-                    {task.done ? 'Erledigt' : 'Offen'}
-                    {task.plannedMinutes != null ? ` · geplant ${task.plannedMinutes}m` : ''}
-                    {task.actualMinutes != null ? ` · tatsächlich ${task.actualMinutes}m` : ''}
-                    {` · ${resolved.key ? resolved.key : 'Unclassified'}${resolved.source !== 'explicit' && resolved.key ? ' · geerbt' : ''}`}
-                  </span>
-                </button>
-                <LifeAreaSelect
-                  compact
-                  value={task.lifeArea}
-                  inherited={resolved.source === 'explicit' ? undefined : resolved.key}
-                  onChange={lifeArea => onPatchTask(task.id, { lifeArea })}
-                />
-              </div>
-            )
-          })}
-        </div>
-        <div className="lifeos-inline">
-          <button
-            type="button"
-            className="secondary-button secondary-button--full"
-            onClick={() => onAddTask()}
-          >
-            <Plus size={14} /> Aufgabe erfassen
-          </button>
-        </div>
-      </section>
-
-      <section className="card">
-        <span className="eyebrow">Kontext</span>
-        <h3>Notes / Knowledge / Decisions / Activity</h3>
+      <LifeOsDisclosure title="Verknüpftes Wissen, Entscheidungen & Aktivität">
         {notes.length > 0 && <ul className="lifeos-plain-list">{notes.map(note => <li key={note}>{note}</li>)}</ul>}
         {knowledge.length === 0 && decisions.length === 0 && activities.length === 0 && notes.length === 0 && (
           <p className="field-hint">Noch nichts verknüpft. Inbox → Projekt zuordnen.</p>
@@ -277,7 +278,7 @@ export function ProjectDetailView({
             </span>
           </div>
         ))}
-      </section>
+      </LifeOsDisclosure>
     </LifeOsPage>
   )
 }

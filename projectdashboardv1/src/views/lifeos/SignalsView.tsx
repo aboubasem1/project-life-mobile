@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { SIGNAL_TYPE_PRESETS, type ActivityRecord, type LifeAreaKey, type Signal } from '../../lib/lifeos'
-import { Field, LifeAreaSelect, LifeOsEmpty, LifeOsPage } from './lifeosUi'
+import { Field, LifeAreaSelect, LifeOsDisclosure, LifeOsEmpty, LifeOsPage } from './lifeosUi'
 
 export function SignalsView({
   signals,
@@ -26,19 +26,19 @@ export function SignalsView({
   const submitSignal = (event: FormEvent) => {
     event.preventDefault()
     const parsed = Number(value.replace(',', '.'))
-    if (!Number.isFinite(parsed)) return
+    if (!value.trim() || !Number.isFinite(parsed)) return
     onRecord({ type: customType.trim() || type, value: parsed, unit })
     setValue('')
   }
 
   const submitActivity = (event: FormEvent) => {
     event.preventDefault()
-    if (!title.trim()) return
+    if (!title.trim() || !date || [planned, actual].some(duration => duration.trim() && (!Number.isFinite(Number(duration)) || Number(duration) < 0))) return
     onActivity({
       title: title.trim(),
       date,
-      plannedDurationMin: planned ? Number(planned) : undefined,
-      actualDurationMin: actual ? Number(actual) : undefined,
+      plannedDurationMin: planned.trim() ? Number(planned) : undefined,
+      actualDurationMin: actual.trim() ? Number(actual) : undefined,
       lifeArea: activityArea,
     })
     setTitle('')
@@ -56,9 +56,11 @@ export function SignalsView({
               <button
                 key={item.type}
                 type="button"
-                className={type === item.type ? 'choice-button is-active' : 'choice-button'}
+                className={!customType.trim() && type === item.type ? 'choice-button is-active' : 'choice-button'}
+                aria-pressed={!customType.trim() && type === item.type}
                 onClick={() => {
                   setType(item.type)
+                  setCustomType('')
                   setUnit(item.unit)
                 }}
               >
@@ -69,9 +71,11 @@ export function SignalsView({
           <div className="lifeos-inline">
             <Field label="Wert"><input value={value} onChange={event => setValue(event.target.value)} inputMode="decimal" required /></Field>
             <Field label="Einheit"><input value={unit} onChange={event => setUnit(event.target.value)} /></Field>
-            <Field label="Eigener Typ"><input value={customType} onChange={event => setCustomType(event.target.value)} placeholder="optional" /></Field>
           </div>
-          <button type="submit" className="primary-button">Signal speichern</button>
+          <LifeOsDisclosure title={customType.trim() ? `Eigener Typ: ${customType.trim()}` : "Eigener Signaltyp"}>
+            <Field label="Eigener Typ"><input value={customType} onChange={event => setCustomType(event.target.value)} placeholder="optional" /></Field>
+          </LifeOsDisclosure>
+          <button type="submit" className="primary-button" disabled={!value.trim() || !Number.isFinite(Number(value.replace(',', '.')))}>Signal speichern</button>
         </form>
       </section>
 

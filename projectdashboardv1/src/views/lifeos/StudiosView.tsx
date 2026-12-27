@@ -1,10 +1,10 @@
 import { Bot, BookOpen, CalendarCheck, CalendarDays, ChevronRight, GraduationCap, History, Inbox, Palette, Plug, Printer } from 'lucide-react'
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { dueReviews, type KnowledgeItem, type KnowledgeReview } from '../../lib/lifeos'
 import { navigateHash, navigateKnowledgeHash, navigateStudiosSection, type StudiosSection } from '../../lib/routing'
 import { AgentControl } from './AgentControl'
 import { ActiveRecallPanel } from './ActiveRecallPanel'
-import { LifeOsEmpty, LifeOsPage } from './lifeosUi'
+import { LifeOsDisclosure, LifeOsEmpty, LifeOsPage } from './lifeosUi'
 
 const CreativeGLPreview = lazy(() => import('./CreativeGLPreview').then(module => ({ default: module.CreativeGLPreview })))
 
@@ -126,12 +126,13 @@ function LearningStudio({ items, reviews, onReviewsChange, onAskYo }: {
       {due.length ? (
         <>
           <p className="field-hint" role="status">{due.length === 1 ? '1 Karte ist fällig.' : `${due.length} Karten sind fällig.`}</p>
-          {due.map(item => (
-            <section key={item.id} className="card">
-              <h3>{item.title}</h3>
-              <ActiveRecallPanel item={item} reviews={reviews} onChangeReviews={onReviewsChange} />
-            </section>
-          ))}
+          <section key={due[0].id} className="card workspace-next">
+            <h3>{due[0].title}</h3>
+            <ActiveRecallPanel item={due[0]} reviews={reviews} onChangeReviews={onReviewsChange} />
+          </section>
+          {due.length > 1 && <LifeOsDisclosure title={`Weitere Wiederholungen (${due.length - 1})`}>
+            {due.slice(1).map(item => <div key={item.id} className="lifeos-list-item"><strong>{item.title}</strong></div>)}
+          </LifeOsDisclosure>}
         </>
       ) : (
         <section className="card">
@@ -155,6 +156,7 @@ function LearningStudio({ items, reviews, onReviewsChange, onAskYo }: {
 
 /** Creative & Design Studio: reel analysis, transition recipes and design principles. */
 function CreativeStudio() {
+  const [previewOpen, setPreviewOpen] = useState(false)
   return (
     <LifeOsPage eyebrow="Studio" title="Kreativ & Design" action={
       <button type="button" className="small-button" onClick={navigateStudios}>Zur Übersicht</button>
@@ -173,11 +175,11 @@ function CreativeStudio() {
       <section className="card">
         <h3>Übergangs-Vorschau</h3>
         <p className="field-hint">Lokale WebGL-Vorschau für Übergänge, ohne Medienupload und ohne Render.</p>
-        <Suspense fallback={<p role="status">Vorschau wird geladen…</p>}><CreativeGLPreview /></Suspense>
+        <button type="button" className="secondary-button" aria-expanded={previewOpen} onClick={() => setPreviewOpen(current => !current)}>{previewOpen ? 'Vorschau schließen' : 'Vorschau starten'}</button>
+        {previewOpen && <Suspense fallback={<p role="status">Vorschau wird geladen…</p>}><CreativeGLPreview /></Suspense>}
       </section>
 
-      <section className="card">
-        <h3>Design-Prinzipien</h3>
+      <LifeOsDisclosure title="Design-Prinzipien">
         <p className="field-hint">Regeln für neue LifeOS-Screens, geprüft bei 390 px Breite:</p>
         <ul className="studios-principles">
           <li>Ein Schritt, eine Entscheidung.</li>
@@ -187,7 +189,7 @@ function CreativeStudio() {
           <li>Zeige, was erledigt ist und was offen bleibt.</li>
           <li>Fertig bedeutet: geprüft, inklusive dem, was nicht geprüft wurde.</li>
         </ul>
-      </section>
+      </LifeOsDisclosure>
     </LifeOsPage>
   )
 }

@@ -1,5 +1,5 @@
 import { AREA_REVIEW_PROMPTS, REVIEW_TYPE_LABELS, areaLabel, formatMinutes, type Review, type ReviewType } from '../../lib/lifeos'
-import { Field, LifeOsEmpty, LifeOsPage } from './lifeosUi'
+import { Field, LifeOsDisclosure, LifeOsEmpty, LifeOsPage, LifeOsProgress } from './lifeosUi'
 
 export function ReviewView({
   reviews,
@@ -19,6 +19,7 @@ export function ReviewView({
   onSelect: (id: string) => void
 }) {
   const current = draft
+  const totalTasks = current ? current.aggregates.completedTasks + current.aggregates.openTasks : 0
 
   return (
     <LifeOsPage eyebrow="Review" title="Reviews">
@@ -29,13 +30,14 @@ export function ReviewView({
               key={type}
               type="button"
               className={current?.type === type ? 'choice-button is-active' : 'choice-button'}
+              aria-pressed={current?.type === type}
               onClick={() => onType(type)}
             >
               {REVIEW_TYPE_LABELS[type]}
             </button>
           ))}
         </div>
-        <button type="button" className="secondary-button" onClick={onStart}>
+        <button type="button" className={current ? "secondary-button" : "primary-button"} onClick={onStart}>
           Review aus vorhandenen Daten starten
         </button>
       </section>
@@ -48,6 +50,8 @@ export function ReviewView({
         <section className="card">
           <span className="eyebrow">{REVIEW_TYPE_LABELS[current.type]}</span>
           <h3>{current.periodStart} – {current.periodEnd}</h3>
+          {totalTasks > 0 && <LifeOsProgress value={current.aggregates.completedTasks / totalTasks * 100} label="Aufgaben abgeschlossen" detail={`${current.aggregates.completedTasks} von ${totalTasks}`} />}
+          <LifeOsDisclosure title="Zeitraumdaten & Auswertung">
           <ul className="lifeos-plain-list">
             <li>Aufgaben fertig / offen: {current.aggregates.completedTasks} / {current.aggregates.openTasks}</li>
             <li>Captures: {current.aggregates.captures} · Wissen: {current.aggregates.knowledge} · Decisions: {current.aggregates.decisions}</li>
@@ -86,6 +90,7 @@ export function ReviewView({
           {current.aggregates.projectProgress.map(item => (
             <p key={item.id} className="field-hint">{item.name}: {item.percent}%</p>
           ))}
+          </LifeOsDisclosure>
           <Field label="Was lief gut"><textarea value={current.whatWentWell} onChange={event => onChange({ whatWentWell: event.target.value })} rows={2} /></Field>
           <Field label="Was lief schlecht"><textarea value={current.whatWentWrong} onChange={event => onChange({ whatWentWrong: event.target.value })} rows={2} /></Field>
           <Field label="Was ich gelernt habe"><textarea value={current.whatILearned} onChange={event => onChange({ whatILearned: event.target.value })} rows={2} /></Field>
@@ -99,15 +104,14 @@ export function ReviewView({
       )}
 
       {reviews.length > 0 && (
-        <section className="card">
-          <span className="eyebrow">Historie</span>
+        <LifeOsDisclosure title={`Historie (${reviews.length})`}>
           {reviews.map(item => (
             <button key={item.id} type="button" className="lifeos-list-item" onClick={() => onSelect(item.id)}>
               <strong>{REVIEW_TYPE_LABELS[item.type]} {item.periodStart}</strong>
               <span>{item.completedAt ? 'Gespeichert' : 'Entwurf'}</span>
             </button>
           ))}
-        </section>
+        </LifeOsDisclosure>
       )}
     </LifeOsPage>
   )

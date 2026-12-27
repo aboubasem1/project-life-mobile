@@ -6,7 +6,7 @@ import {
   type DecisionStatus,
   type GoalLike,
 } from '../../lib/lifeos'
-import { Field, LifeAreaSelect, LifeOsEmpty, LifeOsPage } from './lifeosUi'
+import { Field, LifeAreaSelect, LifeOsDisclosure, LifeOsEmpty, LifeOsPage } from './lifeosUi'
 
 export function DecisionView({
   decisions,
@@ -64,6 +64,7 @@ export function DecisionView({
                 key={item.id}
                 type="button"
                 className={item.id === selected?.id ? 'lifeos-list-item is-active' : 'lifeos-list-item'}
+                aria-pressed={item.id === selected?.id}
                 onClick={() => onSelect(item.id)}
               >
                 <strong>{item.title}</strong>
@@ -79,6 +80,7 @@ export function DecisionView({
               <Field label="Entscheidung">
                 <textarea value={selected.decision} onChange={event => onChange(selected.id, { decision: event.target.value })} rows={3} />
               </Field>
+              <LifeOsDisclosure title="Kontext, Begründung & Alternativen">
               <Field label="Kontext">
                 <textarea value={selected.context} onChange={event => onChange(selected.id, { context: event.target.value })} rows={2} />
               </Field>
@@ -91,6 +93,8 @@ export function DecisionView({
               <Field label="Erwartetes Outcome">
                 <textarea value={selected.expectedOutcome} onChange={event => onChange(selected.id, { expectedOutcome: event.target.value })} rows={2} />
               </Field>
+              </LifeOsDisclosure>
+              <LifeOsDisclosure title="Verknüpfungen & Termin">
               <div className="lifeos-inline">
                 <label className="text-field">
                   <span>Projekt</span>
@@ -118,6 +122,8 @@ export function DecisionView({
                 </label>
               </div>
               <LifeAreaSelect value={selected.lifeArea} onChange={lifeArea => onChange(selected.id, { lifeArea })} />
+              </LifeOsDisclosure>
+              <LifeOsDisclosure title="Ergebnis & Bewertung">
               <Field label="Tatsächliches Outcome">
                 <textarea value={selected.actualOutcome ?? ''} onChange={event => onChange(selected.id, { actualOutcome: event.target.value })} rows={2} />
               </Field>
@@ -137,7 +143,10 @@ export function DecisionView({
                   {Object.entries(DECISION_STATUS_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
                 </select>
               </label>
-              <button type="button" className="secondary-button" onClick={() => onDelete(selected.id)}>Löschen</button>
+              </LifeOsDisclosure>
+              <LifeOsDisclosure title="Entscheidung verwalten">
+                <button type="button" className="secondary-button" onClick={() => onDelete(selected.id)}>Löschen</button>
+              </LifeOsDisclosure>
             </section>
           )}
         </div>
