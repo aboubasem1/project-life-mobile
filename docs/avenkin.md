@@ -33,10 +33,10 @@ Before release: confirm scope isolation, CI and a bounded live test on a non-pro
 ### Switch it on
 
 1. Deploy LifeOS. This creates the container network `lifeos-agents`. The feature stays off.
-2. In a terminal on the host run `python3 infrastructure/paperclip/connect-voice.py` from the deployed release and approve the request in Paperclip. The script takes over the host names allowed so far, joins Paperclip to the network (and goes back if it does not become healthy), creates the agent "LifeOS Voice" with a key, resumes the OpenCode agent and stores the settings in the protected LifeOS environment. Running it again replaces the key. With several paired rooms set LIFEOS_ROOM_ID.
+2. Run `infrastructure/scripts/server.sh connect-voice`. It prints a link that the owner approves in Paperclip within ten minutes. The script takes over the host names allowed so far, joins Paperclip to the network (and goes back if it does not become healthy), creates the agent "LifeOS Voice" with a key, resumes the OpenCode agent and stores the settings in the protected LifeOS environment. Running it again replaces the key.
 3. Check the private Paperclip access, deploy LifeOS again, copy a new token with the agent permission and run Discover Tools.
 
-`install-hermes.sh` does not know `lifeos-voice.yaml`: run the script again afterwards. The Hermes reels agent has no web or file access and turns every brief into a knowledge card, so it is not connected. Leave AVENKIN_HERMES_AGENT_ID empty until a suitable agent exists.
+`install-hermes.sh` does not know `lifeos-voice.yaml`: run `connect-voice` again afterwards. The Hermes reels agent has no web or file access and turns every brief into a knowledge card, so it is not connected. Leave AVENKIN_HERMES_AGENT_ID empty until a suitable agent exists.
 
 GitHub secrets of the same names are optional and win over the values on the server. Switch off: set the secret AVENKIN_AGENT_ROOM_ID to `off` and deploy again, or revoke the key in Paperclip for an immediate stop.
 

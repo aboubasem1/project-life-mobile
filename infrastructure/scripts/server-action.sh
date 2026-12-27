@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Runs on the host, started by the workflow "Server action". Prints states only: no host names, ids, keys or log lines,
+# because the workflow log is public.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+deploy_root=${LIFEOS_DEPLOY_ROOT:-/opt/lifeos}
+paperclip=lifeos-paperclip-pilot-paperclip-1
+pilot="$HOME/.local/share/lifeos-paperclip-pilot"
+
+lifeos() { docker ps -aq --filter label=com.docker.compose.project=lifeos --filter "label=com.docker.compose.service=$1"; }
+code() { curl -s -o /dev/null -m 5 -w '%{http_code}' "$1" || true; }
+paperclip_code() { code http://127.0.0.1:3100/api/health; }
+api_ok() { docker exec "$(lifeos api)" node -e "fetch('http://127.0.0.1:3000/api/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null; }
+wait_for() { for _ in $(seq 1 60); do "$@" && return 0; sleep 2; done; return 1; }
+paperclip_ok() { [[ $(paperclip_code) == 200 ]]; }
+paperclip_sql() {
+  local port
+  port=$(docker exec "$paperclip" sed -n '4p' /paperclip/instances/default/db/postmaster.pid)
+  [[ "$port" =~ ^[0-9]+$ ]]
+  docker run --rm --network "container:$paperclip" -e PGPASSWORD=paperclip postgres:18-alpine \
+    psql -XAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p "$port" -U paperclip -d paperclip -c "$1"
+}
+lock_paperclip() {
+  exec 8>"$pilot/.pilot-lock"
+  flock -n 8 || { echo "PAPERCLIP=locked_by_another_job"; exit 1; }
+  local running
+  running=$(paperclip_sql "select count(*) from heartbeat_runs where status='running'")
+  [[ "$running" == 0 ]] || { echo "PAPERCLIP=agent_run_active"; exit 1; }
+}
+
+status() {
+  local service id
+  echo "LIFEOS_REVISION=$(basename "$(readlink -f "$deploy_root/current")" | cut -c1-12)"
+  for service in db api chatgpt web backup; do
+    id=$(lifeos "$service")
+    echo "LIFEOS_$service=$([[ -n $id ]] && docker inspect -f '{{.State.Status}} {{with .State.Health}}{{.Status}}{{end}} restarts={{.RestartCount}}' "$id" || echo missing)"
+  done
+  echo "PAPERCLIP=$(docker inspect -f '{{.State.Status}}' "$paperclip" 2>/dev/null || echo missing) http=$(paperclip_code)"
+  echo "SHARED_NETWORK=$(docker network inspect lifeos-agents >/dev/null 2>&1 && echo present || echo absent) PAPERCLIP_JOINED=$(docker inspect -f '{{json .NetworkSettings.Networks}}' "$paperclip" 2>/dev/null | grep -c lifeos-agents || true)"
+  paperclip_sql "select 'AGENT='||name||' status='||status from agents order by name" || echo "AGENTS=unreadable"
+  docker exec "$(lifeos db)" sh -c "psql -XAt -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -c \"select 'PAIRED_ROOMS='||count(*) from lifeos_sync_rooms where cardinality(device_tokens)>0\"" || echo "PAIRED_ROOMS=unreadable"
+  echo "ENV_WRITABLE=$([[ -w "$deploy_root/shared/.env" ]] && echo yes || echo no) VOICE_CONFIGURED=$(grep -cE '^AVENKIN_PAPERCLIP_TOKEN=.+' "$deploy_root/shared/.env" 2>/dev/null || true)"
+  # The value itself never leaves the container.
+  docker exec "$(lifeos api)" node -e "const u=process.env.AVENKIN_PAPERCLIP_URL;if(!u)console.log('VOICE_LINK=not_configured');else fetch(u+'/api/companies/'+process.env.AVENKIN_PAPERCLIP_COMPANY_ID+'/agents',{headers:{Authorization:'Bearer '+process.env.AVENKIN_PAPERCLIP_TOKEN},signal:AbortSignal.timeout(8000)}).then(async r=>console.log('VOICE_LINK=http_'+r.status,'OPENCODE='+(r.ok?(await r.json()).find(a=>a.id===process.env.AVENKIN_OPENCODE_AGENT_ID)?.status:'unknown'))).catch(()=>console.log('VOICE_LINK=unreachable'))" || echo "VOICE_LINK=unreadable"
+  awk '/MemAvailable:/{print "MEMORY_FREE_MB="int($2/1024)}' /proc/meminfo
+  df -Pm / | awk 'END{print "DISK_FREE_MB="$4}'
+}
+
+case ${1:-} in
+status) status ;;
+restart-lifeos)
+  docker restart "$(lifeos api)" "$(lifeos web)" >/dev/null
+  wait_for api_ok && echo "LIFEOS=healthy" || { echo "LIFEOS=not_healthy"; exit 1; } ;;
+restart-paperclip)
+  lock_paperclip
+  docker restart -t 90 "$paperclip" >/dev/null
+  wait_for paperclip_ok && echo "PAPERCLIP=healthy" || { echo "PAPERCLIP=not_healthy"; exit 1; } ;;
+connect-voice)
+  lock_paperclip
+  LIFEOS_ENV_FILE="$deploy_root/shared/.env" python3 "$here/../paperclip/connect-voice.py" request ;;
+connect-voice-finish)
+  LIFEOS_ENV_FILE="$deploy_root/shared/.env" python3 "$here/../paperclip/connect-voice.py" finish ;;
+*) echo "Unknown action"; exit 2 ;;
+esac

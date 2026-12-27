@@ -21,6 +21,7 @@ Save tokens: search with `grep -n`, then read only those lines. Never read `App.
 | `server/jo-*.ts` | chat "YO" (called `jo` in code), privacy rules in `jo-policy.ts`, see `docs/jo-orchestrator.md` |
 | `server/chatgpt-*.ts` | separate container for the ChatGPT plan |
 | `server/reel-*.ts`, `memory-mcp.ts`, `agent-*.ts` | reel processing, knowledge access for agents |
+| `infrastructure/scripts/server.sh` | work on the host through GitHub, see below |
 | `infrastructure/scripts/`, `docker-compose.yml` | deployment and backups, see `docs/infrastructure/OPERATIONS.md` |
 
 In `App.tsx`, find a part with `grep -n "^function Name"`: `App` (state, handlers, layout), `TodayView`, `PlanView`, `CheckinView`, `ProgressView`, `DashboardPlusView`, `TaskEditor`, `QuickAddModal`, `FocusModal`, `SettingsModal`.
@@ -47,6 +48,18 @@ Database tests are skipped unless `JO_TEST_DATABASE_URL` points to an empty loca
 - When building or reviewing a screen, use `.agents/skills/lifeos-design/SKILL.md` and the checklist in `.agents/skills/design-check/SKILL.md`. The pinned external design sources are catalogued there; do not install unreviewed hooks or duplicate animation runtimes.
 - A push to `main` goes live. Only tested changes, through `infrastructure/scripts/release.sh`.
 - Call something done only after it was checked, and say what was not checked.
+
+## Work on the host
+
+The owner works mostly from a phone. Do not ask for SSH, a console or a PC. Agents get no SSH key either.
+
+```bash
+infrastructure/scripts/server.sh status             # containers, agents, voice link, memory, disk. Changes nothing
+infrastructure/scripts/server.sh restart-lifeos     # or restart-paperclip
+infrastructure/scripts/server.sh connect-voice      # prints a link for the owner to approve in Paperclip
+```
+
+This starts the workflow "Server action" on `main`. Is an action missing? Add it to `server-action.yml`, `server-ssh.sh` and `server-action.sh`, never as a free command, and print states only: the log is public.
 
 ## Who does what
 
