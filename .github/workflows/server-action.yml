@@ -1,0 +1,58 @@
+name: Server action
+run-name: Server action ${{ inputs.action }} ${{ inputs.request_id }}
+# The only way for agents to work on the host. A fixed list, no free commands. New actions come by pull request.
+# The log is public: infrastructure/scripts/server-action.sh prints states only.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        required: true
+        type: choice
+        options: [status, restart-lifeos, restart-paperclip, connect-voice]
+      request_id:
+        description: Own name of this request
+        required: true
+        type: string
+      seal_key:
+        description: Public key for the approval link (base64), only for connect-voice
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: lifeos-ovh-production
+  cancel-in-progress: false
+jobs:
+  action:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 12
+    env: &ssh
+      OVH_HOST: ${{ vars.OVH_HOST }}
+      OVH_USER: ${{ vars.OVH_USER }}
+      OVH_PORT: ${{ vars.OVH_SSH_PORT || '22' }}
+      OVH_DEPLOY_PATH: ${{ vars.OVH_DEPLOY_PATH || '/opt/lifeos' }}
+      SSH_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
+      HOST_KEYS: ${{ secrets.OVH_KNOWN_HOSTS }}
+      ACTION: ${{ inputs.action }}
+      SEAL_KEY: ${{ inputs.seal_key }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash infrastructure/scripts/server-ssh.sh "$ACTION"
+  # Own job, because the approval link can only be read after the first one has ended.
+  approved:
+    needs: action
+    if: inputs.action == 'connect-voice'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    env: *ssh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash infrastructure/scripts/server-ssh.sh connect-voice-finish
