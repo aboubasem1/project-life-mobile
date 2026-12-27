@@ -8,3 +8,4 @@ dist-server/
 *.dump
 projectdashboardv1/.data/
 projectdashboardv1/projectdashboardv1/
+__pycache__/
