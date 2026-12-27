@@ -315,3 +315,38 @@ export async function askVenice(question: string, roomId: string, fetchImpl: typ
     },
   })
 }
+
+/** Explicit Abliteration selection only: no web, tools, stored knowledge or conversation history. */
+export const ABLITERATION_MODEL = { id: 'arlen-1', inputUsdPerMTok: 3, outputUsdPerMTok: 10 } as const
+const ABLITERATION_URL = 'https://api.abliteration.ai/v1/chat/completions'
+const ABLITERATION_MAX_OUTPUT = 1024
+// Conservative reservation: the question is capped at 8 KB, far below these tokens.
+const ABLITERATION_RESERVED_INPUT = 8000
+const abliterationUsd = (input: number, output: number) => (input * ABLITERATION_MODEL.inputUsdPerMTok + output * ABLITERATION_MODEL.outputUsdPerMTok) / 1_000_000
+export function abliterationConfigured(): boolean { return Boolean(env('ABLITERATION_API_KEY')) }
+export function abliterationCeilingEur(): number { return usdToBudgetEur(abliterationUsd(ABLITERATION_RESERVED_INPUT, ABLITERATION_MAX_OUTPUT)) }
+export async function askAbliteration(question: string, roomId: string, fetchImpl: typeof fetch = fetch, styleInstruction?: string): Promise<{ content: string; model: string; costEur: number }> {
+  if (!abliterationConfigured()) throw new SyncHttpError(503, 'Abliteration ist nicht eingerichtet.')
+  if (Buffer.byteLength(question) > 8000) throw new SyncHttpError(413, 'Die Frage ist zu lang.')
+  const estimatedUsd = abliterationUsd(ABLITERATION_RESERVED_INPUT, ABLITERATION_MAX_OUTPUT)
+  return withReservation({
+    ctx: { roomId, step: 'jo', kind: 'interactive' },
+    provider: 'abliteration', model: ABLITERATION_MODEL.id, estimatedUsd, stepLimitEur: PAID_MONTHLY_EUR,
+    inputTokens: ABLITERATION_RESERVED_INPUT, outputTokens: ABLITERATION_MAX_OUTPUT,
+    run: async () => {
+      const { status, payload } = await request(ABLITERATION_URL, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env('ABLITERATION_API_KEY')}` },
+        body: JSON.stringify({ model: ABLITERATION_MODEL.id, messages: [...(styleInstruction ? [{ role: 'system', content: styleInstruction }] : []), { role: 'user', content: question }],
+          max_tokens: ABLITERATION_MAX_OUTPUT, reasoning_effort: 'low' }),
+      }, 45000, fetchImpl)
+      if (status === 429) throw new SyncHttpError(429, 'Abliteration ist gerade ausgelastet.')
+      if (status !== 200) throw new SyncHttpError(502, 'Abliteration hat die Anfrage abgelehnt.')
+      const usage = record(payload.usage)
+      const inputTokens = Number(usage.prompt_tokens) || ABLITERATION_RESERVED_INPUT
+      const outputTokens = Number(usage.completion_tokens) || ABLITERATION_MAX_OUTPUT
+      const actualUsd = abliterationUsd(inputTokens, outputTokens)
+      return { value: { content: contentOf(payload), model: typeof payload.model === 'string' ? payload.model : ABLITERATION_MODEL.id, costEur: usdToBudgetEur(actualUsd) },
+        actualUsd, inputTokens, outputTokens, requestId: typeof payload.id === 'string' ? payload.id : null }
+    },
+  })
+}
