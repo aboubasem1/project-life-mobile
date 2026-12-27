@@ -1,3 +1,4 @@
+import { gateTool, runGate } from './avenkin-gate.js'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { accessLifetime, makeAvenkinToken } from '../projectdashboardv1/src/lib/avenkin.js'
 import { getRoom, saveRoom } from './sync-store.js'
@@ -30,9 +31,11 @@ function resolveDay(value: unknown) {
 }
 
 async function authenticate(header: string) {
-  const match = /^Bearer (av1\.([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.(capture|agenda|agent|agent-agenda)\.(\d{13})\.[a-f0-9]{64})$/i.exec(header)
+  const match = /^Bearer (av1\.([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.((?:gates-)?(?:capture|agenda|agent|agent-agenda))\.(\d{13})\.[a-f0-9]{64})$/i.exec(header)
   if (!match) return
-  const [, token, roomId, scope, expires] = match
+  const [, token, roomId, rawScope, expires] = match
+  const gates = rawScope.startsWith('gates-')
+  const scope = rawScope.replace(/^gates-/, '')
   const until = Number(expires)
   if (until <= Date.now() || until > Date.now() + accessLifetime + 60000) return
   const room = await getRoom(roomId)
@@ -40,8 +43,8 @@ async function authenticate(header: string) {
   const read = scope === 'agenda' || scope === 'agent-agenda'
   const agent = scope === 'agent' || scope === 'agent-agenda'
   for (const deviceToken of room.deviceTokens) {
-    const expected = await makeAvenkinToken(roomId, deviceToken, read, until, agent)
-    if (timingSafeEqual(Buffer.from(token), Buffer.from(expected))) return { room, deviceToken, read, agent }
+    const expected = await makeAvenkinToken(roomId, deviceToken, read, until, agent, gates)
+    if (timingSafeEqual(Buffer.from(token), Buffer.from(expected))) return { room, deviceToken, read, agent, gates }
   }
 }
 
@@ -52,15 +55,15 @@ function object(value: unknown): value is Record<string, unknown> {
 // Serialize glasses writes per room and coalesce immediate transport retries.
 const pending = new Map<string, Promise<string>>()
 const recent = new Map<string, { at: number, message: string }>()
-async function write(roomId: string, key: string, action: () => Promise<string>) {
+async function write(roomId: string, key: string | null, action: () => Promise<string>) {
   const previous = pending.get(roomId)
   const next = (async () => {
     await previous?.catch(() => undefined)
-    const cached = recent.get(key)
+    const cached = key && recent.get(key)
     if (cached && Date.now() - cached.at < 15000) return cached.message
     const message = await action()
     if (recent.size >= 256) recent.delete(recent.keys().next().value!)
-    recent.set(key, { at: Date.now(), message })
+    if (key) recent.set(key, { at: Date.now(), message })
     return message
   })()
   pending.set(roomId, next)
@@ -104,7 +107,7 @@ export async function handleAvenkin(request: Request): Promise<Response> {
     const ok = (result: object) => Response.json({ jsonrpc: '2.0', id, result }, { headers })
     const reply = (text: string) => ok({ content: [{ type: 'text', text }] })
     const params = object(rpc.params) ? rpc.params : {}
-    const available = [...tools.filter(item => auth.read || item.name !== 'lifeos_agenda'), ...(auth.agent ? agentToolsFor(auth.room.roomId) : [])]
+    const available = [...(auth.gates ? [gateTool] : []), ...tools.filter(item => auth.read || item.name !== 'lifeos_agenda'), ...(auth.agent ? agentToolsFor(auth.room.roomId) : [])]
     switch (rpc.method) {
       case 'initialize':
         return ok({ protocolVersion: mcpVersions.find(v => v === params.protocolVersion) ?? mcpVersions[0], capabilities: { tools: {} }, serverInfo })
@@ -122,6 +125,26 @@ export async function handleAvenkin(request: Request): Promise<Response> {
     const date = resolveDay(args.day)
     if (!date) return error(-32602, 'Invalid day')
     const { room, deviceToken } = auth
+    if (tool.name === gateTool.name) {
+      if (!auth.gates || (args.gate !== 'morning' && args.gate !== 'evening')) return error(-32602, 'Invalid gate')
+      const roomId = room.roomId
+      return reply(await write(roomId, null, async () => {
+        const current = await getRoom(roomId)
+        if (!current?.snapshot || !current.deviceTokens.includes(deviceToken)) return 'Bitte zuerst LifeOS synchronisieren.'
+        const result = runGate(current.snapshot, date, args)
+        if (result.snapshot) {
+          if (result.memo) {
+            const lifeOs = normalizeLifeOsState(result.snapshot.lifeOs)
+            lifeOs.captures = [createCapture({ raw: result.memo, source: 'Avenkin' }), ...lifeOs.captures]
+            result.snapshot.lifeOs = lifeOs
+          }
+          current.snapshot = result.snapshot
+          current.updatedAt = result.snapshot.updatedAt
+          await saveRoom(current)
+        }
+        return JSON.stringify(result.status)
+      }))
+    }
     if (tool.name === 'lifeos_agenda') {
       const entry = room.snapshot?.entries.find(row => object(row) && row.date === date)
       const done = object(entry) && Array.isArray(entry.anchorsDone) ? entry.anchorsDone : []

@@ -42,3 +42,15 @@ Before release: confirm scope isolation, CI and a bounded live test on a non-pro
 GitHub secrets of the same names are optional and win over the values on the server. Switch off: set the secret AVENKIN_AGENT_ROOM_ID to `off` and deploy again, or revoke the key in Paperclip for an immediate stop.
 
 A clear refusal by Paperclip (400, 401, 403, 404, 422) releases the reservation. Only unclear results stay marked as uncertain.
+
+
+## Morning Gate und Abend-Gate
+
+In LifeOS zuerst den Tag synchronisieren. Unter Integrationen die Gate-Berechtigung zusätzlich zu den bisherigen Rechten auswählen. Den neuen Header in Avenkin einsetzen und Discover Tools ausführen. Alte Tokens erhalten keinen Gate-Zugriff. Wer diesen neuen Token hat, kann auch persönliche Texte und Gesundheitsangaben aus den Gates abrufen, Einträge schreiben und den Tag abschließen. App und Modellanbieter können die Daten verarbeiten.
+
+- „Starte das Morning Gate. Lies mir immer nur den aktuellen Punkt vor und warte auf meine Antwort.“
+- „Setze das Abend-Gate fort.“ Zum Pausieren keine Antwort senden. Ein erneuter Start fragt den offenen Punkt ab.
+- Die Brille bestätigt einzelne absolvierte Schritte. Timer laufen nicht über MCP. Für eine Einnahme die tatsächlich eingenommene hinterlegte Dosis bestätigen. Der letzte Abendschritt benötigt eine ausdrückliche Bestätigung zum Tagesabschluss.
+- Abendnotizen landen im Eingang. Persönliche Inhalte nur mit bewusst gewähltem Anbieter diktieren. Nach Mitternacht gilt der neue Berliner Kalendertag.
+
+Das Tool lifeos_gate liefert für gate morning oder evening die nächste Frage. Nur die Antwort auf den aktuellen cursor wird angenommen. Bei saved false erneut nachfragen. Sprachsteuerung und Bildschirm möglichst nacheinander verwenden und beim Wechsel synchronisieren.

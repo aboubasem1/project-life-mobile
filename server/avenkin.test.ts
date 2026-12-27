@@ -101,3 +101,20 @@ it('puts notes into the inbox and keeps everything else', async () => {
   assert.deepEqual(after?.quickNote, before?.quickNote)
   assert.equal(after?.revision, (before?.revision ?? 0) + 2)
 })
+
+it('requires a separate signed permission for both gates', async () => {
+  const ordinary = await makeAvenkinToken(room.roomId, room.deviceTokens[0], true, undefined, true)
+  const enabled = await makeAvenkinToken(room.roomId, room.deviceTokens[0], true, undefined, true, true)
+  const call = (token: string, args: object) => send(token, 'tools/call', { name: 'lifeos_gate', arguments: args })
+  assert.ok((await (await call(ordinary, { gate: 'morning' })).json()).error)
+  assert.equal((await call(ordinary.replace('.agent-agenda.', '.gates-agent-agenda.'), { gate: 'evening' })).status, 401)
+  const list = await (await send(enabled, 'tools/list')).json()
+  assert.ok(list.result.tools.some((tool: { name: string }) => tool.name === 'lifeos_gate'))
+  room.snapshot = { revision: 1, updatedAt: '', entries: [] }
+  const status = JSON.parse((await (await call(enabled, { gate: 'evening' })).json()).result.content[0].text)
+  assert.ok(status.cursor)
+  await call(enabled, { gate: 'evening', cursor: status.cursor, answer: 'okay' })
+  assert.equal(room.snapshot.revision, 2)
+  await call(enabled, { gate: 'evening', cursor: status.cursor, answer: 'okay' })
+  assert.equal(room.snapshot.revision, 2)
+})

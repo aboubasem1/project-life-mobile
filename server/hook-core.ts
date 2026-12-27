@@ -123,7 +123,7 @@ function parseQuickText(raw: string): QuickParse | null {
   return null
 }
 
-function seedEntry(date: string): LooseEntry {
+export function seedEntry(date: string): LooseEntry {
   return {
     date,
     mood: '',
