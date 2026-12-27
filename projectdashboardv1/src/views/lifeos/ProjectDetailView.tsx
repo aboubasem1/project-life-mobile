@@ -56,6 +56,7 @@ export function ProjectDetailView({
 }) {
   const [milestoneDraft, setMilestoneDraft] = useState('')
   const [showDone, setShowDone] = useState(false)
+  const [showAreas, setShowAreas] = useState(false)
   const taskList = useRef<HTMLDivElement>(null)
   const historyButton = useRef<HTMLButtonElement>(null)
   const moveFocus = useRef(false)
@@ -96,9 +97,6 @@ export function ProjectDetailView({
         <LifeOsProgress label="Projektfortschritt" value={progress} detail={`${project.tasks.filter(task => task.done).length} von ${project.tasks.length} Aufgaben`} />
         <h3>Nächster konkreter Schritt</h3>
         <p className="workspace-next__value">{next?.text ?? 'Keine offene Aufgabe'}</p>
-        <Field label="Nächsten Schritt selbst festlegen">
-          <input value={project.nextAction ?? ''} onChange={event => onChange({ nextAction: event.target.value })} placeholder="Optional" />
-        </Field>
       </section>
       <section className="card">
         <div className="workspace-heading"><h3>Aufgaben</h3><span className="field-hint">{project.tasks.filter(task => !task.done).length} offen</span></div>
@@ -114,28 +112,30 @@ export function ProjectDetailView({
                 ref={searchTask?.id === task.id ? focusedTask : undefined}
                 tabIndex={searchTask?.id === task.id ? -1 : undefined}
                 data-search-target={searchTask?.id === task.id ? 'true' : undefined}>
-                <button type="button" className="lifeos-task-toggle" aria-pressed={task.done} onClick={event => {
+                <button type="button" className="lifeos-task-toggle workspace-task-toggle" aria-pressed={task.done} onClick={event => {
                   moveFocus.current = !task.done && event.detail === 0 && !showDone
                   onToggleTask(task.id)
                 }}>
+                  <span className="workspace-task-toggle__mark" aria-hidden="true">{task.done ? '✓' : ''}</span>
                   <strong>{task.title}</strong>
-                  <span>
+                  <span className="workspace-task-toggle__meta">
                     {task.done ? 'Erledigt' : 'Offen'}
                     {task.plannedMinutes != null ? ` · geplant ${task.plannedMinutes}m` : ''}
                     {task.actualMinutes != null ? ` · tatsächlich ${task.actualMinutes}m` : ''}
                     {` · ${resolved.key ? resolved.key : 'Unclassified'}${resolved.source !== 'explicit' && resolved.key ? ' · geerbt' : ''}`}
                   </span>
                 </button>
-                <LifeAreaSelect
+                {showAreas && <LifeAreaSelect
                   compact
                   value={task.lifeArea}
                   inherited={resolved.source === 'explicit' ? undefined : resolved.key}
                   onChange={lifeArea => onPatchTask(task.id, { lifeArea })}
-                />
+                />}
               </motion.div>
             )
           })}
         </div>
+        {project.tasks.length > 0 && <button type="button" className="small-button workspace-areas-toggle" aria-pressed={showAreas} onClick={() => setShowAreas(current => !current)}>{showAreas ? 'Bereichsauswahl ausblenden' : 'Aufgabenbereiche bearbeiten'}</button>}
         {project.tasks.some(task => task.done) && <button ref={historyButton} type="button" className="secondary-button" aria-expanded={showDone} onClick={() => setShowDone(current => !current)}>{showDone ? 'Erledigte ausblenden' : `Erledigte anzeigen (${project.tasks.filter(task => task.done).length})`}</button>}
         <div className="lifeos-inline">
           <button
@@ -151,6 +151,9 @@ export function ProjectDetailView({
       <details className="card lifeos-disclosure">
         <summary>Projektdetails</summary>
         <div className="lifeos-disclosure__body">
+        <Field label="Nächsten Schritt selbst festlegen">
+          <input value={project.nextAction ?? ''} onChange={event => onChange({ nextAction: event.target.value })} placeholder="Optional" />
+        </Field>
         <Field label="Titel">
           <input value={project.label} onChange={event => onChange({ label: event.target.value })} />
         </Field>

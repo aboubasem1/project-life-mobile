@@ -137,3 +137,15 @@
 .life-app .labor-nav button:focus-visible, .life-app .dashboard-plus-view :is(button,input,select,textarea):focus-visible { outline:2px solid var(--lifeos-ice-focus); outline-offset:2px; }
 .life-app .dashboard-plus-view .card { min-width:0; border-radius:var(--lifeos-panel-radius,18px); overflow-wrap:anywhere; }
 @media (max-width:680px) { .life-app .dashboard-plus-view :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { font-size:16px; max-width:100%; } }
+
+/* Avoid inheriting the legacy mobile column header's vertical flex-basis. */
+.lifeos-page .page-intro { flex-direction:row; padding:10px 0 4px; }
+.lifeos-page .page-intro > div:first-child { flex:1 1 160px; }
+.lifeos-page .workspace-next h3 { margin:12px 0 4px; }
+.lifeos-page .workspace-next__value { margin:0; }
+.lifeos-page .workspace-task-toggle { grid-template-columns:24px minmax(0,1fr); column-gap:10px; align-items:center; }
+.lifeos-page .workspace-task-toggle__mark { grid-row:1 / span 2; display:grid; place-items:center; width:24px; height:24px; border:1.5px solid var(--accent-strong); border-radius:50%; font-size:15px; color:var(--text); }
+.lifeos-page .workspace-task-toggle[aria-pressed=true] .workspace-task-toggle__mark { background:var(--accent-soft); }
+.lifeos-page .workspace-task-toggle > strong,.lifeos-page .workspace-task-toggle__meta { grid-column:2; }
+.lifeos-page .workspace-task-toggle__meta { color:var(--text-soft); }
+.lifeos-page .workspace-areas-toggle { margin-block:8px; align-self:flex-start; }
