@@ -71,7 +71,7 @@ describe.skipIf(!url)('YO chat', () => {
   beforeAll(async () => {
     await new Promise<void>(done => plan.listen(0, '127.0.0.1', done))
     vi.stubEnv('CHATGPT_SERVICE_URL', `http://127.0.0.1:${(plan.address() as AddressInfo).port}`)
-    for (const [name, value] of Object.entries({ OPENROUTER_API_KEY: 'or', OPENAI_API_KEY: 'oa', VENICE_API_KEY: 've', TYPESAFE_API_KEY: 'jev', JEV_ENABLED: 'true', JEV_API_URL: '', JO_FREE_MODELS: '', AI_BUDGET_MONTHLY_EUR: '20' })) vi.stubEnv(name, value)
+    for (const [name, value] of Object.entries({ OPENROUTER_API_KEY: 'or', OPENAI_API_KEY: 'oa', VENICE_API_KEY: 've', ABLITERATION_API_KEY: 'ab', TYPESAFE_API_KEY: 'jev', JEV_ENABLED: 'true', JEV_API_URL: '', JO_FREE_MODELS: '', AI_BUDGET_MONTHLY_EUR: '20' })) vi.stubEnv(name, value)
   })
   beforeEach(async () => {
     resetFreeState(); fail = []; roomId = await newRoom(); calls = []
@@ -98,6 +98,26 @@ describe.skipIf(!url)('YO chat', () => {
     await databaseQuery('UPDATE lifeos_ai_spend SET settled_eur = 2 WHERE room_id = $1', [roomId])
     calls = []
     expect((await venice('Was ist ein Stern?')).body.turns.at(-1)?.notice).toMatch(/Monatslimit von 2 €/)
+    expect(calls).toEqual([])
+  })
+
+  it('requires explicit paid consent and sends Abliteration only the current non-private question', async () => {
+    const abliteration = (question: string, provider: string = 'abliteration') => call('POST', '/ask', { id: randomUUID(), question, provider })
+    expect((await abliteration('Hi', 'other')).status).toBe(422)
+    expect((await abliteration('Wie weit ist der Mond entfernt?')).status).toBe(409)
+    expect(calls).toEqual([])
+    await call('PUT', '/settings', { freeOnly: false })
+    expect((await abliteration('Was steht im Schlafprotokoll?')).status).toBe(409)
+    expect(calls).toEqual([])
+    const { body } = await abliteration('Wie weit ist der Mond entfernt?')
+    expect(body.turns.at(-1)).toMatchObject({ route: 'paid', model: 'arlen-1', private: false, sources: [] })
+    expect(calls).toHaveLength(1)
+    expect(calls[0].url).toContain('api.abliteration.ai')
+    expect(JSON.parse(calls[0].body).messages).toEqual([{ role: 'user', content: 'Wie weit ist der Mond entfernt?' }])
+    expect(body.paid.monthEur).toBeCloseTo(body.turns.reduce((sum, turn) => sum + turn.costEur, 0), 5)
+    await databaseQuery('UPDATE lifeos_ai_spend SET settled_eur = 2 WHERE room_id = $1', [roomId])
+    calls = []
+    expect((await abliteration('Was ist ein Stern?')).body.turns.at(-1)?.notice).toMatch(/Monatslimit von 2 €/)
     expect(calls).toEqual([])
   })
 

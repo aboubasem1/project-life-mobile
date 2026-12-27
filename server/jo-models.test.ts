@@ -8,7 +8,7 @@ vi.mock('./ai-budget.ts', async original => ({
   releaseReservation: vi.fn(async () => { budget.order.push('release') }),
 }))
 
-import { askFree, askPaid, assessQuestion, freeConfigured, paidCeilingEur, paidConfigured, resetFreeState } from './jo-models.ts'
+import { askAbliteration, abliterationCeilingEur, abliterationConfigured, askFree, askPaid, assessQuestion, freeConfigured, paidCeilingEur, paidConfigured, resetFreeState } from './jo-models.ts'
 
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status })
 const messages = [{ role: 'user' as const, content: 'Hallo' }]
@@ -145,5 +145,37 @@ describe('paid model', () => {
   it('is off without a key', () => {
     vi.stubEnv('OPENAI_API_KEY', '')
     expect(paidConfigured()).toBe(false)
+  })
+})
+
+describe('abliteration model', () => {
+  it('reserves before the call and settles the reported tokens', async () => {
+    vi.stubEnv('ABLITERATION_API_KEY', 'ab-key')
+    const fetchImpl = vi.fn(async (_url: string, _init?: RequestInit) => {
+      budget.order.push('call')
+      return json({ id: 'req', model: 'arlen-1', choices: [{ message: { content: 'Gut' } }], usage: { prompt_tokens: 2_000, completion_tokens: 300 } })
+    })
+    const result = await askAbliteration('Hallo', 'room', fetchImpl as never)
+    expect(budget.order).toEqual(['reserve', 'call'])
+    expect(budget.reserved[0]).toMatchObject({ roomId: 'room', step: 'jo', kind: 'interactive', provider: 'abliteration', model: 'arlen-1' })
+    expect(budget.settled[0].actualUsd).toBeCloseTo(3 * 2_000 / 1_000_000 + 10 * 300 / 1_000_000, 8)
+    expect(result.content).toBe('Gut')
+    expect(fetchImpl.mock.calls[0][0]).toBe('https://api.abliteration.ai/v1/chat/completions')
+    const body = JSON.parse(fetchImpl.mock.calls[0][1].body)
+    expect(body.messages).toEqual([{ role: 'user', content: 'Hallo' }])
+    expect(body.max_tokens).toBe(1_024)
+    expect(body.reasoning_effort).toBe('low')
+  })
+
+  it('stays under the shown ceiling and refuses a long question', async () => {
+    vi.stubEnv('ABLITERATION_API_KEY', 'ab-key')
+    await expect(askAbliteration('ü'.repeat(9_000), 'room', vi.fn() as never)).rejects.toThrow(/lang/)
+    expect(abliterationCeilingEur()).toBeGreaterThan(0)
+    expect(abliterationCeilingEur()).toBeLessThan(0.05)
+  })
+
+  it('is off without a key', () => {
+    vi.stubEnv('ABLITERATION_API_KEY', '')
+    expect(abliterationConfigured()).toBe(false)
   })
 })

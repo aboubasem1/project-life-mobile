@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowUp, Bot, Code2, LockKeyhole, Mic, Sparkles, Trash2, Workflow, X } from 'lucide-react'
 import {
-  askJo, askJoVenice, askJoPaid, askJoSubscription, clearJo, formatEur, joChatPaired, loadJo, loadJoStyle, routeLabel, saveJoStyle, setJoFreeOnly, type JoState, type JoTurn,
+  askJo, askJoVenice, askJoAbliteration, askJoPaid, askJoSubscription, clearJo, formatEur, joChatPaired, loadJo, loadJoStyle, routeLabel, saveJoStyle, setJoFreeOnly, type JoState, type JoTurn,
 } from '../../lib/jo-chat'
 import { CHATGPT_USAGE_URL } from '../../lib/chatgpt'
 import { JO_STYLES, isJoStyle } from '../../lib/jo-style'
@@ -36,6 +36,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
   const [asked, setAsked] = useState('')
   const [confirmPaid, setConfirmPaid] = useState('')
   const [useVenice, setUseVenice] = useState(false)
+  const [useAbliteration, setUseAbliteration] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const endRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
@@ -106,8 +107,9 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
     if (!text || busy || waiting) return
     setAsked(text)
     onQuestion('')
-    if (!await run('ask', () => useVenice ? askJoVenice(text, style) : askJo(text, false, style))) onQuestion(text)
+    if (!await run('ask', () => useVenice ? askJoVenice(text, style) : useAbliteration ? askJoAbliteration(text, style) : askJo(text, false, style))) onQuestion(text)
     setUseVenice(false)
+    setUseAbliteration(false)
     setAsked('')
     inputRef.current?.focus()
   }
@@ -204,7 +206,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
               ? `${state.paid.model} springt ein · ${formatEur(state.paid.monthEur)} von ${formatEur(state.paid.monthLimitEur)} im Monat`
               : 'Bezahlte Modelle gesperrt'}</span>
             <input type="checkbox" role="switch" checked={state?.freeOnly ?? true} disabled={!state || busy !== ''}
-              onChange={event => { setConfirmPaid(''); setUseVenice(false); void run('setting', () => setJoFreeOnly(event.target.checked)) }} />
+              onChange={event => { setConfirmPaid(''); setUseVenice(false); setUseAbliteration(false); void run('setting', () => setJoFreeOnly(event.target.checked)) }} />
           </label>
 
           {(state?.subscription.connected || state?.subscription.needsLogin) && (
@@ -266,7 +268,13 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
           {state?.venice?.ready && !state.freeOnly && (
             <label className="jo-chat__switch">
               <span><strong>Venice für diese Frage</strong> · {useVenice ? 'Nur Fragetext und Antwortstil, kein LifeOS-Wissen oder Verlauf. Keine vertraulichen Angaben. Bis zu ' + formatEur(state.venice.maxEur) + ' aus dem gemeinsamen Monatsbudget.' : 'Optional: Mistral 5 Nano'}</span>
-              <input type="checkbox" role="switch" checked={useVenice} disabled={busy !== '' || waiting} onChange={event => setUseVenice(event.target.checked)} />
+              <input type="checkbox" role="switch" checked={useVenice} disabled={busy !== '' || waiting} onChange={event => { setUseVenice(event.target.checked); if (event.target.checked) setUseAbliteration(false) }} />
+            </label>
+          )}
+          {state?.abliteration?.ready && !state.freeOnly && (
+            <label className="jo-chat__switch">
+              <span><strong>Abliteration für diese Frage</strong> · {useAbliteration ? 'Nur Fragetext und Antwortstil, kein LifeOS-Wissen oder Verlauf. Keine vertraulichen Angaben. Bis zu ' + formatEur(state.abliteration.maxEur) + ' aus dem gemeinsamen Monatsbudget.' : 'Optional: Arlen 1'}</span>
+              <input type="checkbox" role="switch" checked={useAbliteration} disabled={busy !== '' || waiting} onChange={event => { setUseAbliteration(event.target.checked); if (event.target.checked) setUseVenice(false) }} />
             </label>
           )}
           <label className="jo-chat__style">
