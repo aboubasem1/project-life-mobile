@@ -330,7 +330,7 @@ export function buildImplementationSpec(request: string): ImplementationSpec {
       'lifeosUi',
     ],
     filesLikelyAffected: [
-      'projectdashboardv1/src/App.tsx',
+      'projectdashboardv1/src/views/DashboardPlusView.tsx',
       'projectdashboardv1/src/lib/laborLive.ts',
       'projectdashboardv1/src/components/',
     ],

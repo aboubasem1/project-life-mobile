@@ -1,10 +1,9 @@
 {
-  "projectdashboardv1/src/components/SettingsModal.tsx": 1238,
-  "projectdashboardv1/src/views/DashboardPlusView.tsx": 1438,
-  "projectdashboardv1/src/App.tsx": 3678,
   "projectdashboardv1/src/components/MorningGate.tsx": 1222,
+  "projectdashboardv1/src/components/SettingsModal.tsx": 1238,
   "projectdashboardv1/src/lib/generationalRun/logic.ts": 1608,
   "projectdashboardv1/src/lib/morningGate.ts": 1184,
+  "projectdashboardv1/src/views/DashboardPlusView.tsx": 1438,
   "projectdashboardv1/src/views/lifeos/CaptureSheet.tsx": 1019,
   "projectdashboardv1/src/views/lifeos/GenerationalRunView.tsx": 1245,
   "projectdashboardv1/src/views/lifeos/KnowledgeDetailView.tsx": 1185

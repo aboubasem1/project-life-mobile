@@ -38,10 +38,10 @@ infrastructure/scripts/release.sh          # last commit goes live, with backup 
 4. Pull request 71 (YO incognito) is a draft.
 5. Free models rarely answer. They are only the last resort.
 6. Optional: Codex access to LifeOS knowledge, Claude as second service in YO (needs an API key with a limit).
-7. `App()` in `App.tsx` still holds all state in about 3,300 lines. Next step: move groups of state and handlers into hooks, one per task, each with a browser check.
+7. Files over 1,000 lines are listed in `scripts/size-budget.json`. Split the next one when a task touches it anyway.
 8. Design check of 2026-12-26 (`.agents/skills/design-check/SKILL.md`), not fixed yet:
-   - Search: no recent searches. A found task opens the inbox instead of the task (`onOpenHit` in `App.tsx`).
+   - Search: no recent searches. A found task opens the inbox instead of the task (`onOpenHit` in `src/app/AppDialogs.tsx`).
    - Capture: file import sits above the text field, the end only says "Gespeichert".
    - Today: three equally strong cards, navigation text only 10 px.
 9. Capture reads only heute, morgen and übermorgen as dates, no weekdays or calendar dates.
-10. From the finished migration plan, state not checked: is the Upstash bridge (`SYNC_UPSTASH_BRIDGE`) still on, and can the old Vercel app go.
+10. The Upstash bridge is still on (`SYNC_UPSTASH_BRIDGE` is not set, so the deployment writes `true`). Every sync also goes to Upstash, and a newer room there wins over Postgres. To end it: set the repository variable to `false`, deploy, check the sync, then retire the old Vercel app. Needs the owner's decision.
