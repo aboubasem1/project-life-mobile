@@ -20,7 +20,10 @@ def check(browser, root, width, height):
                                   timezone_id="Europe/Berlin", locale="de-DE",
                                   reduced_motion="reduce")
     context.add_init_script("""localStorage.setItem('life-os-v1-device-sync',
-        JSON.stringify({roomId:'test-room',deviceToken:'test-token'}));""")
+        JSON.stringify({roomId:'test-room',deviceToken:'test-token'}));
+        const today = new Date();
+        const date = [today.getFullYear(), String(today.getMonth()+1).padStart(2,'0'), String(today.getDate()).padStart(2,'0')].join('-');
+        localStorage.setItem('project-life-entries', JSON.stringify([{date, anchors:['Test 1','Test 2','Test 3','Test 4','Test 5','Test 6'], anchorsDone:[false,false,false,false,false,false]}]));""")
     page = context.new_page()
     page.set_default_timeout(10000)
     errors, asks = [], []
@@ -64,6 +67,20 @@ def check(browser, root, width, height):
     focus_home = page.get_by_role("region", name="Heute", exact=True)
     expect(focus_home).to_be_visible()
     assert focus_home.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    # Real daily priorities: completion is immediate, no backlog refill, undo restores the same row.
+    expect(focus_home.locator(".focus-home__tasks li")).to_have_count(5)
+    first = focus_home.get_by_role("button", name="Test 1 erledigen", exact=True)
+    first.focus()
+    page.keyboard.press("Enter")
+    expect(focus_home.locator(".focus-home__tasks li")).to_have_count(4)
+    expect(focus_home.get_by_role("button", name="Test 2 erledigen", exact=True)).to_be_focused()
+    expect(focus_home.get_by_role("progressbar")).to_have_attribute("aria-valuenow", "1")
+    expect(focus_home.locator(".focus-home__priorities-head > span[aria-hidden=true]")).to_have_text("1 von 5")
+    focus_home.get_by_role("button", name="Abgeschlossen (1)").click()
+    focus_home.get_by_role("button", name="Test 1 wieder öffnen").click()
+    expect(focus_home.locator(".focus-home__tasks li")).to_have_count(5)
+    expect(focus_home.get_by_role("progressbar")).to_have_attribute("aria-valuenow", "0")
+    expect(focus_home.locator(".focus-home__priorities-head > span[aria-hidden=true]")).to_have_text("0 von 5")
     routine = focus_home.get_by_role("button", name="Routine Mode öffnen")
     routine.click()
     selector = page.get_by_role("dialog", name="Welcher Modus?")
@@ -77,8 +94,8 @@ def check(browser, root, width, height):
     page.keyboard.press("Tab")
     expect(selector.get_by_role("button", name="Evening", exact=False)).to_be_focused()
     page.keyboard.press("Tab")
-    expect(selector.get_by_role("button", name="Schließen")).to_be_focused()
-    selector.get_by_role("button", name="Schließen").click()
+    expect(selector.get_by_role("button", name="Schließen", exact=True)).to_be_focused()
+    selector.get_by_role("button", name="Schließen", exact=True).click()
     expect(selector).not_to_be_visible()
     launcher = page.get_by_role("button", name="YO öffnen", exact=True)
     expect(launcher).to_be_visible()

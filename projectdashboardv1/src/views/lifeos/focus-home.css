@@ -23,11 +23,20 @@
   border:1px solid color-mix(in srgb, var(--accent-strong) 35%, transparent);
   background:radial-gradient(ellipse at 29% 21%, color-mix(in srgb, var(--accent) 45%, white) 0%, var(--accent) 42%, var(--accent-strong) 100%);
   color:#18272c; box-shadow:inset 0 0 0 5px color-mix(in srgb, white 18%, transparent), 0 9px 35px color-mix(in srgb, var(--accent-strong) 23%, transparent);
-  transition:transform 240ms cubic-bezier(.2,.8,.2,1), box-shadow 240ms ease;
+  transition:box-shadow 180ms ease; overflow:hidden; touch-action:manipulation;
 }
 .yo-launcher--hero .yo-launcher__mark { font-size:2rem; font-weight:650; letter-spacing:-.13em; line-height:1; padding-right:.12em; }
-.yo-launcher.yo-launcher--hero:hover { transform:scale(1.035); box-shadow:0 12px 40px color-mix(in srgb, var(--accent-strong) 33%, transparent); }
-.yo-launcher.yo-launcher--hero:active { transform:scale(.96); }
+.yo-launcher.yo-launcher--hero:hover { box-shadow:0 12px 40px color-mix(in srgb, var(--accent-strong) 33%, transparent); }
+/* React Bits SpotlightCard, adapted for the YO action. No idle animation. */
+.yo-launcher--hero::before {
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; opacity:0;
+  background:radial-gradient(circle at var(--mouse-x,50%) var(--mouse-y,50%), rgba(255,255,255,.55), transparent 70%);
+  transition:opacity 180ms ease;
+}
+.yo-launcher--hero:focus-visible::before { opacity:.45; }
+@media (hover:hover) and (pointer:fine) { .yo-launcher--hero:hover::before { opacity:.6; } }
+.yo-launcher--hero .yo-launcher__mark { position:relative; }
+@media (prefers-reduced-motion:reduce) { .yo-launcher--hero::before { display:none; } }
 .focus-home__routine {
   display:flex; align-items:center; gap:12px; text-align:left; width:100%; min-height:64px;
   background:var(--surface); color:var(--text); border:1px solid var(--border);

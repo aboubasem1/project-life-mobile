@@ -11,7 +11,7 @@ Read design-check and progressive-disclosure-ui before UI edits. Preserve the ex
 - One primary action per panel; secondary details behind native disclosure. Preserve discoverability and all data.
 - Prefer native buttons, labels, details, keyboard navigation, 44px touch targets, visible focus, semantic status, and existing tokens. Do not copy entire external UIs.
 - Motion communicates a state change. Use roughly 140ms interaction feedback and ~210ms layout transitions with ease-out. No perpetual animation. Respect reduced motion; never hide content while waiting for animation.
-- Use React/CSS and scoped WAAPI for simple interactions. Lazy-load expensive Creative Studio previews. Use Motion only for complexity that justifies a measured bundle change. Use GSAP, Lenis, WebGL, Rive or shaders only for creative or product features with a clear need.
+- Use React/CSS for static interactions and Motion for task layout and YO gesture feedback, not parallel WAAPI layout logic. Lazy-load expensive Creative Studio previews. Use React Bits SpotlightCard in the YO action and Magic UI Number Ticker for real progress only. Use GSAP, Lenis, WebGL, Rive or shaders only for creative or product features with a clear need.
 - Search history is session-only; do not persist or send private searches. Reuse existing YO privacy modes.
 - Verify behavior, scrolling, focus, contrast and bundle size. Never deploy failing changes.
 
@@ -32,4 +32,4 @@ The following sources were reviewed or catalogued; they are references, not all 
 Motion Primitives, Aceternity UI, Paper Shaders, React Three Fiber + Drei, Theatre.js, Rive, Animata, Swup, Codrops, Lenis, GSAP. Keep theme tokens and existing UX foundation rather than parallel component systems.
 
 ## Installed documentation-only skills
-Emil Design Engineering, Anthropic Frontend Design, GSAP React and GSAP Performance are vendored at the pinned revisions above with their license files. OpenCode and Codex can discover these repository-local skills where `.agents/skills` is supported. Taste and Vercel remain reviewed references; no automatic hooks or external programs are installed.
+Emil Design Engineering, Anthropic Frontend Design, GSAP React and GSAP Performance are vendored at the pinned revisions above with their license files. OpenCode and Codex can discover these repository-local skills where `.agents/skills` is supported. Taste dashboard profile and two Vercel quality skills are also installed locally; read them before UI work. No automatic hooks or external programs are installed.

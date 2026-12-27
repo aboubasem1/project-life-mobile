@@ -1,5 +1,7 @@
 import { ArrowUpRight, Check, ChevronDown, ChevronRight, LayoutGrid, Plus, Sunrise } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
+import { motion, useReducedMotion } from 'motion/react'
+import { NumberTicker } from './NumberTicker'
 import { selectFocusPriorities } from '../../lib/focusPriorities'
 import { YoLauncher } from './YoLauncher'
 import './focus-home.css'
@@ -28,24 +30,12 @@ export function FocusHome({
   const complete = items.length > 0 && active.length === 0
   const listRef = useRef<HTMLUListElement>(null)
   const historyRef = useRef<HTMLButtonElement>(null)
-  const positions = useRef(new Map<string, number>())
+  const reduceMotion = useReducedMotion()
   const nextFocus = useRef(false)
 
   useLayoutEffect(() => {
-    if (!positions.current.size && !nextFocus.current) return
+    if (!nextFocus.current) return
     const rows = Array.from(listRef.current?.querySelectorAll<HTMLLIElement>('li[data-priority]') ?? [])
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      rows.forEach(row => {
-        const previous = positions.current.get(row.dataset.priority ?? '')
-        if (previous === undefined) return
-        const delta = previous - row.getBoundingClientRect().top
-        if (Math.abs(delta) > 1) row.animate(
-          [{ transform: `translateY(${delta}px)` }, { transform: 'translateY(0)' }],
-          { duration: 210, easing: 'cubic-bezier(.23,1,.32,1)' },
-        )
-      })
-    }
-    positions.current.clear()
     if (nextFocus.current) {
       (rows[0]?.querySelector<HTMLButtonElement>('button') ?? historyRef.current)?.focus({ preventScroll: true })
       nextFocus.current = false
@@ -75,7 +65,8 @@ export function FocusHome({
       <section className="focus-home__priorities" aria-labelledby="focus-priorities-title">
         <div className="focus-home__priorities-head">
           <h2 id="focus-priorities-title">Heute wichtig</h2>
-          <span aria-live="polite">{finished.length} von {items.length}</span>
+          <span aria-hidden="true"><NumberTicker value={finished.length} /> von {items.length}</span>
+          <span className="sr-only" role="status">{finished.length} von {items.length} abgeschlossen</span>
         </div>
         {items.length > 0 && (
           <div className="focus-home__progress" role="progressbar" aria-label="Abgeschlossene Prioritäten"
@@ -97,9 +88,8 @@ export function FocusHome({
         ) : (
           <ul ref={listRef} className="focus-home__tasks">
             {active.map((item, index) => (
-              <li key={item.index} data-priority={item.index} className={index === 0 ? 'is-next' : undefined}>
+              <motion.li layout={reduceMotion ? false : 'position'} transition={{ layout: { duration: .21, ease: [.23, 1, .32, 1] } }} key={item.index} data-priority={item.index} className={index === 0 ? 'is-next' : undefined}>
                 <button type="button" className="focus-home__check" aria-label={`${item.title} erledigen`} onClick={event => {
-                    positions.current = new Map(Array.from(listRef.current?.querySelectorAll<HTMLLIElement>('li[data-priority]') ?? []).map(row => [row.dataset.priority ?? '', row.getBoundingClientRect().top]))
                     nextFocus.current = event.detail === 0
                     onToggleAnchor(item.index)
                   }}>
@@ -108,7 +98,7 @@ export function FocusHome({
                 <button type="button" className="focus-home__task-title" onClick={() => onOpenTask(item.index, item.title)}>
                   <span>{item.title}</span><ArrowUpRight size={15} aria-hidden="true" />
                 </button>
-              </li>
+              </motion.li>
             ))}
           </ul>
         )}

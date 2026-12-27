@@ -10,12 +10,16 @@
     "magicuidesign/magicui": "e1d111a58d13ec15f094c734f0d8367e8e7ff9d3",
     "DavidHDev/react-bits": "7b3b7c299dcb84a213443be19245cbdf9df617a4"
   },
-  "runtime": "Existing React, Lucide, CSS and native Web Animations API; no new runtime packages.",
+  "runtime": "React, Lucide, CSS and Motion 15.0.3; selective source adaptations: React Bits SpotlightCard and Magic UI NumberTicker.",
   "review": [
     "Taste: dashboard information hierarchy, no external hooks",
     "Emil: short ease-out interaction motion",
     "Anthropic: deliberate design direction",
     "Vercel: accessibility and lazy loading",
     "GSAP: reserved for creative scope"
-  ]
+  ],
+  "adaptations": {
+    "reactBits": "https://github.com/DavidHDev/react-bits/blob/4731fcb3ae0d5bf760ff989c5dd12b7fc4520241/src/ts-default/Components/SpotlightCard/SpotlightCard.tsx",
+    "magicUI": "https://github.com/magicuidesign/magicui/blob/e1d111a58d13ec15f094c734f0d8367e8e7ff9d3/apps/www/registry/magicui/number-ticker.tsx"
+  }
 }
