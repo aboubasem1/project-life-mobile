@@ -8,7 +8,7 @@
 - YO (chat, called `jo` in code) asks the ChatGPT plan first, then the paid model if allowed, free models last.
 - Paperclip runs Hermes with a fixed monthly limit. Orca runs Claude Code, Codex and OpenCode with Venice, one at a time because memory is short. All three must ask before commands and changes.
 - Backups: every night on the host and in R2, restore from R2 was tested. A nightly timer also stores Paperclip off the host and removes old versions.
-- The files for Orca, Paperclip, Hermes and the nightly timer are only on the branch `claude/sweet-keller-x3nlh9` (`infrastructure/orca`, `paperclip`, `hermes`, `maintenance`). Do not delete that branch. Changing a request file there starts a real action on the host.
+- The files for Orca, Paperclip, Hermes and the nightly timer are only on the branch `claude/sweet-keller-x3nlh9` (folders `orca`, `paperclip`, `hermes`, `maintenance` under `infrastructure/`). Do not delete that branch. Changing a request file there starts a real action on the host.
 
 ## Hand out a small task
 

@@ -324,7 +324,7 @@ export function buildImplementationSpec(request: string): ImplementationSpec {
       'Do not invent medical advice',
     ],
     existingComponentsToReuse: [
-      'WeightDailyCard',
+      'BodyEvolutionCard',
       'laborLive',
       'bodyMeasurement',
       'lifeosUi',

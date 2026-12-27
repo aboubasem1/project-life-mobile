@@ -4,7 +4,7 @@ description: Shared LifeOS UI design, progressive disclosure, accessible motion 
 ---
 # LifeOS Design Engine
 
-Read design-check and progressive-disclosure-ui before UI edits. Preserve the existing Ice Blue accent, light/dark palette and data model. Design for 320px first, 390px typical and desktop.
+Read design-check and progressive-disclosure-ui before UI edits. Preserve the existing Ice Blue accent, light/dark palette and data model. Layouts work from 320px, are checked at 390px and hold up on desktop.
 
 ## Decisions
 - Home: central YO, one routine picker, at most five existing day priorities, quiet progress. Finished tasks leave the active list, never refill from backlog automatically. Undo is accessible.

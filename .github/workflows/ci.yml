@@ -53,6 +53,11 @@ jobs:
       - run: npm ci
         working-directory: .
       - run: npm ci
+      - name: Check file sizes, paths in docs and skill links
+        working-directory: .
+        run: node scripts/check-repo.mjs
+      - name: Check for unused files and packages
+        run: npm run knip
       - run: npx tsc -b --pretty false
       - run: npx tsc -p tsconfig.server.json --pretty false
       - run: npm test

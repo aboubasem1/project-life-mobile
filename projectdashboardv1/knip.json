@@ -1,0 +1,4 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": ["public/chatgpt-login.mjs", "public/radar.mjs", "scripts/jo-ai-*.mjs"]
+}

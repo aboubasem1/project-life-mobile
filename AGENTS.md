@@ -3,7 +3,7 @@
 Mobile-first, local-first PWA for one owner. UI texts are German, code and commits English.
 The repository and its Actions logs are **public**: no keys, private content or server details in files, commits or logs.
 
-Save tokens: search with `grep -n`, then read only those lines. Never read `App.tsx`, `launch.css` or a lock file as a whole. Files under `docs/` other than those named here are old reports.
+Save tokens: search with `grep -n`, then read only those lines. Never read `App.tsx`, `launch.css` or a lock file as a whole. All documents are listed in `docs/README.md`.
 
 ## Where things are
 
@@ -33,6 +33,8 @@ npm --prefix projectdashboardv1 run typecheck
 npm --prefix projectdashboardv1 test                  # one file: npm --prefix projectdashboardv1 test -- jo-chat
 npm --prefix projectdashboardv1 run build
 npm --prefix projectdashboardv1 run build:server
+npm --prefix projectdashboardv1 run knip              # unused files and packages
+node scripts/check-repo.mjs                           # file sizes, paths in docs, skill links
 ```
 
 Database tests are skipped unless `JO_TEST_DATABASE_URL` points to an empty local Postgres.
@@ -43,8 +45,10 @@ Database tests are skipped unless `JO_TEST_DATABASE_URL` points to an empty loca
 - Never break stored data: local storage keys, synced fields and database columns keep their names.
 - Privacy: health, relationships, finances and entries without an area are private. They never go to a model or agent without the owner's consent. Changes to `jo-policy.ts`, sign-in, sync, database or deployment need a careful review.
 - Paid model calls only within the existing budgets (`server/ai-budget.ts`).
-- One step, one decision in forms and flows: `.cursor/rules/progressive-disclosure-ui.mdc`. Check layouts at 390 px width.
+- One step, one decision in forms and flows: `.cursor/rules/progressive-disclosure-ui.mdc`. Layouts must work from 320 px, check them at 390 px width.
 - When building or reviewing a screen, use `.agents/skills/lifeos-design/SKILL.md` and the checklist in `.agents/skills/design-check/SKILL.md`. The pinned external design sources are catalogued there; do not install unreviewed hooks or duplicate animation runtimes.
+- Code files stay under 1,000 lines. Larger ones are listed in `scripts/size-budget.json` and may only shrink, lower the limit with `node scripts/check-repo.mjs --update`.
+- New skills go to `.agents/skills/` and get a link in `.claude/skills/`. New documents get a line in `docs/README.md`.
 - A push to `main` goes live. Only tested changes, through `infrastructure/scripts/release.sh`.
 - Call something done only after it was checked, and say what was not checked.
 

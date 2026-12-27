@@ -61,10 +61,6 @@
     "src/lib/decision-engine/decisions/nutrition.ts",
     "src/lib/decision-engine/decisions/task.ts",
     "src/lib/decision-engine/decisions/note.ts",
-    "src/lib/decision-engine/decisions/shopping.ts",
-    "src/lib/decision-engine/decisions/capture.ts",
-    "src/lib/decision-engine/decisions/project.ts",
-    "src/lib/decision-engine/decisions/radar.ts",
-    "src/lib/decision-engine/decisions/notification.ts"
+    "src/lib/decision-engine/decisions/shopping.ts"
   ]
 }
