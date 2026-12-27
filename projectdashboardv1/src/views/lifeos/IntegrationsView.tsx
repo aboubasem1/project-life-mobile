@@ -178,6 +178,7 @@ export function IntegrationsView({
 }
 
 function AvenkinAccess() {
+  const [gates, setGates] = useState(false)
   const [agenda, setAgenda] = useState(false)
   const [agent, setAgent] = useState(false)
   const [status, setStatus] = useState('')
@@ -187,7 +188,7 @@ function AvenkinAccess() {
     const credentials = loadSyncCredentials()
     if (!credentials) return setStatus('Kopple zuerst dieses Gerät über Geräte-Sync.')
     try {
-      const token = makeAvenkinToken(credentials.roomId, credentials.deviceToken, agenda, undefined, agent).then(value => 'Bearer ' + value)
+      const token = makeAvenkinToken(credentials.roomId, credentials.deviceToken, agenda, undefined, agent, gates).then(value => 'Bearer ' + value)
       // Safari requires clipboard access to start within the tap gesture.
       if (typeof ClipboardItem !== 'undefined') {
         await navigator.clipboard.write([new ClipboardItem({
@@ -196,7 +197,7 @@ function AvenkinAccess() {
       } else {
         await navigator.clipboard.writeText(await token)
       }
-      setStatus(agent ? 'Token mit Agentenrecht kopiert.' : agenda ? 'Token mit Lesezugriff kopiert.' : 'Token nur zum Speichern kopiert.')
+      setStatus(gates ? 'Token mit Gate-Zugriff kopiert.' : agent ? 'Token mit Agentenrecht kopiert.' : agenda ? 'Token mit Lesezugriff kopiert.' : 'Token nur zum Speichern kopiert.')
     } catch {
       setStatus('Kopieren fehlgeschlagen. Prüfe HTTPS und die Zwischenablage.')
     }
@@ -221,6 +222,14 @@ function AvenkinAccess() {
           setStatus('')
         }} /> Offene Tagesaufgaben auch vorlesen lassen
       </label>
+      <label className="lifeos-check-row">
+        <input type="checkbox" checked={gates} onChange={event => {
+          setGates(event.target.checked)
+          setStatus('')
+        }} />
+        <span>Morning Gate und Abend-Gate per Sprache abhaken</span>
+      </label>
+      <p className="field-hint">Erlaubt auch Gesundheitsangaben, persönliche Texte, Tagesaufgaben und Tagesabschluss. Avenkin und der Modellanbieter können die Inhalte erhalten.</p>
       <LifeOsDisclosure title="Agenten per Sprache (optional)">
         <label className="lifeos-check-row">
           <input type="checkbox" checked={agent} onChange={event => {
