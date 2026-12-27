@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { accessLifetime, makeAvenkinToken } from '../projectdashboardv1/src/lib/avenkin.js'
 import { getRoom } from './sync-store.js'
 import { applyInboundHook } from './hook-core.js'
-import { agentTools, agentAccessConfigured, callAgentTool } from './avenkin-agent.js'
+import { agentTools, agentToolsFor, callAgentTool } from './avenkin-agent.js'
 
 export const mcpVersions = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
 const serverInfo = { name: 'lifeos-avenkin', version: '1.0.0' }
@@ -89,7 +89,7 @@ export async function handleAvenkin(request: Request): Promise<Response> {
     const ok = (result: object) => Response.json({ jsonrpc: '2.0', id, result }, { headers })
     const reply = (text: string) => ok({ content: [{ type: 'text', text }] })
     const params = object(rpc.params) ? rpc.params : {}
-    const available = [...(auth.read ? tools : tools.slice(0, 2)), ...(auth.agent && agentAccessConfigured(auth.room.roomId) ? agentTools : [])]
+    const available = [...(auth.read ? tools : tools.slice(0, 2)), ...(auth.agent ? agentToolsFor(auth.room.roomId) : [])]
     switch (rpc.method) {
       case 'initialize':
         return ok({ protocolVersion: mcpVersions.find(v => v === params.protocolVersion) ?? mcpVersions[0], capabilities: { tools: {} }, serverInfo })

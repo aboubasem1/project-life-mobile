@@ -22,7 +22,7 @@ Gleiche Schreibvorgänge innerhalb von 15 Sekunden werden pro Serverprozess zusa
 
 The existing capture/agenda tokens cannot dispatch work. Enable the optional agent permission on a paired device, copy the new token and run Discover Tools again. The server exposes the three agent tools only when configured for the owner's room. Without configuration the old MCP behaviour is unchanged.
 
-Configure the existing API container through GitHub secrets of the same names, never in Git. The deployment passes them on: AVENKIN_AGENT_ROOM_ID (exact owner room), AVENKIN_PAPERCLIP_URL (`http://paperclip:3100` on the shared container network, or a private HTTPS origin), AVENKIN_PAPERCLIP_TOKEN (key of a separate agent, never an admin key), AVENKIN_PAPERCLIP_COMPANY_ID, AVENKIN_OPENCODE_AGENT_ID and/or AVENKIN_HERMES_AGENT_ID. Only an enabled existing agent is accepted. Verify network access from the API container and installed Paperclip API compatibility. Keep agent budgets and production approvals in force; no new services are required.
+Configure the existing API container through its protected environment, never in Git: AVENKIN_AGENT_ROOM_ID (exact owner room), AVENKIN_PAPERCLIP_URL (`http://paperclip:3100` on the shared container network, or a private HTTPS origin), AVENKIN_PAPERCLIP_TOKEN (key of a separate agent, never an admin key), AVENKIN_PAPERCLIP_COMPANY_ID, AVENKIN_OPENCODE_AGENT_ID and/or AVENKIN_HERMES_AGENT_ID. Only an enabled existing agent is accepted. Verify network access from the API container and installed Paperclip API compatibility. Keep agent budgets and production approvals in force; no new services are required.
 
 Example: “Beauftrage OpenCode, eine kleine nicht-private UI-Verbesserung auf einem separaten Branch vorzubereiten. Frage mich vorher nach Bestätigung.” Then “Welche Sprachaufträge habe ich?” and “Wie ist der Status von [Auftrags-ID]?” No merge, production deployment, secret changes or private context. Dispatch acknowledgement is not proof of completed work.
 
@@ -33,11 +33,11 @@ Before release: confirm scope isolation, CI and a bounded live test on a non-pro
 ### Switch it on
 
 1. Deploy LifeOS. This creates the container network `lifeos-agents`. The feature stays off.
-2. On the Paperclip host add `infrastructure/paperclip/lifeos-voice.yaml` as an extra `-f` file. Before that, set PAPERCLIP_ALLOWED_HOSTNAMES in `pilot.env` to the names allowed so far. Paperclip publishes its port on the host's loopback only and refuses unknown names, so without this step LifeOS cannot reach it. `install-hermes.sh` does not know this file: add it again after running that script.
-3. In Paperclip create an agent "LifeOS Voice" that does no work itself, and a key for it. A normal agent key may list agents, assign issues and read their status.
-4. Target agents must not be paused. The Hermes reels agent has no web or file access and turns every brief into a knowledge card, so it is no research agent. Leave AVENKIN_HERMES_AGENT_ID empty until a suitable agent exists.
-5. Set the secrets, deploy again, copy a new token with the agent permission and run Discover Tools.
+2. In a terminal on the host run `python3 infrastructure/paperclip/connect-voice.py` from the deployed release and approve the request in Paperclip. The script takes over the host names allowed so far, joins Paperclip to the network (and goes back if it does not become healthy), creates the agent "LifeOS Voice" with a key, resumes the OpenCode agent and stores the settings in the protected LifeOS environment. Running it again replaces the key. With several paired rooms set LIFEOS_ROOM_ID.
+3. Check the private Paperclip access, deploy LifeOS again, copy a new token with the agent permission and run Discover Tools.
 
-Switch off: delete AVENKIN_AGENT_ROOM_ID and deploy again. The deployment then writes `off`.
+`install-hermes.sh` does not know `lifeos-voice.yaml`: run the script again afterwards. The Hermes reels agent has no web or file access and turns every brief into a knowledge card, so it is not connected. Leave AVENKIN_HERMES_AGENT_ID empty until a suitable agent exists.
+
+GitHub secrets of the same names are optional and win over the values on the server. Switch off: set the secret AVENKIN_AGENT_ROOM_ID to `off` and deploy again, or revoke the key in Paperclip for an immediate stop.
 
 A clear refusal by Paperclip (400, 401, 403, 404, 422) releases the reservation. Only unclear results stay marked as uncertain.

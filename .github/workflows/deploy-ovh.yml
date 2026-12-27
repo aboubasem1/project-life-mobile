@@ -242,8 +242,8 @@ jobs:
           append_optional VITE_JEV_ENABLED "${VITE_JEV_ENABLED:-true}"
           append_optional VITE_JEV_AUTO_ACTIONS_ENABLED "${VITE_JEV_AUTO_ACTIONS_ENABLED:-false}"
           append_optional GITHUB_ADMIN_TOKEN "$GITHUB_ADMIN_TOKEN"
-          # "off" also switches it off again after the secret was deleted.
-          append_optional AVENKIN_AGENT_ROOM_ID "${AVENKIN_AGENT_ROOM_ID:-off}"
+          # Without these secrets the values already on the server stay, see docs/avenkin.md.
+          append_optional AVENKIN_AGENT_ROOM_ID "$AVENKIN_AGENT_ROOM_ID"
           append_optional AVENKIN_PAPERCLIP_URL "$AVENKIN_PAPERCLIP_URL"
           append_optional AVENKIN_PAPERCLIP_TOKEN "$AVENKIN_PAPERCLIP_TOKEN"
           append_optional AVENKIN_PAPERCLIP_COMPANY_ID "$AVENKIN_PAPERCLIP_COMPANY_ID"

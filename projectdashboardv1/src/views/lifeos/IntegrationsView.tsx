@@ -227,7 +227,7 @@ function AvenkinAccess() {
             setAgent(event.target.checked)
             setStatus('')
           }} />
-          <span>OpenCode und Hermes beauftragen und Auftragsstatus abrufen</span>
+          <span>OpenCode beauftragen und Auftragsstatus abrufen</span>
         </label>
         <p className="field-hint">Nur bei serverseitiger Freigabe. Aufträge verbrauchen das bestehende Agentenbudget. Keine privaten Daten diktieren. Kein Merge oder Deployment per Sprache. Bereits ausgestellte Tokens behalten ihre Rechte bis zum Ablauf.</p>
       </LifeOsDisclosure>
