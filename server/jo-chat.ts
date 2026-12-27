@@ -4,6 +4,7 @@ import { SyncHttpError } from './http-error.js'
 import { chooseRoute, isPrivateDoc, selectContext } from './jo-policy.js'
 import {
   PAID_MODEL, PAID_MONTHLY_EUR, VENICE_MODEL, askVenice, veniceConfigured, veniceCeilingEur, askFree, askPaid, assessQuestion, freeConfigured, paidCeilingEur, paidConfigured, paidSpentEur, type JoMessage,
+  ABLITERATION_MODEL, askAbliteration, abliterationConfigured, abliterationCeilingEur,
 } from './jo-models.js'
 import { readSyncJson, syncJson } from './sync-core.js'
 import { getRoom } from './sync-store.js'
@@ -99,6 +100,7 @@ async function state(roomId: string): Promise<Response> {
     freeReady: freeConfigured(),
     paid: { ready: paidConfigured(), maxEur: paidCeilingEur(), model: PAID_MODEL.id, monthEur: await paidSpentEur(), monthLimitEur: PAID_MONTHLY_EUR },
     venice: { ready: veniceConfigured(), model: VENICE_MODEL.id, maxEur: veniceCeilingEur() },
+    abliteration: { ready: abliterationConfigured(), model: ABLITERATION_MODEL.id, maxEur: abliterationCeilingEur() },
     subscription: await readSubscription(roomId),
     turns: await readTurns(roomId),
   })
@@ -164,12 +166,14 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
   await closeInterrupted(room.roomId)
   const turns = await readTurns(room.roomId, 20)
   const context = selectContext(knowledgeOf(room), question, body.newTopic !== true && (turns.at(-1)?.private ?? false))
-  const explicitVenice = body.provider === 'venice'
-  if (body.provider !== undefined && body.provider !== 'venice') throw new SyncHttpError(422, 'Unbekannter Modellprovider.')
-  if (explicitVenice) {
+  const explicitProvider = body.provider === 'venice' || body.provider === 'abliteration' ? body.provider : undefined
+  if (body.provider !== undefined && explicitProvider === undefined) throw new SyncHttpError(422, 'Unbekannter Modellprovider.')
+  if (explicitProvider) {
     if (await readFreeOnly(room.roomId)) throw new SyncHttpError(409, '„Kostenlos“ ist an. Bezahlte Modelle sind gesperrt.')
-    if (!veniceConfigured()) throw new SyncHttpError(503, 'Venice ist nicht eingerichtet.')
-    if (context.private) throw new SyncHttpError(409, 'Private Fragen bleiben in LifeOS. Venice ist nur für allgemeine Fragen freigegeben.')
+    if (explicitProvider === 'abliteration' ? !abliterationConfigured() : !veniceConfigured()) {
+      throw new SyncHttpError(503, explicitProvider === 'abliteration' ? 'Abliteration ist nicht eingerichtet.' : 'Venice ist nicht eingerichtet.')
+    }
+    if (context.private) throw new SyncHttpError(409, 'Private Fragen bleiben in LifeOS. Externe Modellprovider sind nur für allgemeine Fragen freigegeben.')
   }
   const inserted = await databaseQuery(`
     INSERT INTO lifeos_jo_turns (id, room_id, question, private, inherited)
@@ -180,13 +184,15 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
   if (!inserted.rowCount) throw new SyncHttpError(409, 'YO beantwortet gerade schon eine Frage.')
 
   const general = 'Allgemeines Modellwissen, nicht aus LifeOS.'
-  if (explicitVenice) {
+  if (explicitProvider) {
     try {
       if (await readFreeOnly(room.roomId)) throw new SyncHttpError(409, '„Kostenlos“ ist an.')
-      const result = await askVenice(question, room.roomId, fetchImpl, body.style === undefined ? undefined : joStyleInstruction(style))
-      await finish(id, { answer: result.content || 'Venice hat keinen Text geliefert.', route: 'paid', model: result.model, costEur: result.costEur, private: false, sources: [], notice: general + ' Nur die aktuelle Frage wurde gesendet.' })
+      const result = explicitProvider === 'venice'
+        ? await askVenice(question, room.roomId, fetchImpl, body.style === undefined ? undefined : joStyleInstruction(style))
+        : await askAbliteration(question, room.roomId, fetchImpl, body.style === undefined ? undefined : joStyleInstruction(style))
+      await finish(id, { answer: result.content || `${explicitProvider === 'venice' ? 'Venice' : 'Abliteration'} hat keinen Text geliefert.`, route: 'paid', model: result.model, costEur: result.costEur, private: false, sources: [], notice: general + ' Nur die aktuelle Frage wurde gesendet.' })
     } catch (error) {
-      await finish(id, { answer: 'Venice konnte nicht antworten.', route: 'sources', private: false, sources: [], notice: messageOf(error) })
+      await finish(id, { answer: `${explicitProvider === 'venice' ? 'Venice' : 'Abliteration'} konnte nicht antworten.`, route: 'sources', private: false, sources: [], notice: messageOf(error) })
     }
     return state(room.roomId)
   }
