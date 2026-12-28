@@ -1,5 +1,5 @@
 import { loadSyncCredentials } from '../../lib/deviceSync'
-import { makeAvenkinToken } from '../../lib/avenkin'
+import { accessLifetime, makeAvenkinToken } from '../../lib/avenkin'
 import { useState } from 'react'
 import {
   CONNECTOR_CATALOG,
@@ -197,7 +197,8 @@ function AvenkinAccess() {
       } else {
         await navigator.clipboard.writeText(await token)
       }
-      setStatus(gates ? 'Token mit Gate-Zugriff kopiert.' : agent ? 'Token mit Agentenrecht kopiert.' : agenda ? 'Token mit Lesezugriff kopiert.' : 'Token nur zum Speichern kopiert.')
+      const rights = ['Speichern', agenda && 'Tagesaufgaben', gates && 'Gates', agent && 'Agenten'].filter(Boolean).join(', ')
+      setStatus(`Token kopiert. Rechte: ${rights}. Gültig bis ${new Date(Date.now() + accessLifetime).toLocaleDateString('de-DE')}.`)
     } catch {
       setStatus('Kopieren fehlgeschlagen. Prüfe HTTPS und die Zwischenablage.')
     }
@@ -238,7 +239,7 @@ function AvenkinAccess() {
           }} />
           <span>OpenCode beauftragen und Auftragsstatus abrufen</span>
         </label>
-        <p className="field-hint">Nur bei serverseitiger Freigabe. Aufträge verbrauchen das bestehende Agentenbudget. Keine privaten Daten diktieren. Kein Merge oder Deployment per Sprache. Bereits ausgestellte Tokens behalten ihre Rechte bis zum Ablauf.</p>
+        <p className="field-hint">Nur bei serverseitiger Freigabe. Aufträge und Ergebnisse sind auf GitHub öffentlich und kosten wenig Venice-Guthaben. Keine privaten Daten diktieren. Kein Merge oder Deployment per Sprache. Bereits ausgestellte Tokens behalten ihre Rechte bis zum Ablauf.</p>
       </LifeOsDisclosure>
       <p className="field-hint">In Avenkin unter „Authorization“ als Header-Wert einfügen. „Bearer“ ist enthalten. Danach „Discover Tools“ wählen. Bereits kopierte Tokens bleiben bis zum Ablauf gültig.</p>
       <div className="lifeos-actions">

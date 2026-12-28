@@ -21,28 +21,31 @@ Gleiche Schreibvorgänge innerhalb von 15 Sekunden werden pro Serverprozess zusa
 
 ## Agentenaufträge (opt-in)
 
-The existing capture/agenda tokens cannot dispatch work. Enable the optional agent permission on a paired device, copy the new token and run Discover Tools again. The server exposes the three agent tools only when configured for the owner's room. Without configuration the old MCP behaviour is unchanged.
+Per Sprache kleine Änderungen an der LifeOS-Oberfläche oder Fragen zum Code beauftragen. OpenCode arbeitet im Ablauf `ai-change.yml` auf Wegwerf-Maschinen von GitHub, nicht auf dem Server und nicht in Paperclip. Dort fehlt dem Agenten das Repository, und unbeaufsichtigte Läufe bleiben an Rückfragen hängen.
 
-Configure the existing API container through its protected environment, never in Git: AVENKIN_AGENT_ROOM_ID (exact owner room), AVENKIN_PAPERCLIP_URL (`http://paperclip:3100` on the shared container network, or a private HTTPS origin), AVENKIN_PAPERCLIP_TOKEN (key of a separate agent, never an admin key), AVENKIN_PAPERCLIP_COMPANY_ID, AVENKIN_OPENCODE_AGENT_ID and/or AVENKIN_HERMES_AGENT_ID. Only an enabled existing agent is accepted. Verify network access from the API container and installed Paperclip API compatibility. Keep agent budgets and production approvals in force; no new services are required.
+**Auftrag, Name und Antwort sind auf GitHub öffentlich.** E-Mail-Adressen und lange Nummern lehnt LifeOS ab, alles andere liegt beim Besitzer.
 
-Example: “Beauftrage OpenCode, eine kleine nicht-private UI-Verbesserung auf einem separaten Branch vorzubereiten. Frage mich vorher nach Bestätigung.” Then “Welche Sprachaufträge habe ich?” and “Wie ist der Status von [Auftrags-ID]?” No merge, production deployment, secret changes or private context. Dispatch acknowledgement is not proof of completed work.
+### Einschalten
 
-Only the job identifier, target, fingerprint, dispatch state and remote issue ID are stored in LifeOS; the confirmed brief is sent to Paperclip. The new scope is explicitly requested, expires with the existing seven-day token lifetime, and the server room setting acts as a kill switch. Five new jobs per rolling 24-hour window. Identical brief/target/day requests are coalesced with a durable reservation. If a timeout occurs after submission, the job is marked uncertain (or submitting if the process crashes); never automatically repeat it. Check the matching LifeOS Voice ID in Paperclip manually before proceeding.
+1. GitHub-Secret `AVENKIN_AGENT_ROOM_ID`: die Raum-ID des Besitzers. `off` schaltet alles ab.
+2. GitHub-Secret `VOICE_ACTIONS_TOKEN`: Fine-grained Token nur für dieses Repository, nur mit dem Recht Actions (lesen und schreiben). Der Server bekommt es als `GITHUB_ADMIN_TOKEN`. Vor Ablauf erneuern.
+3. Repository → Settings → Actions → General → „Allow GitHub Actions to create and approve pull requests“ einschalten. Ohne das liegt die geprüfte Änderung nur als Branch bereit.
+4. LifeOS deployen. `infrastructure/scripts/server.sh status` muss `VOICE_ROOM=set CODING=http_200` zeigen, dazu das Ablaufdatum des Tokens.
+5. In LifeOS das Agentenrecht ankreuzen, neuen Header-Wert in Avenkin einsetzen, „Discover Tools“.
 
-Before release: confirm scope isolation, CI and a bounded live test on a non-production branch with the existing agent. Status is read-only and currently structural; detailed results remain in Paperclip. Physical glasses test remains separate.
+### Ablauf
 
-### Switch it on
+- `lifeos_agent_submit`: nach ausdrücklichem Ja. Höchstens fünf neue Aufträge in 24 Stunden, derselbe Auftrag am selben Tag startet nicht doppelt.
+- `lifeos_agent_list`: die letzten fünf Aufträge mit vorlesbarem Stand. Mit `check=true` nur die Verbindungsprüfung.
+- `lifeos_agent_status`: ein Auftrag mit der Antwort des Agenten. `latest` meint den letzten.
 
-1. Deploy LifeOS. This creates the container network `lifeos-agents`. The feature stays off.
-2. Run `infrastructure/scripts/server.sh connect-voice`. It prints a link that the owner approves in Paperclip within ten minutes. If the company asks about new agents, the owner then also approves "LifeOS Voice" under approvals. The script finds the owner's room through the LifeOS key that Hermes already has in Paperclip. It takes over the host names allowed so far, joins Paperclip to the network (and goes back if it does not become healthy), creates the agent "LifeOS Voice" with a key, resumes the OpenCode agent and stores the settings in the protected LifeOS environment. Running it again replaces the key.
-3. Check the private Paperclip access, deploy LifeOS again, copy a new token with the agent permission and run Discover Tools.
+Stände: `queued`, `in_progress`, `ready_for_review` (geprüft, nicht live), `answered` (Frage beantwortet, nichts geändert), `failed` mit Grund, `not_started`, `cancelled`. Die Arbeit des Agenten endet spätestens nach 25 Minuten. Live geht eine Änderung erst, wenn der Besitzer den Pull Request in GitHub zusammenführt.
 
-`install-hermes.sh` does not know `lifeos-voice.yaml`: run `connect-voice` again afterwards. The Hermes reels agent has no web or file access and turns every brief into a knowledge card, so it is not connected. Leave AVENKIN_HERMES_AGENT_ID empty until a suitable agent exists.
+Die Kennung wird vor dem Versand gespeichert. Ist der Versand unklar, klärt die nächste Statusabfrage, ob der Lauf existiert. Es wird nie automatisch wiederholt.
 
-GitHub secrets of the same names are optional and win over the values on the server. Switch off: set the secret AVENKIN_AGENT_ROOM_ID to `off` and deploy again, or revoke the key in Paperclip for an immediate stop.
+### Hermes über Paperclip
 
-A clear refusal by Paperclip (400, 401, 403, 404, 422) releases the reservation. Only unclear results stay marked as uncertain.
-
+Optional, zurzeit aus. Braucht `AVENKIN_PAPERCLIP_URL`, `AVENKIN_PAPERCLIP_TOKEN`, `AVENKIN_PAPERCLIP_COMPANY_ID` und `AVENKIN_HERMES_AGENT_ID`. `server.sh connect-voice` richtet nur die Verbindung zu Paperclip ein. Der jetzige Hermes-Agent macht aus jedem Auftrag eine Wissenskarte, deshalb bleibt die Agenten-ID leer.
 
 ## Morning Gate und Abend-Gate
 
