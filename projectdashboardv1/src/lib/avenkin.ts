@@ -1,4 +1,5 @@
-export const accessLifetime = 7 * 86400_000
+// One year. The owner can end all issued tokens at any time in the integrations view.
+export const accessLifetime = 365 * 86400_000
 
 // Sign locally. The MCP client receives only this short-lived capability.
 export async function makeAvenkinToken(roomId: string, deviceToken: string, read: boolean, until = Date.now() + accessLifetime, agent = false, gates = false) {

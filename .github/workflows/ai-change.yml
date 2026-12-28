@@ -33,6 +33,14 @@ on:
         options:
           - z-ai-glm-5-3-flash
           - deepseek-v4-pro-0813
+      engine:
+        description: abo uses the owner's plans (Claude, then OpenCode Go), venice costs credit
+        required: false
+        type: choice
+        default: venice
+        options:
+          - venice
+          - abo
       open_pr:
         description: Open a pull request (otherwise only a branch)
         required: false
@@ -51,7 +59,7 @@ concurrency:
 jobs:
   change:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 70
     outputs:
       changed: ${{ steps.pack.outputs.changed }}
     steps:
@@ -64,14 +72,12 @@ jobs:
         shell: bash
         env:
           REQUEST_ID: ${{ inputs.request_id }}
-          VENICE_API_KEY: ${{ secrets.VENICE_API_KEY }}
         run: |
           set -euo pipefail
           if [[ ! "$REQUEST_ID" =~ ^chg-[a-z0-9-]{8,64}$ ]]; then
             echo "Invalid request ID"
             exit 1
           fi
-          [[ -n "$VENICE_API_KEY" ]] || { echo "VENICE_API_KEY is missing"; exit 1; }
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -90,10 +96,13 @@ jobs:
           echo "528ca8f31e1260ac12e3a1898227637fec5254fd0286f0b56dbe740b8ba87217  $RUNNER_TEMP/opencode.tgz" | sha256sum -c --quiet
           mkdir "$RUNNER_TEMP/opencode" && tar -xzf "$RUNNER_TEMP/opencode.tgz" -C "$RUNNER_TEMP/opencode"
 
-      - name: Apply change with OpenCode and Venice
+      - name: Apply change with the coding agent
         shell: bash
         env:
-          VENICE_API_KEY: ${{ secrets.VENICE_API_KEY }}
+          ENGINE: ${{ inputs.engine }}
+          VENICE_API_KEY: ${{ inputs.engine == 'venice' && secrets.VENICE_API_KEY || '' }}
+          GO_KEY: ${{ inputs.engine == 'abo' && secrets.OPENCODE_GO_API_KEY || '' }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.engine == 'abo' && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
           USER_TASK: ${{ inputs.task }}
           TARGET_VIEWPORT: ${{ inputs.viewport }}
           PAGE_URL: ${{ inputs.page_url }}
@@ -149,18 +158,10 @@ jobs:
             exit 1
           fi
           for file in "${changed[@]}"; do
-            if [[ ! "$file" =~ ^projectdashboardv1/ ]]; then
-              echo "Blocked change outside projectdashboardv1: $file"
-              exit 1
-            fi
-
-            if [[ "$file" =~ ^projectdashboardv1/public/developer/ ]] ||
-               [[ "$file" == "projectdashboardv1/public/developer-launcher.js" ]] ||
-               [[ "$file" == "projectdashboardv1/index.html" ]] ||
-               [[ "$file" == "projectdashboardv1/vite.config.ts" ]] ||
-               [[ "$file" == "projectdashboardv1/package.json" ]] ||
-               [[ "$file" == "projectdashboardv1/package-lock.json" ]] ||
-               [[ "$file" =~ (^|/)\.env ]]; then
+            # Workflows, deployment and dependencies stay with a reviewed session.
+            if [[ "$file" =~ ^(\.github|infrastructure|tools|\.agents|\.cursor)/ ]] ||
+               [[ "$file" =~ (^|/)(Dockerfile|docker-compose[^/]*|\.dockerignore|package\.json|package-lock\.json|\.npmrc|\.env[^/]*|\.git[^/]*)$ ]] ||
+               [[ "$file" =~ ^projectdashboardv1/public/developer ]]; then
               echo "Blocked protected file: $file"
               exit 1
             fi
@@ -181,6 +182,7 @@ jobs:
           npm --prefix projectdashboardv1 test & tests=$!
           wait $types; wait $tests
           npm --prefix projectdashboardv1 run build
+          npm --prefix projectdashboardv1 run build:server
 
   publish:
     needs: check
@@ -218,18 +220,10 @@ jobs:
             exit 1
           fi
           for file in "${changed[@]}"; do
-            if [[ ! "$file" =~ ^projectdashboardv1/ ]]; then
-              echo "Blocked change outside projectdashboardv1: $file"
-              exit 1
-            fi
-
-            if [[ "$file" =~ ^projectdashboardv1/public/developer/ ]] ||
-               [[ "$file" == "projectdashboardv1/public/developer-launcher.js" ]] ||
-               [[ "$file" == "projectdashboardv1/index.html" ]] ||
-               [[ "$file" == "projectdashboardv1/vite.config.ts" ]] ||
-               [[ "$file" == "projectdashboardv1/package.json" ]] ||
-               [[ "$file" == "projectdashboardv1/package-lock.json" ]] ||
-               [[ "$file" =~ (^|/)\.env ]]; then
+            # Workflows, deployment and dependencies stay with a reviewed session.
+            if [[ "$file" =~ ^(\.github|infrastructure|tools|\.agents|\.cursor)/ ]] ||
+               [[ "$file" =~ (^|/)(Dockerfile|docker-compose[^/]*|\.dockerignore|package\.json|package-lock\.json|\.npmrc|\.env[^/]*|\.git[^/]*)$ ]] ||
+               [[ "$file" =~ ^projectdashboardv1/public/developer ]]; then
               echo "Blocked protected file: $file"
               exit 1
             fi
@@ -279,6 +273,10 @@ jobs:
           `
           fs.writeFileSync('/tmp/pr-body.md', body)
           NODE
+
+          if git diff --name-only HEAD~1 HEAD | grep -q '^server/'; then
+            printf '\n**Betrifft den Server.** Vor dem Zusammenführen die CI freigeben und auf Grün warten.\n' >> /tmp/pr-body.md
+          fi
 
           # Needs the repository setting "Allow GitHub Actions to create and approve pull requests".
           # Without it the checked branch is still there, so the work is not lost.

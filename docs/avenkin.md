@@ -6,7 +6,7 @@
 4. Zuerst am iPhone testen. „Speichere eine Notiz in LifeOS mit dem Text CoolPod testen.“ Nach dem Sync den Eingang prüfen. „Lege für morgen in LifeOS die Aufgabe Kühlzeit messen an.“ Im morgigen Tagesplan prüfen. Mit Leserecht „Welche Tagesaufgaben sind morgen noch offen?“
 5. Danach dieselben Tests mit gekoppelter Brille durchführen. Für eine Bildnotiz erst eine Beschreibung erzeugen lassen, prüfen und ausdrücklich als Text speichern. Keine automatischen Kamera-Uploads.
 
-Der Token gilt sieben Tage. Zum Erneuern erneut kopieren und in der App ersetzen. Das Abschalten der Checkbox betrifft nur neu erzeugte Tokens. Bereits ausgestellte Tokens verlieren beim Entfernen des zugrunde liegenden Geräteschlüssels auf dem Server oder bei Ablauf ihre Wirkung. Bei Weitergabe können andere bis dahin Einträge hinzufügen und mit Leserecht die offenen Aufgabentitel eines angefragten Tages abrufen. Keine vertraulichen Inhalte diktieren. Die App und ihr gewählter Modellanbieter können Inhalte erhalten.
+Der Token gilt ein Jahr. „Alle Zugänge sperren“ in LifeOS beendet sofort alle bisherigen Tokens, danach einen neuen kopieren. Das Abschalten der Checkbox betrifft nur neu erzeugte Tokens. Bereits ausgestellte Tokens verlieren beim Sperren oder bei Ablauf ihre Wirkung. Bei Weitergabe können andere bis dahin Einträge hinzufügen und mit Leserecht die offenen Aufgabentitel eines angefragten Tages abrufen. Keine vertraulichen Inhalte diktieren. Die App und ihr gewählter Modellanbieter können Inhalte erhalten.
 
 ## Schnittstelle
 
@@ -21,7 +21,7 @@ Gleiche Schreibvorgänge innerhalb von 15 Sekunden werden pro Serverprozess zusa
 
 ## Agentenaufträge (opt-in)
 
-Per Sprache kleine Änderungen an der LifeOS-Oberfläche oder Fragen zum Code beauftragen. OpenCode arbeitet im Ablauf `ai-change.yml` auf Wegwerf-Maschinen von GitHub, nicht auf dem Server und nicht in Paperclip. Dort fehlt dem Agenten das Repository, und unbeaufsichtigte Läufe bleiben an Rückfragen hängen.
+Per Sprache Änderungen an LifeOS (App und Server) oder Fragen zum Code beauftragen. Der Agent arbeitet im Ablauf `ai-change.yml` auf Wegwerf-Maschinen von GitHub, nicht auf dem Server und nicht in Paperclip. Dort fehlt dem Agenten das Repository, und unbeaufsichtigte Läufe bleiben an Rückfragen hängen.
 
 **Auftrag, Name und Antwort sind auf GitHub öffentlich.** E-Mail-Adressen und lange Nummern lehnt LifeOS ab, alles andere liegt beim Besitzer.
 
@@ -33,13 +33,19 @@ Per Sprache kleine Änderungen an der LifeOS-Oberfläche oder Fragen zum Code be
 4. LifeOS deployen. `infrastructure/scripts/server.sh status` muss `VOICE_ROOM=set CODING=http_200 CAN_START=yes` zeigen, dazu das Ablaufdatum des Tokens.
 5. In LifeOS das Agentenrecht ankreuzen, neuen Header-Wert in Avenkin einsetzen, „Discover Tools“.
 
+### Abos
+
+Sprachaufträge laufen mit `engine=abo`: zuerst Claude Code über das Claude-Abo (Secret `CLAUDE_CODE_OAUTH_TOKEN`, erzeugt mit `claude setup-token`, ein Jahr gültig). Fehlt es, ist das Limit erreicht oder scheitert der Lauf, übernimmt OpenCode Go (Secret `OPENCODE_GO_API_KEY`). Danach ist Schluss, es gibt keinen Rückfall auf bezahltes Guthaben. In der OpenCode-Konsole muss „Use balance“ aus sein. Das Codex-Abo ist hier nicht möglich: OpenAI schließt die Anmeldung per `auth.json` für öffentliche Repositories aus.
+
+Gesperrt bleiben Workflows, `infrastructure/`, Docker-Dateien, Abhängigkeiten und `.env`.
+
 ### Ablauf
 
-- `lifeos_agent_submit`: nach ausdrücklichem Ja. Höchstens fünf neue Aufträge in 24 Stunden, derselbe Auftrag am selben Tag startet nicht doppelt.
+- `lifeos_agent_submit`: nach ausdrücklichem Ja. Kein Arbeitslimit, nur ein Schutz gegen Schleifen bei 100 Aufträgen in 24 Stunden. Derselbe Auftrag am selben Tag startet nicht doppelt.
 - `lifeos_agent_list`: die letzten fünf Aufträge mit vorlesbarem Stand. Mit `check=true` nur die Verbindungsprüfung.
 - `lifeos_agent_status`: ein Auftrag mit der Antwort des Agenten. `latest` meint den letzten.
 
-Stände: `queued`, `in_progress`, `ready_for_review` (geprüft, nicht live), `answered` (Frage beantwortet, nichts geändert), `failed` mit Grund, `not_started`, `cancelled`. Die Arbeit des Agenten endet spätestens nach 25 Minuten. Live geht eine Änderung erst, wenn der Besitzer den Pull Request in GitHub zusammenführt.
+Stände: `queued`, `in_progress`, `ready_for_review` (geprüft, nicht live), `answered` (Frage beantwortet, nichts geändert), `failed` mit Grund, `not_started`, `cancelled`. Die Arbeit des Agenten endet spätestens nach 70 Minuten. Live geht eine Änderung erst, wenn der Besitzer den Pull Request in GitHub zusammenführt.
 
 Die Kennung wird vor dem Versand gespeichert. Ist der Versand unklar, klärt die nächste Statusabfrage, ob der Lauf existiert. Es wird nie automatisch wiederholt.
 
