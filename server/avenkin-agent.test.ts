@@ -75,7 +75,7 @@ it('fails closed outside the configured owner, without confirmation, for private
   await callAgentTool('other', 'lifeos_agent_submit', { target: 'opencode', brief: 'X', confirmed: true })
   await callAgentTool(room, 'lifeos_agent_submit', { target: 'opencode', brief: 'X', confirmed: false })
   await callAgentTool(room, 'lifeos_agent_submit', { target: 'hermes', brief: 'X', confirmed: true })
-  for (const brief of ['Schreib an max@example.com', 'Ruf 0171 2345678 an']) assert.ok('error' in await submit(brief))
+  for (const brief of ['Schreib an max@example.com', 'Ruf 0171 2345678 an', 'Ruf +49 171 234 5678 an']) assert.ok('error' in await submit(brief))
   assert.equal(posts, 0)
   assert.equal(jobs.length, 0)
   const tool = agentToolsFor(room).find(item => item.name === 'lifeos_agent_submit')
