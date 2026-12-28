@@ -95,7 +95,7 @@ it('says why GitHub cannot be used and sends nothing', async () => {
   assert.equal(posts, 0)
   assert.equal(jobs.length, 0)
 })
-it('starts once, follows the run and enforces the rolling quota', async () => {
+it('starts once, follows the run and stops a loop at 100 jobs', async () => {
   const first = await submit()
   assert.ok('dispatch_state' in first && first.dispatch_state === 'submitted')
   await submit()
@@ -109,9 +109,9 @@ it('starts once, follows the run and enforces the rolling quota', async () => {
   assert.equal(done.status, 'ready_for_review')
   assert.match(done.message, /^groessere schrift in der navigation: /)
   assert.equal(done.answer, 'Schrift ist größer.\n- Unsicher: nichts')
-  for (let i = 0; i < 4; i++) await submit('Task ' + i)
-  assert.ok('error' in await submit('Sixth'))
-  assert.equal(posts, 5)
+  for (let i = 0; i < 99; i++) await submit('Task ' + i)
+  assert.ok('error' in await submit('One too many'))
+  assert.equal(posts, 100)
 })
 it('tells answers, rejected changes and unfinished work apart', async () => {
   await submit()
