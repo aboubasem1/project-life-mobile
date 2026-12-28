@@ -30,7 +30,7 @@ Per Sprache kleine Änderungen an der LifeOS-Oberfläche oder Fragen zum Code be
 1. GitHub-Secret `AVENKIN_AGENT_ROOM_ID`: die Raum-ID des Besitzers. `off` schaltet alles ab.
 2. GitHub-Secret `VOICE_ACTIONS_TOKEN`: Fine-grained Token nur für dieses Repository, nur mit dem Recht Actions (lesen und schreiben). Der Server bekommt es als `GITHUB_ADMIN_TOKEN`. Vor Ablauf erneuern.
 3. Repository → Settings → Actions → General → „Allow GitHub Actions to create and approve pull requests“ einschalten. Ohne das liegt die geprüfte Änderung nur als Branch bereit.
-4. LifeOS deployen. `infrastructure/scripts/server.sh status` muss `VOICE_ROOM=set CODING=http_200` zeigen, dazu das Ablaufdatum des Tokens.
+4. LifeOS deployen. `infrastructure/scripts/server.sh status` muss `VOICE_ROOM=set CODING=http_200 CAN_START=yes` zeigen, dazu das Ablaufdatum des Tokens.
 5. In LifeOS das Agentenrecht ankreuzen, neuen Header-Wert in Avenkin einsetzen, „Discover Tools“.
 
 ### Ablauf
