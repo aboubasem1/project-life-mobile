@@ -11,7 +11,7 @@
 - The files for Orca, Paperclip, Hermes and the nightly timer are only on the branch `claude/sweet-keller-x3nlh9` (`infrastructure/orca`, `paperclip`, `hermes`, `maintenance`). Do not delete that branch. Changing a request file there starts a real action on the host.
 
 - Agents work on the host with `infrastructure/scripts/server.sh`, a fixed list of actions through GitHub. No SSH key, no PC.
-- Avenkin voice jobs for OpenCode: `docs/avenkin.md`. Off until `connect-voice` was approved and LifeOS deployed again. Hermes is left out, it only writes knowledge cards.
+- Avenkin voice jobs start `ai-change.yml` on GitHub, not Paperclip: `docs/avenkin.md`. Needs the secret `VOICE_ACTIONS_TOKEN`.
 
 ## Hand out a small task
 

@@ -50,7 +50,9 @@ RULES
 - Keep stored user data and unrelated features as they are.
 - When done, run: npm --prefix projectdashboardv1 run typecheck && npm --prefix projectdashboardv1 test
   Fix what your change broke. Do not commit.
-- Finish with at most five lines: what changed and what is uncertain."
+- If the task only asks a question, change nothing and answer it.
+- Never quote keys, tokens or environment variables.
+- Finish with at most five short lines in the language of the task: what changed or the answer, and what is uncertain."
 before=$(balance)
 status=0
 timeout 900 "$work/opencode" run --standalone --format json "$prompt" </dev/null > "$work/log.jsonl" 2> "$work/errors" || status=$?

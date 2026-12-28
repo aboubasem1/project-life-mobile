@@ -42,6 +42,7 @@ status() {
   echo "ENV_WRITABLE=$([[ -w "$deploy_root/shared/.env" ]] && echo yes || echo no) VOICE_CONFIGURED=$(grep -cE '^AVENKIN_PAPERCLIP_TOKEN=.+' "$deploy_root/shared/.env" 2>/dev/null || true)"
   # The value itself never leaves the container.
   docker exec "$(lifeos api)" node -e "const u=process.env.AVENKIN_PAPERCLIP_URL;if(!u)console.log('VOICE_LINK=not_configured');else fetch(u+'/api/companies/'+process.env.AVENKIN_PAPERCLIP_COMPANY_ID+'/agents',{headers:{Authorization:'Bearer '+process.env.AVENKIN_PAPERCLIP_TOKEN},signal:AbortSignal.timeout(8000)}).then(async r=>console.log('VOICE_LINK=http_'+r.status,'OPENCODE='+(r.ok?(await r.json()).find(a=>a.id===process.env.AVENKIN_OPENCODE_AGENT_ID)?.status:'unknown'))).catch(()=>console.log('VOICE_LINK=unreachable'))" || echo "VOICE_LINK=unreadable"
+  docker exec "$(lifeos api)" node -e "const t=process.env.GITHUB_ADMIN_TOKEN,r='VOICE_ROOM='+(process.env.AVENKIN_AGENT_ROOM_ID?'set':'missing')+' CODING=';if(!t)console.log(r+'token_missing');else fetch('https://api.github.com/repos/aboubasem1/project-life-mobile/actions/workflows/ai-change.yml/runs?per_page=1',{headers:{Authorization:'Bearer '+t,'User-Agent':'lifeos'},signal:AbortSignal.timeout(8000)}).then(x=>console.log(r+'http_'+x.status,'TOKEN_UNTIL='+(x.headers.get('github-authentication-token-expiration')||'unknown').slice(0,10))).catch(()=>console.log(r+'unreachable'))" || echo "CODING=unreadable"
   awk '/MemAvailable:/{print "MEMORY_FREE_MB="int($2/1024)}' /proc/meminfo
   df -Pm / | awk 'END{print "DISK_FREE_MB="$4}'
 }

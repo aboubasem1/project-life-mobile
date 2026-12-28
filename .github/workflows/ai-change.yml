@@ -52,6 +52,8 @@ jobs:
   change:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      changed: ${{ steps.pack.outputs.changed }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
@@ -98,13 +100,16 @@ jobs:
           MODEL: ${{ inputs.model }}
         run: bash infrastructure/delegate/run-agent.sh
 
+      # A brief can also be a question. Then nothing changes and the answer in the log is the result.
       - name: Pack the change
+        id: pack
         run: |
           git add -A
           git diff --cached --binary > "$RUNNER_TEMP/change.patch"
           git diff --cached --stat
-          test -s "$RUNNER_TEMP/change.patch"
+          if [[ -s "$RUNNER_TEMP/change.patch" ]]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-artifact@v4
+        if: steps.pack.outputs.changed == 'true'
         with:
           name: change
           path: ${{ runner.temp }}/change.patch
@@ -112,6 +117,7 @@ jobs:
 
   check:
     needs: change
+    if: needs.change.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -248,7 +254,7 @@ jobs:
         id: pull_request
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.REPO_ADMIN_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           REQUEST_ID: ${{ inputs.request_id }}
           USER_TASK: ${{ inputs.task }}
           TARGET_VIEWPORT: ${{ inputs.viewport }}
@@ -274,11 +280,17 @@ jobs:
           fs.writeFileSync('/tmp/pr-body.md', body)
           NODE
 
+          # Needs the repository setting "Allow GitHub Actions to create and approve pull requests".
+          # Without it the checked branch is still there, so the work is not lost.
           PR_URL=$(gh pr create \
             --base main \
             --head "ai/$REQUEST_ID" \
             --title "AI change: $REQUEST_ID" \
-            --body-file /tmp/pr-body.md)
+            --body-file /tmp/pr-body.md) || {
+              echo "::warning::Pull request not created, branch ai/$REQUEST_ID is ready"
+              echo "Open it here: https://github.com/$GITHUB_REPOSITORY/compare/main...ai/$REQUEST_ID?expand=1" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            }
 
           echo "url=$PR_URL" >> "$GITHUB_OUTPUT"
           echo "Pull request: $PR_URL" >> "$GITHUB_STEP_SUMMARY"
