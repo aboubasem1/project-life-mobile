@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs on the host as action "fix-codex-sandbox". Loads one AppArmor profile for the sandbox helper of Codex in Orca,
-# only when AppArmor is proven to be the reason, and takes it back when the Orca command still fails in the sandbox.
+# only when AppArmor is proven to be the reason, and takes it back when the sandbox still fails or does not protect.
+# The sandbox keeps Orca itself out of reach on purpose: Codex asks the owner to run Orca commands outside of it.
 # The general protection stays on. No service restarts, no model call. Prints states only: the log is public.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -56,7 +57,7 @@ echo "PROFILE=loaded"
 out=$(sandbox -- true); state=$?
 echo "SANDBOX_AFTER=$([[ $state == 0 ]] && echo works || echo "fails_$state")"
 # Error words only, no paths or ids.
-[[ $state == 0 ]] || echo "SANDBOX_ERROR=$(head -1 <<<"$out" | tr -cd 'A-Za-z_: ' | cut -c1-120)"
+[[ $state == 0 ]] || { echo "SANDBOX_ERROR=$(head -1 <<<"$out" | tr -cd 'A-Za-z_: ' | cut -c1-120)"; undo; exit 1; }
 probe=$home/sandbox-probe-$$
 sandbox -- touch "$probe" >/dev/null
 if sudo -n test -e "$probe"; then echo "SANDBOX_PROTECTS=no"; sudo -n rm -f "$probe"; undo; exit 1; fi
@@ -65,9 +66,4 @@ plain=no; write=no
 orca_ok && plain=yes
 orca_ok -c 'sandbox_mode="workspace-write"' && write=yes
 echo "ORCA_IN_SANDBOX=read_only:$plain workspace_write:$write"
-if [[ $plain == no && $write == no ]]; then
-  echo "ORCA_ERROR=$(sandbox -- "$orca" status | head -3 | tr '\n' ' ' | tr -cd 'A-Za-z_: ' | cut -c1-200)"
-  undo
-  exit 1
-fi
-echo "RESULT=fixed"
+echo "RESULT=sandbox_fixed"
