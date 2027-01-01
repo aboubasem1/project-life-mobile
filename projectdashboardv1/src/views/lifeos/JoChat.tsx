@@ -1,3 +1,4 @@
+import { evaluate, ratings, readFeedback, saveFeedback, type Feedback } from '../../lib/jo-quality'
 import { activity, blindReview, detectSkill, modelActivity, skills } from '../../lib/jo-skills'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowUp, Bot, Code2, LockKeyhole, Mic, Sparkles, Trash2, Workflow, X } from 'lucide-react'
@@ -42,6 +43,12 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
   const endRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
 
+  const [feedback, setFeedback] = useState<Feedback>(readFeedback)
+  const quality = evaluate(state?.turns ?? [], feedback)
+  const updateFeedback = (next: Feedback) => {
+    setFeedback(next)
+    if (!saveFeedback(next)) setError('Bewertungen konnten auf diesem Gerät nicht gespeichert werden.')
+  }
   const stats = activity(state?.turns ?? [])
   const waiting = busy === '' && Boolean(state?.turns.some(turn => turn.status === 'pending'))
   const lastId = state?.turns.at(-1)?.id
@@ -195,7 +202,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
         <div className="jo-chat__confirm" role="alert">
           <p>Verlauf auf allen Geräten löschen?</p>
           <button type="button" className="jo-chat__link" onClick={() => setConfirmClear(false)}>Abbrechen</button>
-          <button type="button" className="jo-chat__link is-strong" onClick={() => { setConfirmClear(false); void run('setting', clearJo) }}>Löschen</button>
+          <button type="button" className="jo-chat__link is-strong" onClick={() => { setConfirmClear(false); void run('setting', clearJo).then(ok => { if (ok) updateFeedback({}) }) }}>Löschen</button>
         </div>
       )}
 
@@ -237,6 +244,13 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
               </label>
               <p className="capture-sheet__hint">Geladener Verlauf · {stats.replies} Modellantworten · {stats.fallback} ohne Modell · {formatEur(stats.cost)} erfasst</p>
               {modelActivity(state?.turns ?? []).map(row => <p className="capture-sheet__hint" key={row.name}>{row.name} · {row.requests} Anfragen · {formatEur(row.cost)}</p>)}
+              {quality.models.map(row => <p key={row.name} className="capture-sheet__hint">
+                {row.name} · {row.accepted} von {row.reviewed} Bewertungen positiv
+                {row.accepted > 0 && <> · {formatEur(row.cost / row.accepted)} je akzeptierter Antwort (bewertete Aufrufe)</>}
+              </p>)}
+              {quality.suggestions.map(text => <button key={text} type="button" className="jo-chat__link" style={{minHeight:44,whiteSpace:'normal'}}
+                disabled={!!question.trim() || !!busy || waiting} onClick={() => { onQuestion(text); inputRef.current?.focus() }}>{text}</button>)}
+              {!!Object.keys(feedback).length && <button className="jo-chat__link" type="button" style={{minHeight:44}} onClick={() => updateFeedback({})}>Lokale Bewertungen löschen</button>}
             </details>
             {!state && !error && <p className="capture-sheet__hint">YO lädt…</p>}
             {state && !state.turns.length && !asked && (
@@ -263,6 +277,20 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
                     )}
                     {turn.notice && <p className="jo-chat__notice">{turn.notice}</p>}
                     <p className="jo-chat__meta">{routeLabel(turn)}</p>
+                    {turn.route !== 'sources' && detectSkill(turn.question) && (
+                      <label className="jo-chat__style"><span>Bewertung · lokal</span>
+                        <select style={{maxWidth:'56%', minHeight:44}} value={feedback[turn.id] ?? ''} onChange={event => {
+                          const next = {...feedback}
+                          const value = ratings.find(r => r === event.target.value)
+                          if (value) next[turn.id] = value
+                          else delete next[turn.id]
+                          updateFeedback(next)
+                        }}>
+                          <option value="">Offen</option>
+                          {ratings.map(r => <option key={r} value={r}>{r}</option>)}
+                        </select>
+                      </label>
+                    )}
                     <div className="jo-chat__actions">
                       {turn.inherited && turn.id === lastId && (
                         <button type="button" className="jo-chat__link" disabled={busy !== ''} onClick={() => void run('ask', () => askJo(turn.question, true, style))}>
