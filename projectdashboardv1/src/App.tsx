@@ -74,6 +74,7 @@ import {
 import { useEntries } from './hooks/useEntries'
 import { SwipeableRow } from './components/SwipeableRow'
 import { ScaleShortcut } from './components/ScaleShortcut'
+import { WeightDailyCard } from './components/WeightDailyCard'
 import { TagLinks } from './components/TagLinks'
 import { ContextMenu, type ContextMenuItem } from './components/ContextMenu'
 import type { DashboardEntry } from './types/DashboardEntry'
@@ -3401,7 +3402,9 @@ function App() {
               onOpenTask={(index, title) => openFocus(title, index, undefined, anchorMinutes[index])}
               onAddTask={() => setTaskEditor({ index: null, value: '', minutes: dayPolicy.focusMinutes })}
               onOverview={() => setFocusOverviewOpen(true)}
-            />
+            >
+              <WeightDailyCard date={today} today={today} entries={entries} goalKg={settings.weightGoalKg} startKg={settings.weightStartKg} hideEmpty />
+            </FocusHome>
           )}
           {view === 'today' && !focusHomeVisible && selectedDate === today && ritualHeuteLock !== 'todos' && (
             <button type="button" className="focus-home-return" onClick={() => setFocusOverviewOpen(false)}><ChevronLeft size={17} /> Zurück zum Fokus</button>
@@ -9451,7 +9454,7 @@ function SettingsModal({
         </div>
 
         <div className="settings-section" hidden={category !== 'devices'}>
-          <h3>Waage per Kurzbefehl</h3>
+          <h3>Health per Kurzbefehl</h3>
           {deviceSync
             ? <ScaleShortcut credentials={deviceSync} />
             : <p className="settings-help">Zuerst Geräte-Sync koppeln. Danach gibt es hier die Werte für deinen Kurzbefehl.</p>}

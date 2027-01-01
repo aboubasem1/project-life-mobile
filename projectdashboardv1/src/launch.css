@@ -5126,6 +5126,10 @@ button.status-chip.status-chip--good {
   gap: 8px;
 }
 
+.weight-daily-card .field-hint { margin: 10px 0 0; }
+
+.weight-daily__day { margin-top: 12px; }
+
 .weight-daily__rows > div {
   display: flex;
   justify-content: space-between;
