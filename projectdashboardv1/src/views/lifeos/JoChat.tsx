@@ -18,7 +18,9 @@ export function JoTabs({ value, onChange }: { value: 'capture' | 'ask'; onChange
   )
 }
 
-export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSource, onClose }: {
+export function JoChat({ externalOnly = false, sendOnce, tabs, question, onQuestion, onVoice, onMemo, onOpenSource, onClose }: {
+  externalOnly?: boolean
+  sendOnce?: { current: string }
   tabs: ReactNode
   question: string
   onQuestion: (next: string) => void
@@ -31,6 +33,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
   const dialogRef = useRef<HTMLElement | null>(null)
   const paired = joChatPaired()
   const [style, setStyle] = useState(loadJoStyle)
+  const [prior, setPrior] = useState<Set<string> | null>(null)
   const [state, setState] = useState<JoState | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState<'' | 'ask' | 'paid' | 'setting'>('')
@@ -75,9 +78,13 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
   useEffect(() => {
     if (!paired) return
     let active = true
-    loadJo().then(next => { if (active) setState(next) }).catch((reason: Error) => { if (active) setError(reason.message) })
+    loadJo().then(next => {
+      if (!active) return
+      if (externalOnly) setPrior(new Set(next.turns.map(turn => turn.id)))
+      setState(next)
+    }).catch((reason: Error) => { if (active) setError(reason.message) })
     return () => { active = false }
-  }, [paired])
+  }, [paired, externalOnly])
 
   // An answer can still be running, for example after the app was closed or asked on another device.
   useEffect(() => {
@@ -104,7 +111,9 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
     }
   }
 
+  const externalBlocked = externalOnly && (!state?.venice?.ready || state.freeOnly || !useVenice)
   const send = async () => {
+    if (externalBlocked) return
     const text = question.trim()
     if (!text || busy || waiting) return
     setAsked(text)
@@ -115,6 +124,19 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
     setAsked('')
     inputRef.current?.focus()
   }
+
+  // Only an explicit press of Send on Home carries this one-shot intent.
+  // Never send a shortcut, a changed draft, or a request queued behind another turn.
+  useEffect(() => {
+    if (externalOnly || !sendOnce?.current) return
+    if (!paired || error || question !== sendOnce.current || busy || waiting) {
+      sendOnce.current = ''
+      return
+    }
+    if (!state) return
+    sendOnce.current = ''
+    void send()
+  }, [externalOnly, sendOnce, paired, error, question, busy, waiting, state, send])
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
@@ -177,7 +199,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
   return (
     <section ref={dialogRef} tabIndex={-1} onKeyDown={trapTab} className="capture-sheet jo-chat" role="dialog" aria-modal="true" aria-labelledby={titleId} onPointerDown={event => event.stopPropagation()}>
       <div className="capture-sheet__chrome">
-        {state?.turns.length ? (
+        {!externalOnly && state?.turns.length ? (
           <button type="button" className="icon-button" onClick={() => setConfirmClear(true)} aria-label="Verlauf löschen" disabled={busy !== ''}><Trash2 size={17} /></button>
         ) : <span className="capture-sheet__chrome-spacer" />}
         <h2 id={titleId} className="sr-only">YO fragen</h2>
@@ -220,7 +242,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
           )}
 
           <div className="jo-chat__log" role="log" aria-live="polite">
-            <details>
+            {!externalOnly && <details>
               <summary style={{ minHeight: 44, cursor: 'pointer' }}>Challenger &amp; Skills · {stats.requests} Anfragen</summary>
               <p>Beginne mit „Idee:“ für eine Gegenprüfung. Die Auswahl fügt nur Text ein.</p>
               <label className="jo-chat__style"><span>Skill</span>
@@ -237,12 +259,12 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
               </label>
               <p className="capture-sheet__hint">Geladener Verlauf · {stats.replies} Modellantworten · {stats.fallback} ohne Modell · {formatEur(stats.cost)} erfasst</p>
               {modelActivity(state?.turns ?? []).map(row => <p className="capture-sheet__hint" key={row.name}>{row.name} · {row.requests} Anfragen · {formatEur(row.cost)}</p>)}
-            </details>
+            </details>}
             {!state && !error && <p className="capture-sheet__hint">YO lädt…</p>}
-            {state && !state.turns.length && !asked && (
+            {!externalOnly && state && !state.turns.length && !asked && (
               <p className="capture-sheet__hint">Frag nach deinem Wissen oder etwas Allgemeines. Private Einträge gehen nie an Gratis-Modelle.</p>
             )}
-            {state?.turns.map(turn => (
+            {state?.turns.filter(turn => !externalOnly || (prior && !prior.has(turn.id))).map(turn => (
               <article key={turn.id} className="jo-chat__turn">
                 <p className="jo-chat__question">{turn.question}</p>
                 {detectSkill(turn.question) && <small>Angefordert · {detectSkill(turn.question)?.name}</small>}
@@ -271,7 +293,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
                     )}
                     {turn.notice && <p className="jo-chat__notice">{turn.notice}</p>}
                     <p className="jo-chat__meta">{routeLabel(turn)}</p>
-                    <div className="jo-chat__actions">
+                    {!externalOnly && <div className="jo-chat__actions">
                       {turn.inherited && turn.id === lastId && (
                         <button type="button" className="jo-chat__link" disabled={busy !== ''} onClick={() => void run('ask', () => askJo(turn.question, true, style))}>
                           Neues Thema, nicht privat
@@ -279,7 +301,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
                       )}
                       {better(turn)}
                       {turn.route !== 'sources' && <button type="button" className="jo-chat__link" onClick={() => onMemo(turn)}>Merken</button>}
-                    </div>
+                    </div>}
                   </div>
                 )}
               </article>
@@ -294,13 +316,17 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
           </div>
 
           {error && <p className="capture-sheet__error" role="alert">{error}</p>}
+          {externalOnly && externalBlocked && <p role="status">{
+            !state?.venice?.ready ? 'Venice ist derzeit nicht verfügbar.' :
+              state.freeOnly ? 'Bezahlte Modelle sind gesperrt.' : 'Aktiviere Venice für diese Frage, um extern zu senden.'
+          }</p>}
           {state?.venice?.ready && !state.freeOnly && (
             <label className="jo-chat__switch">
               <span><strong>Venice für diese Frage</strong> · {useVenice ? 'Nur Fragetext und Antwortstil, kein LifeOS-Wissen oder Verlauf. Keine vertraulichen Angaben. Bis zu ' + formatEur(state.venice.maxEur) + ' aus dem gemeinsamen Monatsbudget.' : 'Optional: Mistral 5 Nano'}</span>
               <input type="checkbox" role="switch" checked={useVenice} disabled={busy !== '' || waiting} onChange={event => { setUseVenice(event.target.checked); if (event.target.checked) setUseAbliteration(false) }} />
             </label>
           )}
-          {state?.abliteration?.ready && !state.freeOnly && (
+          {!externalOnly && state?.abliteration?.ready && !state.freeOnly && (
             <label className="jo-chat__switch">
               <span><strong>Abliteration für diese Frage</strong> · {useAbliteration ? 'Nur Fragetext und Antwortstil, kein LifeOS-Wissen oder Verlauf. Keine vertraulichen Angaben. Bis zu ' + formatEur(state.abliteration.maxEur) + ' aus dem gemeinsamen Monatsbudget.' : 'Optional: Arlen 1'}</span>
               <input type="checkbox" role="switch" checked={useAbliteration} disabled={busy !== '' || waiting} onChange={event => { setUseAbliteration(event.target.checked); if (event.target.checked) setUseVenice(false) }} />
@@ -319,7 +345,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
             <textarea ref={inputRef} rows={1} maxLength={2000} value={question} onChange={event => onQuestion(event.target.value)}
               onKeyDown={onKeyDown} placeholder="Frage oder Idee: …" aria-label="Frage an YO" />
             <button type="button" className="icon-button jo-chat__send" onClick={() => void send()} aria-label="Frage senden"
-              disabled={!question.trim() || busy !== '' || waiting}><ArrowUp size={18} /></button>
+              disabled={externalBlocked || !question.trim() || busy !== '' || waiting}><ArrowUp size={18} /></button>
           </div>
         </>
       )}

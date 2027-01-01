@@ -1,9 +1,10 @@
-import { ArrowRight, Check, ChevronDown, ChevronRight, Moon, Plus, Search, SquareCheck, Sunrise } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Moon, Plus, SquareCheck, Sunrise } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { NumberTicker } from './NumberTicker'
 import { parseClockTime } from '../../lib/decision-engine/decisions/task'
 import { selectFocusPriorities } from '../../lib/focusPriorities'
+import { HomeComposer, type HomeActions } from './HomeComposer'
 import { YoLauncher } from './YoLauncher'
 import { nextSteps, type NextStepBoard } from '../../lib/nextSteps'
 import { HomeBriefing, type HomeProjects } from './HomeBriefing'
@@ -18,7 +19,7 @@ function readTimes(day: string): Record<string, string> {
 }
 
 
-type FocusHomeProps = Omit<HomeProjects, 'boards'> & {
+type FocusHomeProps = Omit<HomeProjects, 'boards'> & HomeActions & {
   boards: readonly (HomeProjects['boards'][number] & NextStepBoard)[]
   onFinishStep: (boardId: string, taskId: string) => void
   day: string
@@ -26,11 +27,9 @@ type FocusHomeProps = Omit<HomeProjects, 'boards'> & {
   greeting: string
   gate: string
   briefingReady: boolean
-  onSearch: () => void
   anchors: readonly string[]
   anchorsDone: readonly boolean[]
   yoExpanded: boolean
-  onOpenYo: (raw: string) => void
   onOpenRoutine: () => void
   onToggleAnchor: (index: number) => void
   onOpenTask: (index: number, title: string) => void
@@ -41,7 +40,7 @@ type FocusHomeProps = Omit<HomeProjects, 'boards'> & {
 }
 
 export function FocusHome({
-  day, name, greeting, gate, briefingReady, boards, onProject, onInbox, onSearch, anchors, anchorsDone, yoExpanded, onOpenYo, onOpenRoutine,
+  day, name, greeting, gate, briefingReady, boards, onProject, onInbox, onSearch, onArea, onCreate, anchors, anchorsDone, yoExpanded, onOpenYo, onOpenRoutine,
   onToggleAnchor, onOpenTask, onAddTask, onOverview, onFinishStep, children,
 }: FocusHomeProps) {
   const [searchOpen, setSearchOpen] = useState(false)
@@ -77,25 +76,14 @@ export function FocusHome({
 
   return (
     <section className="focus-home" aria-label="Heute">
-      <div className="focus-home__hero">
+      <div className={searchOpen ? 'focus-home__hero expanded' : 'focus-home__hero'}>
+        <div className="glow"><div className="silk" aria-hidden /></div>
         <YoLauncher onOpen={() => setSearchOpen(!searchOpen)} expanded={searchOpen || yoExpanded} variant="hero" />
-        <h2>{greeting}{name && <>, <em>{name}</em></>}.</h2>
-        {searchOpen && <form className="home-search" onSubmit={event => {
-          event.preventDefault()
-          onOpenYo(query.trim())
-          setSearchOpen(false)
-          setQuery('')
-        }}>
-          <button type="button" aria-label="LifeOS durchsuchen" onClick={onSearch}><Search size={20} /></button>
-          <input autoFocus aria-label="Frag YO" placeholder="Frag YO …" value={query} maxLength={2000}
-            onChange={event => setQuery(event.target.value)} onKeyDown={event => {
-              if (event.key === 'Escape') {
-                setSearchOpen(false)
-                event.currentTarget.closest('.focus-home__hero')?.querySelector('button')?.focus()
-              }
-            }} />
-          <button type="submit" aria-label="Im YO-Chat öffnen"><ArrowRight size={20} /></button>
-        </form>}
+        <h2>{greeting}{name ? <>, <em>{name}.</em></> : '.'}</h2>
+        <AnimatePresence initial={false}>
+          {searchOpen && <HomeComposer query={query} change={setQuery} close={() => setSearchOpen(false)}
+            onSearch={onSearch} onArea={onArea} onCreate={onCreate} onOpenYo={onOpenYo} />}
+        </AnimatePresence>
         <button type="button" className="home-gate" onClick={onOpenRoutine} aria-label="Routine Mode öffnen" aria-haspopup="dialog">
           {gate === 'Abend-Gate' ? <Moon size={21} /> : <Sunrise size={22} />}
           {gate && <span>{gate}</span>}<ChevronDown size={14} />
@@ -106,13 +94,13 @@ export function FocusHome({
         <div className="focus-home__priorities-head">
           <SquareCheck size={19} aria-hidden />
           <h2 id="focus-priorities-title">Meine Tasks</h2>
-          <span aria-hidden="true"><NumberTicker value={finished.length} /> von {items.length}</span>
+          <span aria-hidden="true" className="home-count"><NumberTicker value={active.length} /></span>
           <span className="sr-only" role="status">{finished.length} von {items.length} abgeschlossen</span>
           <button type="button" className="home-add" aria-label="Tagesaufgabe hinzufügen" onClick={onAddTask}><Plus size={19} /></button>
         </div>
         {unsaved && <p role="status">Die Tageszeit gilt nur für diese Sitzung.</p>}
         {items.length > 0 && (
-          <div className="focus-home__progress" role="progressbar" aria-label="Abgeschlossene Prioritäten"
+          <div className={finished.length ? "focus-home__progress" : "sr-only"} role="progressbar" aria-label="Abgeschlossene Prioritäten"
             aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={finished.length}>
             {items.map((item, index) => <span key={item.index} className={index < finished.length ? 'is-complete' : ''} />)}
           </div>
