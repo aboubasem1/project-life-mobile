@@ -92,7 +92,7 @@ export function openTraffic(projectId:string) {
   const current = ()=>pins[select.selectedIndex]
   const approved = ()=>pins.filter(p=>state.approved[p.id])
   const keys = ['views','clicks','sales','euros'] as const
-  root.querySelector('header button')!.onclick = ()=>dialog.close()
+  root.querySelector<HTMLButtonElement>('header button')!.onclick = ()=>dialog.close()
   dialog.onclose = ()=>host.remove()
   pins.forEach(p=>select.add(new Option('Tag '+p.day+' · '+p.id+' · '+p.hook,String(p.id))))
   select.selectedIndex = Math.max(0,pins.findIndex(p=>!state.approved[p.id]))
