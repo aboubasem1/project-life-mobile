@@ -266,6 +266,12 @@ export function ProjectDetailView({
         </div>
       </details>
 
+      <LifeOsDisclosure title="Traffic & Monetarisierung">
+        <button type="button" className="secondary-button" onClick={() => {
+          void import('./trafficPanel').then(({ openTraffic }) => openTraffic(project.id))
+            .catch(() => window.alert('Kampagne konnte nicht geöffnet werden. Bitte erneut versuchen.'))
+        }}>Desk Notes · 30-Tage-Plan öffnen</button>
+      </LifeOsDisclosure>
       <IdeaReviewPanel key={project.id} value={project.ideaReview} onChange={ideaReview => onChange({ ideaReview })} />
       <LifeOsDisclosure title="Verknüpftes Wissen, Entscheidungen & Aktivität">
         {notes.length > 0 && <ul className="lifeos-plain-list">{notes.map(note => <li key={note}>{note}</li>)}</ul>}
