@@ -1,4 +1,4 @@
-import { activity, detectSkill, skills } from '../../lib/jo-skills'
+import { activity, blindReview, detectSkill, modelActivity, skills } from '../../lib/jo-skills'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowUp, Bot, Code2, LockKeyhole, Mic, Sparkles, Trash2, Workflow, X } from 'lucide-react'
 import {
@@ -130,7 +130,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
         const consent = turn.private && !state.subscription.privateOk
         return (
           <button type="button" className="jo-chat__link" disabled={busy !== ''} onClick={() => consent ? setConfirmPaid(turn.id) : askPlan(false)}>
-            Mit ChatGPT-Abo beantworten
+            {blindReview(turn) ? 'Zweitprüfung mit ChatGPT · nur die Idee' : 'Mit ChatGPT-Abo beantworten'}
           </button>
         )
       }
@@ -149,7 +149,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
     }
     if (!state.paid.ready) return null
     if (confirmPaid !== turn.id) {
-      return <button type="button" className="jo-chat__link" onClick={() => setConfirmPaid(turn.id)}>Genauer beantworten</button>
+      return <button type="button" className="jo-chat__link" onClick={() => setConfirmPaid(turn.id)}>{blindReview(turn) ? 'Zweitprüfung anfordern' : 'Genauer beantworten'}</button>
     }
     if (state.freeOnly) {
       return (
@@ -162,7 +162,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
     return (
       <div className="jo-chat__confirm">
         <p>
-          {turn.private && <LockKeyhole size={13} aria-hidden />} Frage, passende Einträge und der Verlauf davor gehen an OpenAI
+          {turn.private && <LockKeyhole size={13} aria-hidden />} {blindReview(turn) ? 'Nur die Idee geht an OpenAI' : 'Frage, passende Einträge und der Verlauf davor gehen an OpenAI'}
           {turn.private ? ', auch private' : ''}. Kosten: {state.paid.maxEur < 0.01 ? '' : 'höchstens '}{formatEur(state.paid.maxEur)}.
         </p>
         <button type="button" className="jo-chat__link" disabled={busy !== ''} onClick={() => setConfirmPaid('')}>Abbrechen</button>
@@ -236,6 +236,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
                 </select>
               </label>
               <p className="capture-sheet__hint">Geladener Verlauf · {stats.replies} Modellantworten · {stats.fallback} ohne Modell · {formatEur(stats.cost)} erfasst</p>
+              {modelActivity(state?.turns ?? []).map(row => <p className="capture-sheet__hint" key={row.name}>{row.name} · {row.requests} Anfragen · {formatEur(row.cost)}</p>)}
             </details>
             {!state && !error && <p className="capture-sheet__hint">YO lädt…</p>}
             {state && !state.turns.length && !asked && (

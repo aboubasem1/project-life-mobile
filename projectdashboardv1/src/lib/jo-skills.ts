@@ -14,10 +14,10 @@ export const skills = [
 ] as const
 
 export function detectSkill(input: string) {
-  const text = input.trim().replace(/^(?:hey\s+)?yo[,! ]+\s*/i, '')
+  const text = input.trim().replace(/^(?:hey\s+)?yo[,:! ]+\s*/i, '')
   const explicit = skills.find(s => text.toLowerCase().startsWith(s.name.toLowerCase() + ':'))
   if (explicit) return explicit
-  if (/^(?:challenger\b|(?:neue |meine |meine neue )?(?:geschäfts|produkt|projekt|business)?idee\b|ich (?:hab[e]?|hätte) (?:da )?(?:eine |ne |eine neue )?(?:geschäfts|produkt|projekt|business)?idee\b|was (?:wäre|ist),? wenn wir\b|wie wäre es[, ]+wenn wir\b|prüfe (?:meine|diese) idee\b)/i.test(text)) return skills[0]
+  if (/^(?:challenger\b|(?:neue |meine |meine neue )?(?:geschäfts|produkt|projekt|business)?idee\b|(?:ich|wir) (?:habe?|haben|hätte|hätten) (?:da )?(?:eine |ne )?(?:neue )?(?:geschäfts|produkt|projekt|business)?idee\b|was (?:wäre|ist),? wenn wir\b|wie wäre es[, ]+wenn wir\b|prüfe (?:meine|diese) idee\b)/i.test(text)) return skills[0]
 }
 
 export function skillInstruction(question: string) {
@@ -35,4 +35,19 @@ export function activity(turns: Turn[]) {
     fallback: done.filter(t => t.route === 'sources').length,
     cost: done.reduce((sum,t) => sum + t.costEur, 0),
   }
+}
+
+export function blindReview(turn: { route: string; private: boolean; question: string }) {
+  return turn.route === 'free' && !turn.private && detectSkill(turn.question)?.name === 'Challenger'
+}
+
+export function modelActivity(turns: (Turn & {model:string | null})[]) {
+  const groups = new Map<string, Turn[]>()
+  for (const turn of turns) {
+    if (!detectSkill(turn.question)) continue
+    const name = turn.model || (turn.status === 'pending' ? 'Ausstehend' : 'Ohne Modell')
+    if (!groups.has(name)) groups.set(name, [])
+    groups.get(name)!.push(turn)
+  }
+  return Array.from(groups, ([name, rows]) => ({ name, ...activity(rows) }))
 }

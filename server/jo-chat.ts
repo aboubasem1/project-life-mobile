@@ -1,4 +1,4 @@
-import { skillInstruction } from '../projectdashboardv1/src/lib/jo-skills.js'
+import { blindReview, skillInstruction } from '../projectdashboardv1/src/lib/jo-skills.js'
 import { askSubscription, readSubscription, setSubscriptionPrivate } from './chatgpt-client.js'
 import { databaseConfigured, databaseQuery } from './database.js'
 import { SyncHttpError } from './http-error.js'
@@ -335,9 +335,11 @@ async function askAgain(room: Room, request: Request, via: 'subscription' | 'pai
   // Without consent the plan sees exactly what a free model may see. An entry may have become private since.
   const open = !subscription || subscription.privateOk || parent.private
   const context = selectContext(knowledgeOf(room), parent.question, false)
-  const docs = open ? context.hits : context.shareable
-  const history = answered(turns.slice(0, turns.indexOf(parent))).filter(turn => open || !turn.private).slice(-HISTORY_TURNS)
+  const blind = blindReview(parent)
+  const docs = blind ? [] : open ? context.hits : context.shareable
+  const history = blind ? [] : answered(turns.slice(0, turns.indexOf(parent))).filter(turn => open || !turn.private).slice(-HISTORY_TURNS)
   const messages = buildMessages(parent.question, docs, history, style)
+  if (blind) messages[0].content += ' Unabhängige Zweitprüfung. Entwickle ein eigenes Gegenbeispiel und einen Test, der die Idee widerlegen könnte.'
   try {
     const result = via === 'paid'
       ? await askPaid(messages, room.roomId, fetchImpl)
@@ -349,7 +351,7 @@ async function askAgain(room: Room, request: Request, via: 'subscription' | 'pai
       costEur: result.costEur,
       private: parent.private || docs.some(isPrivateDoc) || history.some(turn => turn.private),
       sources: docs.map(sourceOf),
-      notice: docs.length ? undefined : 'Allgemeines Modellwissen, nicht aus LifeOS.',
+      notice: blind ? 'Zweitprüfung nur anhand der Idee, ohne Erstantwort oder Verlauf.' : docs.length ? undefined : 'Allgemeines Modellwissen, nicht aus LifeOS.',
     })
   } catch (error) {
     await databaseQuery('DELETE FROM lifeos_jo_turns WHERE id = $1', [id])

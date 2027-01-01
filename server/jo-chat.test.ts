@@ -188,6 +188,21 @@ describe.skipIf(!url)('YO chat', () => {
     expect(calls).toEqual([])
   })
 
+  it('keeps the Challenger second opinion independent and budget gated', async () => {
+    const question = 'Idee: Kühlkonzept testen'
+    const first = await ask(question)
+    const turnId = first.body.turns[0].id
+    expect(first.body.turns[0].route).toBe('free')
+    expect((await call('POST', '/paid', { id: randomUUID(), turnId })).status).toBe(409)
+    await call('PUT', '/settings', { freeOnly: false })
+    calls = []
+    expect((await call('POST', '/paid', { id: randomUUID(), turnId })).status).toBe(200)
+    const messages = JSON.parse(calls.find(c => c.url.includes('openai.com'))!.body).messages
+    expect(messages).toHaveLength(2)
+    expect(messages[0].content).toContain('Unabhängige Zweitprüfung')
+    expect(messages[1]).toEqual({role:'user', content:question})
+  })
+
   it('pays once for parallel confirmations and books the cost', async () => {
     const first = await ask('Was wissen wir über das Kühlkonzept?')
     await call('PUT', '/settings', { freeOnly: false })
