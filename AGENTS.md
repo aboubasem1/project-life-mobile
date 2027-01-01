@@ -59,6 +59,7 @@ infrastructure/scripts/server.sh agents-check       # Orca command, sign-ins, wh
 infrastructure/scripts/server.sh fix-codex-sandbox  # AppArmor profile for the Codex sandbox in Orca, takes itself back on failure
 infrastructure/scripts/server.sh hermes-fallback    # OpenCode Go as spare provider of Hermes, with trial and backup
 infrastructure/scripts/server.sh restart-lifeos     # or restart-paperclip
+infrastructure/scripts/server.sh install-delphitools  # design tool dt for the agents in Orca, built from a pinned revision
 infrastructure/scripts/server.sh connect-voice      # prints a link for the owner to approve in Paperclip
 ```
 

@@ -52,6 +52,7 @@ case ${1:-} in
 status) status ;;
 agents-check) bash "$here/agents-check.sh" ;;
 fix-codex-sandbox) bash "$here/fix-codex-sandbox.sh" ;;
+install-delphitools) bash "$here/install-delphitools.sh" ;;
 hermes-fallback)
   lock_paperclip
   python3 "$here/hermes-fallback.py" ;;

@@ -7,7 +7,7 @@ description: Measure colour contrast and colour blindness, and make favicons, im
 
 `dt` is one offline program for small design jobs. It is a tool for agents, not part of the app: never add it to `package.json`, the Docker image or the PWA.
 
-Check first: `dt --version` must print `delphi 0.2.0`. If `dt` is missing, say so and go on without it. Install it only when the owner agreed:
+Check first: `dt --version` must print `delphi 0.2.0`. If `dt` is missing, say so and go on without it. Install it only when the owner agreed. On the host: `infrastructure/scripts/server.sh install-delphitools`. Anywhere else:
 
 ```bash
 cargo install --git https://github.com/1612elphi/delphitools-cli --rev cf3dad90a205465d8a8a35d9defc150fb75d4936 --locked
@@ -52,7 +52,7 @@ dt meta --title 'LifeOS' --description 'Text' --url 'https://example.com'
 - `dt qr --size` is approximate: 512 gave 495 px.
 - `dt svgo` only removes comments and white space. It does not shorten paths.
 - `dt trace` suits flat logos. Traced files can be larger than the PNG.
-- Do not run `dt rmbg` without the owner's consent: it downloads a model of about 170 MB.
+- Do not run `dt rmbg` without the owner's consent: it downloads a model of about 170 MB. The build on the host leaves it out.
 
 Everything else: `dt agent`, or `dt <command> --help`.
 
