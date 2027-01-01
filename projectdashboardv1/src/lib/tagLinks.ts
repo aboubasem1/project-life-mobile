@@ -6,6 +6,7 @@ export const TAG_ACTIONS = [
   { id: 'water-250', label: 'Wasser +250 ml', hint: 'Jeder Scan zählt ein Glas dazu.' },
   { id: 'water-500', label: 'Wasser +500 ml', hint: 'Jeder Scan zählt eine Flasche dazu.' },
   { id: 'shake', label: 'Shake mit Nährwerten', hint: 'Jeder Scan zählt Protein und Kalorien dazu.' },
+  { id: 'workout', label: 'Workout komplett', hint: 'Hakt Pushups, Squats, Wallsit und Plank auf einmal ab.' },
   { id: 'proteinShake', label: 'Protein Shake', hint: 'Hakt die Routine für heute ab.' },
   { id: 'coldShower', label: 'Cold Shower', hint: 'Hakt die Routine für heute ab.' },
   { id: 'breathingDone', label: '11 Min. Atmung', hint: 'Hakt die Routine für heute ab.' },
@@ -15,6 +16,9 @@ export const TAG_ACTIONS = [
   { id: 'plankDone', label: '50s Plank', hint: 'Hakt die Routine für heute ab.' },
   { id: 'familyTimeDone', label: 'Familienzeit', hint: 'Hakt die Routine für heute ab.' },
 ] as const
+
+/** Routines that one scan of the workout tag checks together. */
+export const WORKOUT_HABITS = ['pushupsDone', 'squatsDone', 'wallsitDone', 'plankDone']
 
 export type TagChoice = typeof TAG_ACTIONS[number]['id']
 /** A signed shake always names its values, so a link cannot be changed later. */

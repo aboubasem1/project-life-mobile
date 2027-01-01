@@ -124,3 +124,12 @@ it('puts dictated text into the inbox', async () => {
   const captures = normalizeLifeOsState(room.snapshot!.lifeOs).captures
   expect(captures.map(item => [item.raw, item.source])).toEqual([['Zweite Idee', 'Kurzbefehl'], ['Filter bestellen', 'Kurzbefehl']])
 })
+
+it('checks the whole workout with one scan and adds only what is missing', async () => {
+  await scan('squatsDone')
+  later(1)
+  expect(await scan('workout')).toBe('Workout komplett: erledigt')
+  expect(day()).toMatchObject({ pushupsDone: true, squatsDone: true, wallsitDone: true, plankDone: true, coldShower: false })
+  later(1)
+  expect(await scan('workout')).toBe('Workout komplett: heute schon erledigt')
+})
