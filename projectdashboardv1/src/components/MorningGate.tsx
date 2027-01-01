@@ -38,6 +38,7 @@ import {
   playRitualChime,
   resetRitualTimer,
   ritualRuleFor,
+  ritualMinutesFor,
   startRitualTimer,
   timerRemainingMs,
   type CheckinQuestionId,
@@ -48,6 +49,8 @@ import {
   type ShakeRitualStatus,
 } from '../lib/morningGate'
 import { listenGerman, speechMatchesStatement, speechSupport } from '../lib/voiceRitual'
+import { MorningBriefing } from './MorningBriefing'
+import './morning-gate-v2.css'
 import { releaseScreenWakeLock, requestScreenWakeLock } from '../lib/wakeLock'
 
 type TimerPhase = 'idle' | 'countdown' | 'running' | 'paused' | 'done'
@@ -489,8 +492,17 @@ export function MorningGate({
   const sectionIndex = activeSection === -1 ? essentialsCursor : activeSection
 
   const meta = morningRitualMeta(step, config)
+  const [briefingOpen, setBriefingOpen] = useState(false)
+  const completed = steps.filter(item => doneSteps.includes(item.id)).length
+  const previousCompleted = useRef(completed)
+  useEffect(() => {
+    if (completed > previousCompleted.current && !reduced) navigator.vibrate?.(35)
+    previousCompleted.current = completed
+  }, [completed, reduced])
+  useEffect(() => { if (!finale) setBriefingOpen(false) }, [finale])
   const passed = steps.filter(item => doneSteps.includes(item.id) || skippedSteps.includes(item.id)).length
-  const progress = finale ? 1 : stepCount === 0 ? 0 : Math.min(1, (passed + 0.35) / stepCount)
+  const progress = stepCount === 0 ? 0 : Math.min(1, passed / stepCount)
+  const remainingMinutes = steps.filter(item => !doneSteps.includes(item.id) && !skippedSteps.includes(item.id)).reduce((sum, item) => sum + ritualMinutesFor(item.id, config), 0)
   const coldPresets = [30, 60, 90, 120]
 
   const skipCurrent = () => {
@@ -616,6 +628,11 @@ export function MorningGate({
 
   const stage = (() => {
     if (finale) {
+      if (briefingOpen) return <div className="mg-q">
+        <MorningBriefing anchors={anchors} anchorsDone={anchorsDone} />
+        <button type="button" className="primary-button morning-gate__cta" onClick={onStartDay}>Tag starten</button>
+        <button type="button" className="text-button" onClick={() => setBriefingOpen(false)}>Zur Zusammenfassung</button>
+      </div>
       return (
         <div className="mg-q">
           <p>{name.trim() ? `${name.trim()}, dein Morgen ist festgehalten.` : 'Dein Morgen ist festgehalten.'}</p>
@@ -642,8 +659,8 @@ export function MorningGate({
               ))}
             </div>
           )}
-          <button type="button" className="primary-button morning-gate__cta" onClick={onStartDay}>
-            Tag starten
+          <button type="button" className="primary-button morning-gate__cta" onClick={() => setBriefingOpen(true)}>
+            Morning Briefing öffnen
           </button>
           <button type="button" className="text-button" onClick={onSkipToday}>Heute aussetzen</button>
         </div>
@@ -1171,7 +1188,7 @@ export function MorningGate({
       <div className="morning-gate__shell">
         <header className="morning-gate__top">
           <div>
-            <span className="morning-gate__kicker">{finale ? 'Abschluss' : meta.label}</span>
+            <span className="morning-gate__kicker">{finale ? (briefingOpen ? 'Morning Briefing' : 'Abschluss') : step === 'medsShake' ? 'Morning Essentials' : meta.label}</span>
             <p>
               {finale ? 'Morgen festgehalten' : `Schritt ${Math.min(stepCount, stepIndex + 1)} von ${stepCount}`}
               <span className="mg-xp" role="status">{xpMessage}</span>
@@ -1191,14 +1208,15 @@ export function MorningGate({
             </button>
           </div>
         </header>
-        <div className="mg-progress" aria-hidden="true">
+        <div className="mg-progress" role="progressbar" aria-label="Bearbeitete Schritte" aria-valuemin={0} aria-valuemax={Math.max(1, stepCount)} aria-valuenow={passed}>
           <span style={{ width: `${Math.round(progress * 100)}%` }} />
         </div>
-        <section className="morning-gate__card" key={finale ? 'finale' : step}>
+        <div className="mg-v2-status" role="status"><span>{completed} erledigt · {passed - completed} ausgelassen</span>{!finale && <span>ca. {remainingMinutes} Min. offen</span>}</div>
+        <section className="morning-gate__card mg-v2-card" key={finale ? (briefingOpen ? 'briefing' : 'finale') : step}>
           <div className="morning-gate__icon" aria-hidden="true">
             {step === 'headRecovery' ? <Moon size={26} /> : step === 'weight' ? <Flame size={26} /> : step === 'gratitude' ? <Sparkles size={26} /> : step === 'commitment' ? <Heart size={26} /> : step === 'medsShake' ? <Pill size={26} /> : step === 'coldShower' ? <Snowflake size={26} /> : step === 'winnerPose' ? <Crown size={26} /> : step === 'selfcare' ? <Sun size={26} /> : step === 'postShower' ? <Droplets size={26} /> : <Check size={26} />}
           </div>
-          <h2 id="morning-gate-title">{questionTitle}</h2>
+          <h2 id="morning-gate-title">{finale && briefingOpen ? 'Dein Morning Briefing' : questionTitle}</h2>
           {stage}
         </section>
         {!finale && (

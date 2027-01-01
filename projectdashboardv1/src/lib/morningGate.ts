@@ -32,12 +32,29 @@ const LEGACY_STEP_ORDER: MorningRitualStepId[] = [
   'letsGo',
 ]
 
-export const DEFAULT_STEP_ORDER: MorningRitualStepId[] = [
+const PREVIOUS_DEFAULT_STEP_ORDER: MorningRitualStepId[] = [
   'headRecovery',
   'weight',
   'gratitude',
   'commitment',
   'medsShake',
+  'coldShower',
+  'winnerPose',
+  'prayer',
+  'energy',
+  'todos',
+  'workout',
+  'postShower',
+  'selfcare',
+  'letsGo',
+]
+
+export const DEFAULT_STEP_ORDER: MorningRitualStepId[] = [
+  'medsShake',
+  'headRecovery',
+  'weight',
+  'gratitude',
+  'commitment',
   'coldShower',
   'winnerPose',
   'prayer',
@@ -518,7 +535,7 @@ export function normalizeMorningRitualConfig(raw: Partial<MorningRitualConfig> |
     hotShowerSeconds: clampRitualSeconds(stored.hotShowerSeconds, 180, 30, 600),
     coldRinseSeconds: clampRitualSeconds(stored.coldRinseSeconds, 20, 8, 45),
     selfcareItems: normalizeSelfcareItems(stored.selfcareItems),
-    stepOrder: untouched ? [...DEFAULT_STEP_ORDER] : normalizeStepOrder(stored.stepOrder),
+    stepOrder: untouched || sameStepList(storedOrder, PREVIOUS_DEFAULT_STEP_ORDER) ? [...DEFAULT_STEP_ORDER] : normalizeStepOrder(stored.stepOrder),
     hiddenSteps,
     autoAdvance: stored.autoAdvance !== false,
     stepRules: normalizeStepRules(stored.stepRules),
