@@ -50,6 +50,7 @@ status() {
 
 case ${1:-} in
 status) status ;;
+agents-check) bash "$here/agents-check.sh" ;;
 restart-lifeos)
   docker restart "$(lifeos api)" "$(lifeos web)" >/dev/null
   wait_for api_ok && echo "LIFEOS=healthy" || { echo "LIFEOS=not_healthy"; exit 1; } ;;

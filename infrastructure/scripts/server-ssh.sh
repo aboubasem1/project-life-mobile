@@ -2,7 +2,7 @@
 # Runs in the workflow "Server action": copies the scripts to a temporary folder on the host and starts one listed action.
 set -euo pipefail
 action=${1:-}
-case $action in status|restart-lifeos|restart-paperclip|connect-voice|connect-voice-finish) ;; *) echo "Unknown action"; exit 2 ;; esac
+case $action in status|agents-check|restart-lifeos|restart-paperclip|connect-voice|connect-voice-finish) ;; *) echo "Unknown action"; exit 2 ;; esac
 [[ "$OVH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
 [[ "$OVH_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
 [[ "$OVH_PORT" =~ ^[0-9]{1,5}$ ]]
