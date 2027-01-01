@@ -56,6 +56,8 @@ The owner works mostly from a phone. Do not ask for SSH, a console or a PC. Agen
 ```bash
 infrastructure/scripts/server.sh status             # containers, agents, voice link, memory, disk. Changes nothing
 infrastructure/scripts/server.sh agents-check       # Orca command, sign-ins, which bot uses what. Changes nothing
+infrastructure/scripts/server.sh fix-codex-sandbox  # AppArmor profile for the Codex sandbox in Orca, takes itself back on failure
+infrastructure/scripts/server.sh hermes-fallback    # OpenCode Go as spare provider of Hermes, with trial and backup
 infrastructure/scripts/server.sh restart-lifeos     # or restart-paperclip
 infrastructure/scripts/server.sh connect-voice      # prints a link for the owner to approve in Paperclip
 ```
