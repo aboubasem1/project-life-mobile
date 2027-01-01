@@ -9,7 +9,7 @@ on:
         description: What to do
         required: true
         type: choice
-        options: [status, agents-check, restart-lifeos, restart-paperclip, connect-voice]
+        options: [status, agents-check, fix-codex-sandbox, hermes-fallback, restart-lifeos, restart-paperclip, connect-voice]
       request_id:
         description: Own name of this request
         required: true
