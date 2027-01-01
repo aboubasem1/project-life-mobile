@@ -44,6 +44,9 @@ jobs:
       - name: Test infrastructure host sampler
         working-directory: .
         run: python3 infrastructure/scripts/test_infra_snapshot.py
+      - name: Test the analysis agent
+        working-directory: .
+        run: python3 infrastructure/paperclip/test_analysis.py
       - name: Test public health monitor
         working-directory: .
         run: node --test tools/lifeos-monitor.test.mjs

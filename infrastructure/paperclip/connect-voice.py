@@ -117,9 +117,9 @@ def join_network():
     print("Paperclip joined the network. Please check that your private access still works.")
 
 
-def ask():
+def ask(command="LifeOS Voice: Agent anlegen, OpenCode einschalten", client="LifeOS Voice"):
     challenge = api("POST", "/cli-auth/challenges", {
-        "command": "LifeOS Voice: Agent anlegen, OpenCode einschalten", "clientName": "LifeOS Voice", "requestedAccess": "board"})
+        "command": command, "clientName": client, "requestedAccess": "board"})
     need(challenge["approvalPath"].startswith("/cli-auth/"), "unexpected approval link")
     with tempfile.NamedTemporaryFile() as public:
         public.write(base64.b64decode(os.environ["SEAL_KEY"]))
@@ -186,7 +186,7 @@ def wait_for_hire(agent):
         if status != "pending_approval":
             return
         time.sleep(5)
-    raise SystemExit("Stop: the new agent was not approved within ten minutes, run connect-voice again")
+    raise SystemExit("Stop: the new agent was not approved within ten minutes, start the action again")
 
 
 def finish():

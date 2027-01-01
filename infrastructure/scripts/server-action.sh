@@ -67,5 +67,8 @@ connect-voice)
   LIFEOS_ENV_FILE="$deploy_root/shared/.env" python3 "$here/../paperclip/connect-voice.py" request ;;
 connect-voice-finish)
   LIFEOS_ENV_FILE="$deploy_root/shared/.env" python3 "$here/../paperclip/connect-voice.py" finish ;;
+# No restart and no lock: both only add own files and an own agent.
+connect-analysis|connect-analysis-finish)
+  python3 "$here/../paperclip/connect-analysis.py" "$([[ $1 == *-finish ]] && echo finish || echo request)" ;;
 *) echo "Unknown action"; exit 2 ;;
 esac
