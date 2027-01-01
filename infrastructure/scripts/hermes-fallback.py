@@ -23,6 +23,27 @@ BUILT_IN, AS_IN_ORCA = "https://opencode.ai/zen/go/v1", "https://opencode.ai/inf
 SESSION = "ses_" + str(uuid.uuid4())
 
 
+def require(condition, tag):
+    if not condition:
+        raise RuntimeError(tag)
+
+
+def box(script, *args, stdin="", timeout=60):
+    return subprocess.run(["docker", "exec", "-i", "-u", "node", "-e", "HOME=/paperclip", APP, "sh", "-c", script, "sh", *args],
+                          input=stdin, text=True, capture_output=True, timeout=timeout)
+
+
+def read(path):
+    result = box('cat "$1"', path)
+    require(result.returncode == 0 and result.stdout.strip(), "hermes_file_unreadable")
+    return result.stdout if result.stdout.endswith("\n") else result.stdout + "\n"
+
+
+def write(path, text):
+    result = box('umask 077; cat > "$1.new" && mv "$1.new" "$1"', path, stdin=text)
+    require(result.returncode == 0, "write_failed")
+
+
 def with_session(config):
     """Hermes 0.19 sends own headers to a spare provider only through model.default_headers. OpenRouter ignores them."""
     require(config.count("\nmodel:\n") + config.startswith("model:\n") == 1 and "default_headers:" not in config, "unexpected_model_settings")
