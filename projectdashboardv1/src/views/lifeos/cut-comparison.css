@@ -1,0 +1,28 @@
+.cut-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+}
+.cut-comparison article {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 18px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.cut-comparison video { width: 100%; max-height: 380px; border-radius: 12px; background: #101520; }
+.cut-comparison button, .cut-comparison a {
+  margin-top: auto;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  color: inherit;
+  white-space: normal;
+}
+.cut-strip { display: flex; gap: 3px; height: 7px; }
+.cut-strip i { background: #69b4fa; border-radius: 3px; }
+.cut-strip i:nth-child(even) { background: #4084c8; }

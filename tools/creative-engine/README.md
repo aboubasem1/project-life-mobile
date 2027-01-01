@@ -21,3 +21,18 @@ With the feature flag enabled, open an existing Reel's review details and expand
 
 ## Beat Sync
 CPU-only energy-onset and autocorrelation estimates, approximately 70–176 BPM. Candidate beat grid and cut shifts within 120 ms are suggestions, not confirmed musical beats. Existing cached reports from before this feature do not contain audio results. Synthetic pulse tests included.
+
+## Reel comparison
+In the Reel review, open Creative Studio after analysis. Create one or all five
+MP4 previews sequentially, then save individual results before leaving the view.
+The authenticated preview route accepts only a profile ID and resolves the source
+from the current room. It shares the manual analysis lock and feature flag.
+Previews are up to 12 seconds at 24 fps, bounded by 540×960. Cinematic,
+Retention and Premium are silent. Music uses continuous source audio if present,
+with approximate beat snapping or even spacing. Educational preserves the opening.
+The timeline bars represent edit lengths, not detected scene boundaries.
+No media is published or sent to external models.
+
+- [FFmpeg](https://github.com/FFmpeg/FFmpeg) is already in the API image and handles rendering.
+- [PySceneDetect](https://github.com/Breakthrough/PySceneDetect) is a candidate for comparing adaptive scene detection on fast camera moves.
+- [OpenTimelineIO](https://github.com/AcademySoftwareFoundation/OpenTimelineIO) is a candidate for editable timeline interchange. Neither candidate is installed.
