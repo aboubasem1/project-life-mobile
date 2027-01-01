@@ -141,8 +141,11 @@ it('releases a refused job and clears up an unclear one without sending twice', 
 })
 
 it('keeps idea reviews off GitHub and assigns only confirmed analysis to Hermes', async () => {
-  const brief = 'Challenger: Prüfe diese Produktidee'
-  assert.ok('error' in await submit(brief))
+  const brief = 'Hey YO. Ich hab da ’ne Produkt-Idee'
+  for (const spoken of [brief, "Ich hab da 'ne Idee", 'Bitte prüfe folgende Geschäftsidee',
+    'Kannst du bitte meine Idee bewerten?', 'Challenger: Prüfe diese Produktidee']) {
+    assert.ok('error' in await submit(spoken))
+  }
   assert.equal(posts, 0)
   assert.equal(jobs.length, 0)
   vi.stubEnv('AVENKIN_HERMES_AGENT_ID', 'reviewer')
