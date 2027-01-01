@@ -6,6 +6,7 @@ import { AgentControl } from './AgentControl'
 import { ActiveRecallPanel } from './ActiveRecallPanel'
 import { LifeOsDisclosure, LifeOsEmpty, LifeOsPage } from './lifeosUi'
 
+const MusicCut = lazy(() => import('./MusicCut'))
 const CreativeGLPreview = lazy(() => import('./CreativeGLPreview').then(module => ({ default: module.CreativeGLPreview })))
 
 export function StudiosView({ section, items, reviews, onReviewsChange, onAskYo, onOpenWerkstatt, inboxCount }: {
@@ -156,11 +157,19 @@ function LearningStudio({ items, reviews, onReviewsChange, onAskYo }: {
 
 /** Creative & Design Studio: reel analysis, transition recipes and design principles. */
 function CreativeStudio() {
+  const [musicOpen, setMusicOpen] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
   return (
     <LifeOsPage eyebrow="Studio" title="Kreativ & Design" action={
       <button type="button" className="small-button" onClick={navigateStudios}>Zur Übersicht</button>
     }>
+      <section className="card">
+        <h3>53 Motion · Musikvideo</h3>
+        <p className="field-hint">Beat finden, Takes schneiden und Übergänge planen. Beim Schließen wird der Entwurf verworfen.</p>
+        <button type="button" className="secondary-button" aria-expanded={musicOpen} onClick={() => setMusicOpen(open => !open)}>{musicOpen ? 'Entwurf schließen' : 'Musikvideo planen'}</button>
+        {musicOpen && <Suspense fallback={<p role="status">Editor wird geladen …</p>}><MusicCut /></Suspense>}
+      </section>
+
       <section className="card">
         <h3>Reels & Schnitte</h3>
         <p className="field-hint">Lokale Analyse der importierten Reels: Schnittkandidaten, Beat-Sync und Transition-Rezepte. Hartes und Match-Cut gehen vor Effekten; Kandidaten sind keine bestätigten Effekte.</p>
