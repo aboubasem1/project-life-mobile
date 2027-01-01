@@ -6708,7 +6708,14 @@ button.status-chip.status-chip--good {
   font-weight: 700;
 }
 
-.tag-links select {
+.tag-links__values {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.tag-links select,
+.tag-links input {
   width: 100%;
   min-height: 44px;
   padding: 0 12px;
