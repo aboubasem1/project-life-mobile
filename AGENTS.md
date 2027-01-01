@@ -13,6 +13,7 @@ Save tokens: search with `grep -n`, then read only those lines. Never read `App.
 | `projectdashboardv1/src/launch.css` | about 10,000 lines, all styles. Find a class with `grep -n "^\.name"` |
 | `projectdashboardv1/src/views/lifeos/` | newer screens: capture (`CaptureSheet`), chat (`JoChat`), knowledge, reels, integrations |
 | `projectdashboardv1/src/components/` | reusable parts. New components go here or into `views/`, not into `App.tsx` |
+| `projectdashboardv1/src/components/IosControls.tsx` | iOS-like `Segmented` (2 to 5 short options), `SwitchRow` (on/off), `CheckRow` (longer lists). Use them instead of a raw checkbox or `select` on new screens |
 | `projectdashboardv1/src/lib/` | logic without UI, tests next to the file. `deviceSync.ts` sync, `storage.ts` local data, `routing.ts` routes |
 | `projectdashboardv1/src/lib/lifeos/`, `reels/` | knowledge and reel logic, types in `lifeos/types.ts` |
 | `projectdashboardv1/src/lib/decision-engine/`, `adaptive-core/` | turns captured text into entries and changes |
@@ -56,6 +57,7 @@ The owner works mostly from a phone. Do not ask for SSH, a console or a PC. Agen
 ```bash
 infrastructure/scripts/server.sh status             # containers, agents, voice link, memory, disk. Changes nothing
 infrastructure/scripts/server.sh agents-check       # Orca command, sign-ins, which bot uses what. Changes nothing
+infrastructure/scripts/server.sh bots-check         # which agent each Orca bot uses, can it be switched. Changes nothing
 infrastructure/scripts/server.sh fix-codex-sandbox  # AppArmor profile for the Codex sandbox in Orca, takes itself back on failure
 infrastructure/scripts/server.sh hermes-fallback    # OpenCode Go as spare provider of Hermes, with trial and backup
 infrastructure/scripts/server.sh restart-lifeos     # or restart-paperclip

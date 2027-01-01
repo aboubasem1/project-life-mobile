@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { learningFollowUp, parseJoLearning, type JoLearning } from '../../lib/jo-style'
+import { JoAnswerText } from './JoAnswerText'
 
 type FollowUp = { onPractice?: (draft: string) => void }
 
@@ -47,5 +48,5 @@ function LearningQuiz({ quiz, onPractice }: { quiz: JoLearning } & FollowUp) {
 
 export function JoLearningAnswer({ answer, onPractice }: { answer: string } & FollowUp) {
   const quiz = parseJoLearning(answer)
-  return quiz ? <><p>{quiz.answer}</p><LearningQuiz key={answer} quiz={quiz} onPractice={onPractice} /></> : <p>{answer}</p>
+  return quiz ? <><JoAnswerText text={quiz.answer} /><LearningQuiz key={answer} quiz={quiz} onPractice={onPractice} /></> : <JoAnswerText text={answer} />
 }
