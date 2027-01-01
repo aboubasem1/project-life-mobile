@@ -22,7 +22,9 @@ export type AgentRow = {
   id: string; room_id: string; name: string; can_propose: boolean; allow_private: boolean; areas: string[] | null
   created_at: Date | string; last_used_at: Date | string | null
 }
-export type Proposal = { id: string; agent: string; title: string; content: string; source: string; createdAt: string }
+export type ProposalStep = { title: string; note?: string; minutes?: number }
+/** With steps it is a small project, without it is knowledge. */
+export type Proposal = { id: string; agent: string; title: string; content: string; source: string; createdAt: string; steps?: ProposalStep[] }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const AREAS = new Set(['work', 'health', 'growth', 'creativity', 'relationships', 'life'])
@@ -32,6 +34,8 @@ const MAX_IMPORT = 200
 export const MAX_TITLE = 160
 export const MAX_CONTENT = 4_000
 export const MAX_SOURCE = 300
+export const MAX_STEPS = 12
+export const MAX_NOTE = 800
 
 export const secretHash = (value: string) => createHash('sha256').update(value).digest('hex')
 export const newSecret = () => randomBytes(32).toString('base64url')
@@ -40,6 +44,21 @@ export const newSecret = () => randomBytes(32).toString('base64url')
 export function plainText(value: unknown, max: number): string {
   // eslint-disable-next-line no-control-regex
   return typeof value === 'string' ? value.replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').trim().slice(0, max) : ''
+}
+
+/** Null when a step is missing its title or there are too many. */
+export function readSteps(value: unknown): ProposalStep[] | null {
+  if (!Array.isArray(value) || !value.length || value.length > MAX_STEPS) return null
+  const steps: ProposalStep[] = []
+  for (const item of value) {
+    const raw = item && typeof item === 'object' ? item as Record<string, unknown> : {}
+    const title = plainText(raw.title, MAX_TITLE).replace(/\s+/g, ' ')
+    if (!title) return null
+    const note = plainText(raw.note, MAX_NOTE)
+    const minutes = typeof raw.minutes === 'number' && raw.minutes >= 1 && raw.minutes <= 1440 ? Math.round(raw.minutes) : undefined
+    steps.push({ title, ...(note ? { note } : {}), ...(minutes ? { minutes } : {}) })
+  }
+  return steps
 }
 
 export function readCode(value: unknown): string {
@@ -74,9 +93,9 @@ async function insertAgent(query: SqlQuery, roomId: string, name: string, client
 }
 
 export async function addProposal(input: {
-  roomId: string; agentId: string | null; agentName: string; title: string; content: string; source: string
+  roomId: string; agentId: string | null; agentName: string; title: string; content: string; source: string; steps?: ProposalStep[]
 }): Promise<'added' | 'known' | 'full'> {
-  const hash = secretHash(`${input.title}\n${input.content}`.toLowerCase().replace(/\s+/g, ' '))
+  const hash = secretHash(`${input.title}\n${input.content}${input.steps ? `\n${JSON.stringify(input.steps)}` : ''}`.toLowerCase().replace(/\s+/g, ' '))
   const known = await databaseQuery('SELECT 1 FROM lifeos_memory_proposals WHERE room_id = $1 AND content_hash = $2', [input.roomId, hash])
   if (known.rowCount) return 'known'
   if (input.agentId) {
@@ -85,16 +104,16 @@ export async function addProposal(input: {
     if (Number(open.rows[0].count) >= MAX_OPEN_PER_AGENT) return 'full'
   }
   const inserted = await databaseQuery(`
-    INSERT INTO lifeos_memory_proposals (id, room_id, agent_id, agent_name, title, content, source, content_hash)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING
-  `, [randomUUID(), input.roomId, input.agentId, input.agentName, input.title, input.content, input.source, hash])
+    INSERT INTO lifeos_memory_proposals (id, room_id, agent_id, agent_name, title, content, source, content_hash, steps)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb) ON CONFLICT DO NOTHING
+  `, [randomUUID(), input.roomId, input.agentId, input.agentName, input.title, input.content, input.source, hash, input.steps ? JSON.stringify(input.steps) : null])
   return inserted.rowCount ? 'added' : 'known'
 }
 
 async function state(roomId: string, extra: Record<string, unknown> = {}): Promise<Response> {
   const [agents, proposals] = await Promise.all([
     databaseQuery<AgentRow>('SELECT * FROM lifeos_agents WHERE room_id = $1 ORDER BY created_at, id', [roomId]),
-    databaseQuery<{ id: string; agent_name: string; title: string; content: string; source: string; created_at: Date | string }>(`
+    databaseQuery<{ id: string; agent_name: string; title: string; content: string; source: string; created_at: Date | string; steps: ProposalStep[] | null }>(`
       SELECT * FROM lifeos_memory_proposals WHERE room_id = $1 AND status = 'open' ORDER BY created_at DESC, id LIMIT 300
     `, [roomId]),
   ])
@@ -103,6 +122,7 @@ async function state(roomId: string, extra: Record<string, unknown> = {}): Promi
     agents: agents.rows.map(agentOf),
     proposals: proposals.rows.map((row): Proposal => ({
       id: row.id, agent: row.agent_name, title: row.title, content: row.content, source: row.source, createdAt: new Date(row.created_at).toISOString(),
+      ...(row.steps ? { steps: row.steps } : {}),
     })),
     ...extra,
   })

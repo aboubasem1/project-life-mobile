@@ -5128,6 +5128,21 @@ button.status-chip.status-chip--good {
 
 .weight-daily-card .field-hint { margin: 10px 0 0; }
 
+.tasks-proposal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+
+.tasks-proposal ol { display: grid; gap: 6px; margin: 0; padding-left: 22px; }
+.tasks-proposal summary { min-height: 32px; cursor: pointer; }
+.tasks-proposal details p,
+.task-note p { margin: 4px 0 6px; color: var(--text-soft); font-size: 13px; line-height: 1.45; white-space: pre-wrap; }
+.tasks-proposal__next { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 13px; }
+.tasks-proposal__next input { width: 20px; height: 20px; }
+.task-note summary { min-height: 36px; padding-block: 8px; cursor: pointer; color: var(--text-soft); font-size: 13px; }
+
 .weight-daily__day { margin-top: 12px; }
 
 .weight-daily__rows > div {

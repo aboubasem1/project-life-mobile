@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { acceptProposal, loadAgents, rejectProposal, type AgentState, type Proposal } from '../../lib/agents'
+import { acceptProposal, confirmProposal, loadAgents, rejectProposal, type AgentState, type Proposal } from '../../lib/agents'
 import { loadSyncCredentials } from '../../lib/deviceSync'
 import { LIFE_AREAS, parseLifeArea, type LifeAreaKey } from '../../lib/lifeos'
 
 /** Proposals from agents. Nothing here is knowledge before the owner confirms it. */
-export function MemoryProposals() {
+export function MemoryProposals({ onAcceptTasks }: { onAcceptTasks: (proposal: Proposal, showNext: boolean) => void }) {
   const paired = Boolean(loadSyncCredentials())
   const [proposals, setProposals] = useState<Proposal[]>([])
   const [error, setError] = useState('')
@@ -30,12 +30,77 @@ export function MemoryProposals() {
       {notice && <p role="status">{notice}</p>}
       {error && !proposals.length && <button type="button" className="secondary-button" onClick={() => { setError(''); setLoading(true); setRetry(value => value + 1) }}>Erneut laden</button>}
       {error && <p className="lifeos-error" role="alert">{error}</p>}
-      {proposals.map(proposal => (
+      {proposals.map(proposal => proposal.steps?.length ? (
+        <TasksCard key={proposal.id} proposal={proposal} busy={pending} onBusy={setPending} onAccept={onAcceptTasks}
+          onDone={(next, message) => { setProposals(next.proposals); setError(''); setNotice(message) }}
+          onError={setError} />
+      ) : (
         <ProposalCard key={proposal.id} proposal={proposal} busy={pending} onBusy={setPending}
           onDone={(next, message) => { setProposals(next.proposals); setError(''); setNotice(message) }}
           onError={setError} />
       ))}
     </section>
+  )
+}
+
+/** A small project. Only the next step shows up on Today. */
+function TasksCard({ proposal, onDone, onError, busy, onBusy, onAccept }: {
+  proposal: Proposal
+  onDone: (next: AgentState, message: string) => void
+  onError: (message: string) => void
+  busy: boolean
+  onBusy: (busy: boolean) => void
+  onAccept: (proposal: Proposal, showNext: boolean) => void
+}) {
+  const [showNext, setShowNext] = useState(true)
+  const [confirm, setConfirm] = useState(false)
+  const steps = proposal.steps ?? []
+  const run = async (discard: boolean) => {
+    if (busy) return
+    onBusy(true)
+    try {
+      if (discard) onDone(await rejectProposal(proposal.id), 'Vorschlag verworfen.')
+      else {
+        onAccept(proposal, showNext)
+        onDone(await confirmProposal(proposal.id), showNext
+          ? `„${proposal.title}“ übernommen. Der nächste Schritt steht auf „Heute“.`
+          : `„${proposal.title}“ übernommen. Du findest es unter Projekte.`)
+      }
+    } catch (reason) {
+      onError((reason as Error).message)
+    } finally {
+      onBusy(false)
+    }
+  }
+  return (
+    <article className="agent-item tasks-proposal">
+      <p className="field-hint">{proposal.agent} · {new Date(proposal.createdAt).toLocaleDateString('de-DE')}{proposal.source ? ' · ' + proposal.source : ''}</p>
+      <strong>{proposal.title}</strong>
+      {proposal.content && <p>{proposal.content}</p>}
+      <ol>
+        {steps.map((step, index) => (
+          <li key={index}>
+            {step.note ? (
+              <details><summary>{step.title}{step.minutes ? ` · ${step.minutes} Min.` : ''}</summary><p>{step.note}</p></details>
+            ) : <span>{step.title}{step.minutes ? ` · ${step.minutes} Min.` : ''}</span>}
+          </li>
+        ))}
+      </ol>
+      <label className="tasks-proposal__next">
+        <input type="checkbox" checked={showNext} disabled={busy} onChange={event => setShowNext(event.target.checked)} />
+        Nächsten Schritt auf „Heute“ zeigen
+      </label>
+      <div className="lifeos-actions">
+        {confirm ? <>
+          <span>Vorschlag wirklich verwerfen?</span>
+          <button type="button" className="secondary-button" disabled={busy} onClick={() => setConfirm(false)}>Zurück</button>
+          <button type="button" className="secondary-button" disabled={busy} onClick={() => void run(true)}>Jetzt verwerfen</button>
+        </> : <>
+          <button type="button" className="primary-button" disabled={busy} onClick={() => void run(false)}>Übernehmen</button>
+          <button type="button" className="secondary-button" disabled={busy} onClick={() => setConfirm(true)}>Verwerfen</button>
+        </>}
+      </div>
+    </article>
   )
 }
 

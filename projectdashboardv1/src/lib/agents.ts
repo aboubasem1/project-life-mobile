@@ -3,7 +3,8 @@ import { patchLifeOsState, type KnowledgeItem, type LifeAreaKey } from './lifeos
 
 export type AgentRights = { canPropose: boolean; allowPrivate: boolean; areas: LifeAreaKey[] | null }
 export type Agent = AgentRights & { id: string; name: string; createdAt: string; lastUsedAt: string | null }
-export type Proposal = { id: string; agent: string; title: string; content: string; source: string; createdAt: string }
+export type ProposalStep = { title: string; note?: string; minutes?: number }
+export type Proposal = { id: string; agent: string; title: string; content: string; source: string; createdAt: string; steps?: ProposalStep[] }
 export type AgentState = {
   agents: Agent[]
   proposals: Proposal[]
@@ -43,6 +44,8 @@ export const createAgentKey = (name: string, rights: AgentRights) => call('/key'
 export const updateAgent = (id: string, rights: AgentRights) => call('/update', { id, canPropose: rights.canPropose, allowPrivate: rights.allowPrivate, areas: rights.areas })
 export const removeAgent = (id: string) => call('/remove', { id })
 export const rejectProposal = (id: string) => call('/decide', { id, decision: 'rejected' })
+/** The steps are already in the project when this is called. Confirming twice adds nothing, see addProposedProject. */
+export const confirmProposal = (id: string) => call('/decide', { id, decision: 'accepted' })
 export const importMemories = (origin: string, items: string[]) => call('/import', { origin, items })
 
 export function proposalToKnowledge(proposal: Proposal, lifeArea: LifeAreaKey | undefined, now: string, topics = ''): KnowledgeItem {

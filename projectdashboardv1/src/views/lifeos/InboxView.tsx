@@ -11,6 +11,7 @@ import { getLifeOsFileUrl } from '../../lib/objectStorage'
 import { reviewDocument } from '../../lib/lifeos/documentReview'
 import { ChipRow, LifeAreaSelect, LifeOsDisclosure, LifeOsEmpty, LifeOsPage } from './lifeosUi'
 import { MemoryProposals } from './MemoryProposals'
+import type { Proposal } from '../../lib/agents'
 
 const TARGETS: CaptureTargetType[] = ['task', 'note', 'knowledge', 'goal', 'event', 'decision', 'reference']
 
@@ -52,6 +53,7 @@ export function InboxView({
   onArchive,
   onDelete,
   onLink,
+  onAcceptTasks,
 }: {
   items: Capture[]
   projects: Array<{ id: string; label: string }>
@@ -63,6 +65,7 @@ export function InboxView({
   onArchive: (id: string) => void
   onDelete: (id: string) => void
   onLink: (id: string, links: { projectId?: string; goalId?: string; lifeArea?: LifeAreaKey }) => void
+  onAcceptTasks: (proposal: Proposal, showNext: boolean) => void
 }) {
   const [openId, setOpenId] = useState<string | null>(items[0]?.id ?? null)
   const selected = items.find(item => item.id === openId) ?? items[0] ?? null
@@ -75,7 +78,7 @@ export function InboxView({
       title="Eingang"
       action={<button type="button" className="small-button" onClick={onCapture}>Erfassen</button>}
     >
-      <MemoryProposals />
+      <MemoryProposals onAcceptTasks={onAcceptTasks} />
       {items.length === 0 ? (
         <section className="card">
           <LifeOsEmpty

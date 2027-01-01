@@ -386,6 +386,7 @@ export async function ensureDatabaseSchema(): Promise<void> {
       created_at timestamptz NOT NULL DEFAULT now(),
       UNIQUE (room_id, content_hash)
     );
+    ALTER TABLE lifeos_memory_proposals ADD COLUMN IF NOT EXISTS steps jsonb;
   `).then(() => undefined).catch(error => {
     schemaPromise = null
     throw error
