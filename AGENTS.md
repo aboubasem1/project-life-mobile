@@ -60,6 +60,7 @@ infrastructure/scripts/server.sh fix-codex-sandbox  # AppArmor profile for the C
 infrastructure/scripts/server.sh hermes-fallback    # OpenCode Go as spare provider of Hermes, with trial and backup
 infrastructure/scripts/server.sh restart-lifeos     # or restart-paperclip
 infrastructure/scripts/server.sh connect-voice      # prints a link for the owner to approve in Paperclip
+infrastructure/scripts/server.sh connect-analysis   # agent "Hermes · Analyse", same approval, see infrastructure/paperclip/README.md
 ```
 
 This starts the workflow "Server action" on `main`. Is an action missing? Add it to `server-action.yml`, `server-ssh.sh` and `server-action.sh`, never as a free command, and print states only: the log is public.
@@ -68,4 +69,5 @@ This starts the workflow "Server action" on `main`. Is an action missing? Add it
 
 - Planning, review, database, privacy, sign-in, deployment: the main session (Claude Code).
 - Small, clearly described changes inside `projectdashboardv1/`: hand them out with `infrastructure/delegate/delegate.sh`, then review only the diff. See `docs/lifeos-agent-handoff.md`.
-- Research, reels, lists and repeating jobs: Hermes in Paperclip.
+- Reels and knowledge cards: `Hermes · LifeOS Reels` in Paperclip, it cannot read anything.
+- Questions about this code or about entries that are not private: `Hermes · Analyse` in Paperclip, reads only. Exists after `connect-analysis` ran.
