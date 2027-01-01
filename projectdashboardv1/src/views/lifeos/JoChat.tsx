@@ -244,7 +244,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
             {state?.turns.map(turn => (
               <article key={turn.id} className="jo-chat__turn">
                 <p className="jo-chat__question">{turn.question}</p>
-                {detectSkill(turn.question) && <small>Angefordert · {detectSkill(turn.question)?.name}</small>
+                {detectSkill(turn.question) && <small>Angefordert · {detectSkill(turn.question)?.name}</small>}
                 {turn.status === 'pending' ? <p className="capture-sheet__hint">YO denkt nach…</p> : (
                   <div className="jo-chat__answer">
                     {turn.answer && <JoLearningAnswer answer={turn.answer} />}
