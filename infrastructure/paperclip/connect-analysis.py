@@ -119,6 +119,22 @@ def create(company, agent_spec, known):
     return agent
 
 
+def start(agent):
+    """A new agent is shown as paused while Paperclip prepares it, and refuses to resume. Only one that really rests is resumed."""
+    state = None
+    for _ in range(100):
+        now = api("GET", "/agents/" + agent)
+        state = now.get("lifecycleState")
+        if state == "ready" and now["status"] in ("idle", "active"):
+            print("AGENT_STATE=ready", flush=True)
+            return
+        if state == "paused":
+            api("POST", f"/agents/{agent}/resume", {})
+        time.sleep(3)
+    print("AGENT_STATE=" + str(state), flush=True)
+    raise SystemExit("Stop: Paperclip did not finish preparing the agent")
+
+
 def trial(company, agent):
     issue = api("POST", f"/companies/{company}/issues", {
         "title": TITLE, "status": "todo", "assigneeAgentId": agent,
@@ -175,8 +191,7 @@ def finish():
         install(key)
         agent = create(company, agent_spec, known)
         paperclip.wait_for_hire(agent)
-        if api("GET", "/agents/" + agent)["status"] == "paused":
-            api("POST", f"/agents/{agent}/resume", {})
+        start(agent)
         trial(company, agent)
         passed = True
         lifeos_sql(f"delete from lifeos_agents where room_id = '{room}' and name = '{ACCESS}' and client_id is null and id <> '{access}'")
