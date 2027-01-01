@@ -1,4 +1,4 @@
-import { blindReview, skillInstruction } from '../projectdashboardv1/src/lib/jo-skills.js'
+import { blindReview, detectSkill, skillInstruction } from '../projectdashboardv1/src/lib/jo-skills.js'
 import { askSubscription, readSubscription, setSubscriptionPrivate } from './chatgpt-client.js'
 import { databaseConfigured, databaseQuery } from './database.js'
 import { SyncHttpError } from './http-error.js'
@@ -167,6 +167,8 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
   await closeInterrupted(room.roomId)
   const turns = await readTurns(room.roomId, 20)
   const context = selectContext(knowledgeOf(room), question, body.newTopic !== true && (turns.at(-1)?.private ?? false))
+  // Privacy classification still uses the previous topic. Omit unrelated chat from fresh reviews.
+  const priorTurns = body.newTopic === true || detectSkill(question)?.name === 'Challenger' ? [] : turns
   const explicitProvider = body.provider === 'venice' || body.provider === 'abliteration' ? body.provider : undefined
   if (body.provider !== undefined && explicitProvider === undefined) throw new SyncHttpError(422, 'Unbekannter Modellprovider.')
   if (explicitProvider) {
@@ -201,7 +203,7 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
   // Private questions leave the server only for the owner's own ChatGPT plan, and only after consent.
   if (context.private && subscription.ready && subscription.privateOk) {
     try {
-      const result = await askSubscription(room.roomId, buildMessages(question, context.hits, answered(turns).slice(-HISTORY_TURNS), style))
+      const result = await askSubscription(room.roomId, buildMessages(question, context.hits, answered(priorTurns).slice(-HISTORY_TURNS), style))
       await finish(id, {
         answer: result.content, route: 'subscription', model: result.model, private: true, sources: context.hits.map(sourceOf),
         notice: context.hits.length ? undefined : general,
@@ -244,7 +246,7 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
   }
 
   const docs = assessment?.need === 'general' ? [] : context.shareable
-  const history = answered(turns).filter(turn => !turn.private).slice(-HISTORY_TURNS)
+  const history = answered(priorTurns).filter(turn => !turn.private).slice(-HISTORY_TURNS)
   const messages = buildMessages(question, docs, history, style)
   const base = { private: false, sources: docs.map(sourceOf) }
   // Why the services before it gave no answer, so a switch to a weaker model never goes unnoticed.
@@ -337,7 +339,7 @@ async function askAgain(room: Room, request: Request, via: 'subscription' | 'pai
   const context = selectContext(knowledgeOf(room), parent.question, false)
   const blind = blindReview(parent)
   const docs = blind ? [] : open ? context.hits : context.shareable
-  const history = blind ? [] : answered(turns.slice(0, turns.indexOf(parent))).filter(turn => open || !turn.private).slice(-HISTORY_TURNS)
+  const history = detectSkill(parent.question)?.name === 'Challenger' ? [] : answered(turns.slice(0, turns.indexOf(parent))).filter(turn => open || !turn.private).slice(-HISTORY_TURNS)
   const messages = buildMessages(parent.question, docs, history, style)
   if (blind) messages[0].content += ' Unabhängige Zweitprüfung. Entwickle ein eigenes Gegenbeispiel und einen Test, der die Idee widerlegen könnte.'
   try {
