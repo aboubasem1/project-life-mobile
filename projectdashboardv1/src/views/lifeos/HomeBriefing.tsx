@@ -42,10 +42,10 @@ export function HomeBriefing({boards, onProject, onInbox, ready, next}: HomeProj
     </button>
     {open && <div>
       <h3>Morning Briefing</h3>
-      {ready ? <>
-        <p>{next ? 'Heute zuerst · ' + next : 'Keine offenen Tagesprioritäten.'}</p>
-        <AgentActivity onInbox={onInbox} />
-      </> : <p>Dein Agentenbriefing erscheint nach dem Morning Gate.</p>}
+      <p>{!ready ? 'Deine Tagespriorität erscheint nach dem Morning Gate.'
+        : next ? 'Heute zuerst · ' + next : 'Keine offenen Tagesprioritäten.'}</p>
+      <h3>Agenten-Monitoring</h3>
+      <AgentActivity onInbox={onInbox} />
       <h3>Projekte</h3>
       {!boards.length && <p>Noch keine Projekte.</p>}
       {boards.map(board => <button key={board.id} type="button" onClick={() => onProject(board.id)}>
