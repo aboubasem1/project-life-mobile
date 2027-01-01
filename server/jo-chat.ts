@@ -1,3 +1,4 @@
+import { blindReview, skillInstruction } from '../projectdashboardv1/src/lib/jo-skills.js'
 import { askSubscription, readSubscription, setSubscriptionPrivate } from './chatgpt-client.js'
 import { databaseConfigured, databaseQuery } from './database.js'
 import { SyncHttpError } from './http-error.js'
@@ -120,7 +121,7 @@ function buildMessages(question: string, docs: KnowledgeDoc[], history: JoTurn[]
     nr: index + 1, titel: doc.title.slice(0, 160), stand: doc.updatedAt.slice(0, 10), kurz: doc.summary, inhalt: doc.content.slice(0, 3_000),
   }))
   return [
-    { role: 'system', content: SYSTEM + ' ' + joStyleInstruction(style) },
+    { role: 'system', content: SYSTEM + skillInstruction(question) + ' ' + joStyleInstruction(style) },
     ...history.flatMap((turn): JoMessage[] => [
       { role: 'user', content: turn.question.slice(0, 800) },
       { role: 'assistant', content: joAnswerText(turn.answer).slice(0, 1_500) },
@@ -188,8 +189,8 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
     try {
       if (await readFreeOnly(room.roomId)) throw new SyncHttpError(409, '„Kostenlos“ ist an.')
       const result = explicitProvider === 'venice'
-        ? await askVenice(question, room.roomId, fetchImpl, body.style === undefined ? undefined : joStyleInstruction(style))
-        : await askAbliteration(question, room.roomId, fetchImpl, body.style === undefined ? undefined : joStyleInstruction(style))
+        ? await askVenice(question, room.roomId, fetchImpl, (skillInstruction(question) + (body.style === undefined ? '' : ' ' + joStyleInstruction(style))).trim() || undefined)
+        : await askAbliteration(question, room.roomId, fetchImpl, (skillInstruction(question) + (body.style === undefined ? '' : ' ' + joStyleInstruction(style))).trim() || undefined)
       await finish(id, { answer: result.content || `${explicitProvider === 'venice' ? 'Venice' : 'Abliteration'} hat keinen Text geliefert.`, route: 'paid', model: result.model, costEur: result.costEur, private: false, sources: [], notice: general + ' Nur die aktuelle Frage wurde gesendet.' })
     } catch (error) {
       await finish(id, { answer: `${explicitProvider === 'venice' ? 'Venice' : 'Abliteration'} konnte nicht antworten.`, route: 'sources', private: false, sources: [], notice: messageOf(error) })
@@ -334,9 +335,11 @@ async function askAgain(room: Room, request: Request, via: 'subscription' | 'pai
   // Without consent the plan sees exactly what a free model may see. An entry may have become private since.
   const open = !subscription || subscription.privateOk || parent.private
   const context = selectContext(knowledgeOf(room), parent.question, false)
-  const docs = open ? context.hits : context.shareable
-  const history = answered(turns.slice(0, turns.indexOf(parent))).filter(turn => open || !turn.private).slice(-HISTORY_TURNS)
+  const blind = blindReview(parent)
+  const docs = blind ? [] : open ? context.hits : context.shareable
+  const history = blind ? [] : answered(turns.slice(0, turns.indexOf(parent))).filter(turn => open || !turn.private).slice(-HISTORY_TURNS)
   const messages = buildMessages(parent.question, docs, history, style)
+  if (blind) messages[0].content += ' Unabhängige Zweitprüfung. Entwickle ein eigenes Gegenbeispiel und einen Test, der die Idee widerlegen könnte.'
   try {
     const result = via === 'paid'
       ? await askPaid(messages, room.roomId, fetchImpl)
@@ -348,7 +351,7 @@ async function askAgain(room: Room, request: Request, via: 'subscription' | 'pai
       costEur: result.costEur,
       private: parent.private || docs.some(isPrivateDoc) || history.some(turn => turn.private),
       sources: docs.map(sourceOf),
-      notice: docs.length ? undefined : 'Allgemeines Modellwissen, nicht aus LifeOS.',
+      notice: blind ? 'Zweitprüfung nur anhand der Idee, ohne Erstantwort oder Verlauf.' : docs.length ? undefined : 'Allgemeines Modellwissen, nicht aus LifeOS.',
     })
   } catch (error) {
     await databaseQuery('DELETE FROM lifeos_jo_turns WHERE id = $1', [id])
