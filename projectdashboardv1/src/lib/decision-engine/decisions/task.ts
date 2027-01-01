@@ -1,7 +1,6 @@
 import type { DecisionContext, DecisionEntities, ProjectRef } from '../types.js'
 
 const DUE_WORDS: Array<{ re: RegExp; days: number }> = [
-  { re: /\bheute\b/i, days: 0 },
   { re: /\bmorgen\b/i, days: 1 },
   // No leading \b: JavaScript does not count "ü" as a word character.
   { re: /übermorgen\b/i, days: 2 },
@@ -19,15 +18,56 @@ export function dateKey(at: Date, timeZone = 'Europe/Berlin'): string {
 }
 
 export function shiftDateKey(base: Date, days: number, timeZone = 'Europe/Berlin'): string {
-  const next = new Date(base.getTime() + days * 86_400_000)
-  return dateKey(next, timeZone)
+  // Calendar days, not 24-hour steps, so clock changes cannot move the date.
+  return new Date(Date.parse(dateKey(base, timeZone)) + days * 86_400_000).toISOString().slice(0, 10)
+}
+
+const WEEKDAYS = ['sonntag', 'montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag']
+const WEEKDAY = /(?<!\p{L})(?:(\p{L}+)\s+)?(sonntag|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend)(?:früh|morgen|vormittag|mittag|nachmittag|abend)?(?!\p{L})/giu
+// "nächsten Freitag" is used for two different weeks, the others are past or repeated days.
+const UNCLEAR_BEFORE_DAY = /^(?:nächste[nrms]?|übernächste[nrms]?|letzte[nrms]?|vorige[nrms]?|vergangene[nrms]?|jede[nrms]?|(?:erste|zweite|dritte|vierte)[nrms]?|vom|seit)$/i
+const OTHER_WEEK = /(?<!\p{L})(?:(?:über)?nächste|kommende)[nr]?\s+woche|(?<!\p{L})in\s+\S+\s+wochen?(?!\p{L})/iu
+/** A date this recent is meant as past, not as next year. */
+const RECENT_MS = 60 * 86_400_000
+const MONTHS = ['januar', 'februar', 'märz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember']
+const CALENDAR_DATE = new RegExp(
+  `(?<!vom\\s+|seit\\s+|[\\d.,]|\\d\\.?\\s*[-–]\\s*)(\\d{1,2})\\.(?:(\\d{1,2})\\.(\\d{4}|\\d{2})?(?!\\d)|\\s*(${MONTHS.join('|')})(?!\\p{L})(?:\\s+(20\\d{2})(?!\\d))?)`, 'giu')
+
+function only<T>(values: T[]): T | undefined {
+  return new Set(values).size === 1 ? values[0] : undefined
+}
+
+function calendarDates(text: string, today: string): string[] {
+  return [...text.matchAll(CALENDAR_DATE)].flatMap(([, day, month, numericYear, monthName, namedYear]) => {
+    const monthNumber = month ? Number(month) : MONTHS.indexOf(monthName.toLowerCase()) + 1
+    const rawYear = numericYear ?? namedYear
+    const key = (year: number) => `${year}-${String(monthNumber).padStart(2, '0')}-${day.padStart(2, '0')}`
+    const thisYear = Number(today.slice(0, 4))
+    let date = key(rawYear ? Number(rawYear.length === 2 ? `20${rawYear}` : rawYear) : thisYear)
+    if (!rawYear && Date.parse(today) - Date.parse(date) > RECENT_MS) date = key(thisYear + 1)
+    const time = Date.parse(date)
+    const real = Number.isFinite(time) && new Date(time).toISOString().startsWith(date)
+    return real && date >= today ? [date] : []
+  })
 }
 
 export function parseDueDate(text: string, now = new Date(), timeZone = 'Europe/Berlin'): string | undefined {
+  if (/\bheute\b/i.test(text)) return dateKey(now, timeZone)
+  // In "Freitag morgen" the word names the morning of that day, otherwise it is the day itself.
+  const withoutMornings = text.replace(/(tag|mittwoch|sonnabend)\s+morgen\b/gi, '$1')
   for (const item of DUE_WORDS) {
-    if (item.re.test(text)) return shiftDateKey(now, item.days, timeZone)
+    if (item.re.test(withoutMornings)) return shiftDateKey(now, item.days, timeZone)
   }
-  return undefined
+  const today = dateKey(now, timeZone)
+  const dates = calendarDates(text, today)
+  if (dates.length) return only(dates)
+  const weekdays = [...text.matchAll(WEEKDAY)].filter(([, before]) => !before || !UNCLEAR_BEFORE_DAY.test(before))
+  if (!weekdays.length || OTHER_WEEK.test(text)) return undefined
+  const current = new Date(today).getUTCDay()
+  return only(weekdays.map(([, , name]) => {
+    const day = name.toLowerCase() === 'sonnabend' ? 6 : WEEKDAYS.indexOf(name.toLowerCase())
+    return shiftDateKey(now, (day - current + 7) % 7 || 7, timeZone)
+  }))
 }
 
 const CLOCK_TIME = /(?:^|[^\d.:,])(\d{1,2})(?:[:.](\d{2})\s*Uhr\b|:(\d{2})(?!\d)(?!\s*(?:std|stunden?|h|min|minuten)\b)|\s*Uhr\b(?:\s*(\d{2})\b)?)/gi

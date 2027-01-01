@@ -308,6 +308,7 @@ export function createRitualStepEvent(input: {
   status?: 'completed' | 'reopened' | 'updated' | 'skipped'
   details?: Record<string, unknown>
   occurredAt?: string
+  source?: DailyEventSource
 }): RitualStepEvent | null {
   const now = new Date().toISOString()
   const status = input.status ?? 'completed'
@@ -320,7 +321,7 @@ export function createRitualStepEvent(input: {
     date: input.date,
     occurredAt: input.occurredAt ?? now,
     recordedAt: now,
-    source: 'morning_gate',
+    source: input.source ?? 'morning_gate',
     type: 'ritual_step',
     stepId: input.stepId,
     status,
@@ -420,6 +421,9 @@ export function summarizeDailyEvent(event: DailyEvent): string {
       return keys.slice(0, 3).map(fieldLabel).join(' · ') + (keys.length > 3 ? ` +${keys.length - 3}` : '')
     }
     case 'ritual_step': {
+      if (event.stepId === 'tagFocus') {
+        return event.details?.running === true ? 'Fokus per Tag gestartet' : `Fokus per Tag: ${Number(event.details?.minutes) || 0} Min.`
+      }
       const step = RITUAL_STEP_LABELS[event.stepId] ?? event.stepId
       if (event.status === 'completed') return `${step} erledigt`
       if (event.status === 'reopened') return `${step} wieder geöffnet`

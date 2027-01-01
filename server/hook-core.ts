@@ -7,6 +7,7 @@ import {
   capturePreviousValues,
   diffEntryChanges,
   mergeDailyEvents,
+  type DailyEvent,
 } from '../projectdashboardv1/src/lib/dailyEvents.js'
 
 const HABIT_KEYS = new Set([
@@ -64,11 +65,15 @@ export type InboundHook = {
   weightKg?: number
   energy?: 'low' | 'okay' | 'high'
   habit?: string
+  /** Set by the server for tags, not accepted from request bodies. */
+  deepWorkHours?: number
+  /** Set by the server for tags that check several routines at once. */
+  habits?: string[]
 }
 
 type LooseEntry = Record<string, unknown> & { date: string }
 
-function todayInBerlin(): string {
+export function todayInBerlin(): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Berlin',
     year: 'numeric',
@@ -212,8 +217,11 @@ function applyPatch(entry: LooseEntry, hook: InboundHook): LooseEntry {
     next.weightKg = hook.weightKg
     next.weightMeasuredAt = new Date().toISOString()
   }
+  if (hook.deepWorkHours !== null && hook.deepWorkHours !== undefined) next.deepWorkHours = hook.deepWorkHours
   if (hook.energy) next.energyLevel = hook.energy
-  if (hook.habit && HABIT_KEYS.has(hook.habit)) next[hook.habit] = true
+  for (const habit of [hook.habit, ...(hook.habits ?? [])]) {
+    if (habit && HABIT_KEYS.has(habit)) next[habit] = true
+  }
 
   if (hook.type === 'task' && hook.title?.trim()) {
     addTask(next, hook.title.trim())
@@ -223,7 +231,7 @@ function applyPatch(entry: LooseEntry, hook: InboundHook): LooseEntry {
   return next
 }
 
-export async function applyInboundHook(raw: InboundHook): Promise<{
+export async function applyInboundHook(raw: InboundHook, extraEvents: DailyEvent[] = []): Promise<{
   date: string
   revision: number
   updatedAt: string
@@ -298,7 +306,7 @@ export async function applyInboundHook(raw: InboundHook): Promise<{
     bodyMeasurements: snapshot?.bodyMeasurements,
     healthIngest: snapshot?.healthIngest,
     morningRitualProgress: snapshot?.morningRitualProgress,
-    dailyEvents: mergeDailyEvents(snapshot?.dailyEvents, event ? [event] : []),
+    dailyEvents: mergeDailyEvents(snapshot?.dailyEvents, [...extraEvents, ...(event ? [event] : [])]),
     lifeOs: snapshot?.lifeOs,
     privateVault: snapshot?.privateVault,
   }

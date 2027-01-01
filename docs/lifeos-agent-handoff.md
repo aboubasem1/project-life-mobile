@@ -46,4 +46,5 @@ infrastructure/scripts/release.sh          # last commit goes live, with backup 
    - Search: no recent searches. A found task opens the inbox instead of the task (`onOpenHit` in `App.tsx`).
    - Capture: file import sits above the text field, the end only says "Gespeichert".
    - Today: three equally strong cards, navigation text only 10 px.
-9. Capture reads only heute, morgen and übermorgen as dates, no weekdays or calendar dates.
+9. NFC tags (`server/tag-hook.ts`, settings, devices): tested on the server only, not yet with a real tag and iPhone. A single link cannot be revoked. Water and shakes are stored as day totals: a value still unsynced on the phone can be replaced by a scan.
+10. Reminders reach the phone only while the app is open. There is no web push and no ntfy.
