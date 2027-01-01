@@ -18,12 +18,17 @@ sandbox() {
 }
 orca_ok() { grep -q '^runtimeReachable: true' <<<"$(sandbox "$@" -- "$orca" status)"; }
 
+# Codex starts the helper through a file number, so the process is not called bwrap. Count what this one try adds.
+denials() { sudo -n journalctl --since -10min --no-pager -o cat 2>/dev/null | grep -E 'apparmor="?DENIED' | grep -cE 'unprivileged_userns|userns_create|net_admin'; }
+
 sudo -n test -x "$helper" || { echo "SANDBOX_HELPER=missing"; exit 1; }
+before=$(denials)
 if sandbox -- true >/dev/null; then echo "SANDBOX_BEFORE=works"; else echo "SANDBOX_BEFORE=fails"; fi
 restrict=$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo unknown)
-denied=$(sudo -n journalctl -k --since -2min --no-pager 2>/dev/null | grep -c 'apparmor="DENIED".*comm="bwrap"')
+sleep 2
+denied=$(($(denials) - before))
 echo "APPARMOR_RESTRICTS=$restrict DENIED_NOW=$denied"
-if [[ $restrict != 1 || $denied == 0 ]]; then
+if [[ $restrict != 1 || $denied -lt 1 ]]; then
   orca_ok && echo "ORCA_IN_SANDBOX=works" || echo "ORCA_IN_SANDBOX=fails"
   echo "CAUSE=not_confirmed_nothing_changed"
   exit 0
