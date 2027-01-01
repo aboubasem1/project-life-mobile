@@ -10,7 +10,8 @@ import re
 import subprocess
 import sys
 import time
-from urllib import request
+import uuid
+from urllib import error, request
 
 APP = "lifeos-paperclip-pilot-paperclip-1"
 KEY_FILE = "/etc/opencode/lifeos-go.key"
@@ -18,29 +19,40 @@ CATALOG = "https://opencode.ai/inference/go/v1/models"
 MODEL = "glm-5.3-flash"
 LIVE = "/paperclip/.hermes"
 ENTRY = f"fallback_providers:\n  - provider: opencode-go\n    model: {MODEL}\n"
-# The built-in address of Hermes first, then the one already proven in Orca.
-WAYS = [("built_in", ENTRY), ("as_in_orca", ENTRY + "    base_url: https://opencode.ai/inference/go/openai/v1\n")]
+BUILT_IN, AS_IN_ORCA = "https://opencode.ai/zen/go/v1", "https://opencode.ai/inference/go/openai/v1"
+SESSION = "ses_" + str(uuid.uuid4())
 
 
-def require(condition, tag):
-    if not condition:
-        raise RuntimeError(tag)
+def with_session(config):
+    """Hermes 0.19 sends own headers to a spare provider only through model.default_headers. OpenRouter ignores them."""
+    require(config.count("\nmodel:\n") + config.startswith("model:\n") == 1 and "default_headers:" not in config, "unexpected_model_settings")
+    config = re.sub(r"^model:\n", "model:\n  default_headers:\n    User-Agent: LifeOS-Hermes/1.0\n"
+                    f"    x-opencode-session: {SESSION}\n", config, count=1, flags=re.M)
+    return (config + f"fallback_providers:\n  - provider: custom\n    model: {MODEL}\n"
+            f"    base_url: {AS_IN_ORCA}\n    key_env: OPENCODE_GO_API_KEY\n")
 
 
-def box(script, *args, stdin="", timeout=60):
-    return subprocess.run(["docker", "exec", "-i", "-u", "node", "-e", "HOME=/paperclip", APP, "sh", "-c", script, "sh", *args],
-                          input=stdin, text=True, capture_output=True, timeout=timeout)
+# name, address, with session header, new settings. The simplest one that the service accepts wins.
+WAYS = [
+    ("built_in", BUILT_IN, False, lambda config: config + ENTRY),
+    ("orca_address", AS_IN_ORCA, False, lambda config: config + ENTRY + f"    base_url: {AS_IN_ORCA}\n"),
+    ("orca_address_and_session", AS_IN_ORCA, True, with_session),
+]
 
 
-def read(path):
-    result = box('cat "$1"', path)
-    require(result.returncode == 0 and result.stdout.strip(), "hermes_file_unreadable")
-    return result.stdout if result.stdout.endswith("\n") else result.stdout + "\n"
-
-
-def write(path, text):
-    result = box('umask 077; cat > "$1.new" && mv "$1.new" "$1"', path, stdin=text)
-    require(result.returncode == 0, "write_failed")
+def accepted(address, session, key):
+    """One tiny direct request. Returns the HTTP number only."""
+    headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": "LifeOS-OpenCode-Go/1.0"}
+    if session:
+        headers["x-opencode-session"] = SESSION
+    body = json.dumps({"model": MODEL, "max_tokens": 16, "messages": [{"role": "user", "content": "Say OK"}]}).encode()
+    try:
+        with request.urlopen(request.Request(address + "/chat/completions", body, headers), timeout=30) as response:
+            return response.status
+    except error.HTTPError as problem:
+        return problem.code
+    except OSError:
+        return 0
 
 
 def trial(config, key):
@@ -51,7 +63,9 @@ def trial(config, key):
         write(folder + "/.env", f"OPENROUTER_API_KEY=sk-or-v1-trial-without-access\nOPENCODE_GO_API_KEY={key}\n")
         result = box('cd "$1" && HERMES_HOME="$1" timeout -k 5 100 hermes chat -Q -q "Reply exactly GO_OK" '
                      '--provider openrouter -m anthropic/claude-haiku-5.5 -t todo --max-turns 1', folder, timeout=120)
-        return bool(re.search(r"^\W*GO_OK\W*$", result.stdout, re.M))
+        logs = box('cat "$1"/logs/*.log 2>/dev/null', folder).stdout
+        seen = sorted(set(re.findall(r"(?:HTTP|Error code:|status[_ ]code[=:]?)\s*(\d{3})", result.stdout + result.stderr + logs)))
+        return bool(re.search(r"^\W*GO_OK\W*$", result.stdout, re.M)), f"exit={result.returncode} http={','.join(seen) or '-'}"
     finally:
         box('rm -rf -- "$1"', folder)
 
@@ -61,7 +75,7 @@ def main():
     require(re.fullmatch(r"oc_sk_\S{8,1000}", key), "go_key_missing_on_host")
     config, env = read(LIVE + "/config.yaml"), read(LIVE + "/.env")
     require("OPENROUTER_API_KEY=" in env, "unexpected_env_file")
-    if re.search(r"^fallback_(providers|model):", config, re.M) or "OPENCODE_GO_API_KEY=" in env:
+    if re.search(r"^(fallback_providers|fallback_model):", config, re.M) or "OPENCODE_GO_API_KEY=" in env:
         print("HERMES_FALLBACK=already_configured_nothing_changed")
         return
     # Same privacy condition as in Orca: no training, nothing stored.
@@ -71,9 +85,13 @@ def main():
     require(row.get("training") is False and row.get("zdr") is True, "privacy_not_confirmed")
     print("GO_PRIVACY=no_training_no_storage", flush=True)
 
-    for name, entry in WAYS:
-        passed = trial(config + entry, key)
-        print(f"TRIAL={name} {'answered_through_go' if passed else 'no_answer'}", flush=True)
+    for name, address, session, change in WAYS:
+        number = accepted(address, session, key)
+        print(f"DIRECT={name} http={number}", flush=True)
+        if number != 200:
+            continue
+        passed, detail = trial(change(config), key)
+        print(f"TRIAL={name} {'answered_through_go' if passed else 'no_answer'} {detail}", flush=True)
         if passed:
             break
     else:
@@ -86,10 +104,10 @@ def main():
     print("BACKUP=" + stamp, flush=True)
     try:
         write(LIVE + "/.env", env + f"OPENCODE_GO_API_KEY={key}\n")
-        write(LIVE + "/config.yaml", config + entry)
+        write(LIVE + "/config.yaml", change(config))
         listed = box("timeout 40 hermes fallback list")
-        require(listed.returncode == 0 and "opencode-go" in listed.stdout and MODEL in listed.stdout, "not_listed")
-        require(read(LIVE + "/config.yaml").startswith(config) and read(LIVE + "/.env").startswith(env), "main_settings_changed")
+        require(listed.returncode == 0 and MODEL in listed.stdout, "not_listed")
+        require(read(LIVE + "/config.yaml") == change(config) and read(LIVE + "/.env").startswith(env), "main_settings_changed")
     except BaseException:
         back = box('cd "$1" && cp -p "config.yaml.bak-$2" config.yaml && cp -p ".env.bak-$2" .env', LIVE, stamp)
         print("HERMES_FALLBACK=" + ("taken_back" if back.returncode == 0 else "TAKE_BACK_FAILED"), flush=True)
