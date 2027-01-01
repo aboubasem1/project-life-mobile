@@ -28,6 +28,9 @@ jobs:
         working-directory: projectdashboardv1
     steps:
       - uses: actions/checkout@v4
+      - name: Refuse private files
+        working-directory: .
+        run: bash infrastructure/scripts/check-private-files.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 22
