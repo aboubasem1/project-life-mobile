@@ -21,7 +21,7 @@ export function renderArgs(a,b,output,transition='fade',duration=0.4) {
   if(!transitions.includes(transition)) throw new Error('Unknown transition')
   if(!Number.isFinite(duration)||duration<0.1||duration>2||duration>=Math.min(a.d,b.d)) throw new Error('Invalid overlap')
   const offset=Math.max(0,a.d-duration).toFixed(3)
-  const normalize='fps=30,scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,settb=AVTB,setpts=PTS-STARTPTS'
+  const normalize='scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,settb=AVTB,setpts=PTS-STARTPTS,fps=30'
   const filter='[0:v]'+normalize+'[a];[1:v]'+normalize+'[b];[a][b]xfade=transition='+transition+':duration='+duration+':offset='+offset+'[v]'
   return ['-hide_banner','-loglevel','error','-nostdin','-n','-filter_complex_threads','1','-threads','1','-protocol_whitelist','file,pipe','-i',a.p,'-threads','1','-protocol_whitelist','file,pipe','-i',b.p,'-filter_complex',filter,'-map','[v]','-an','-c:v','libx264','-threads','2','-preset','veryfast','-crf','20','-movflags','+faststart',output]
 }
