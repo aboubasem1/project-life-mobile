@@ -1,9 +1,11 @@
 /** Links for NFC tags and iPhone automations. Shared by the app and the server. */
 
 export const TAG_ACTIONS = [
+  { id: 'inbox', label: 'Diktat in den Eingang', hint: 'Scannen, sprechen, fertig. Geht auch über die Aktionstaste.' },
   { id: 'focus', label: 'Fokus starten und beenden', hint: 'Erster Scan startet, der nächste beendet und zählt die Zeit.' },
   { id: 'water-250', label: 'Wasser +250 ml', hint: 'Jeder Scan zählt ein Glas dazu.' },
   { id: 'water-500', label: 'Wasser +500 ml', hint: 'Jeder Scan zählt eine Flasche dazu.' },
+  { id: 'shake', label: 'Shake mit Nährwerten', hint: 'Jeder Scan zählt Protein und Kalorien dazu.' },
   { id: 'proteinShake', label: 'Protein Shake', hint: 'Hakt die Routine für heute ab.' },
   { id: 'coldShower', label: 'Cold Shower', hint: 'Hakt die Routine für heute ab.' },
   { id: 'breathingDone', label: '11 Min. Atmung', hint: 'Hakt die Routine für heute ab.' },
@@ -14,10 +16,27 @@ export const TAG_ACTIONS = [
   { id: 'familyTimeDone', label: 'Familienzeit', hint: 'Hakt die Routine für heute ab.' },
 ] as const
 
-export type TagActionId = typeof TAG_ACTIONS[number]['id']
+export type TagChoice = typeof TAG_ACTIONS[number]['id']
+/** A signed shake always names its values, so a link cannot be changed later. */
+export type TagActionId = Exclude<TagChoice, 'shake'> | `shake-${number}-${number}`
 
-export function tagAction(id: string) {
-  return TAG_ACTIONS.find(item => item.id === id)
+export function shakeAction(protein: number, calories: number): TagActionId | null {
+  const valid = Number.isInteger(protein) && Number.isInteger(calories)
+    && protein >= 0 && calories >= 0 && protein <= 300 && calories <= 5000 && protein + calories > 0
+  return valid ? `shake-${protein}-${calories}` : null
+}
+
+export function parseShake(id: string): { protein: number; calories: number } | null {
+  const match = /^shake-(\d+)-(\d+)$/.exec(id)
+  if (!match) return null
+  const [protein, calories] = [Number(match[1]), Number(match[2])]
+  return shakeAction(protein, calories) === id ? { protein, calories } : null
+}
+
+export function tagAction(id: string): { id: TagActionId; label: string } | undefined {
+  if (parseShake(id)) return { id: id as TagActionId, label: 'Shake' }
+  const item = TAG_ACTIONS.find(action => action.id === id)
+  return item && item.id !== 'shake' ? { id: item.id, label: item.label } : undefined
 }
 
 /**

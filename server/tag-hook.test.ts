@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
-import { makeTagToken, TAG_ACTIONS, type TagActionId } from '../projectdashboardv1/src/lib/tagLinks.js'
+import { makeTagToken, shakeAction, TAG_ACTIONS, type TagActionId } from '../projectdashboardv1/src/lib/tagLinks.js'
 import { summarizeDailyEvent, type DailyEvent } from '../projectdashboardv1/src/lib/dailyEvents.js'
+import { normalizeLifeOsState } from '../projectdashboardv1/src/lib/lifeos/store.js'
 import { mergeIncomingSnapshot } from './sync-core.js'
 import { handleSyncRequest } from './sync-router.js'
 import type { SyncRoom, SyncSnapshot } from './sync-store.js'
@@ -21,8 +22,8 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers() })
 
 const later = (minutes: number) => vi.setSystemTime(Date.now() + minutes * 60_000)
-const post = (token: string, method = 'POST') =>
-  handleSyncRequest(new Request(`https://example.org/api/tags/${token}`, { method }))
+const post = (token: string, method = 'POST', body?: string) =>
+  handleSyncRequest(new Request(`https://example.org/api/tags/${token}`, { method, body }))
 async function scan(action: TagActionId) {
   const response = await post(await makeTagToken(room.roomId, room.deviceTokens[1], action))
   expect(response.status).toBe(200)
@@ -44,7 +45,7 @@ it('runs only the signed action and never on GET', async () => {
 })
 
 it('supports every offered action', async () => {
-  for (const { id } of TAG_ACTIONS) expect(await scan(id)).toBeTruthy()
+  for (const { id } of TAG_ACTIONS.filter(item => item.id !== 'inbox' && item.id !== 'shake')) expect(await scan(id)).toBeTruthy()
 })
 
 it('checks a routine once', async () => {
@@ -96,4 +97,30 @@ it('survives a later push from a phone that has not seen the scan', async () => 
   room.snapshot = merged
   later(60)
   expect(await scan('focus')).toBe('Fokus beendet: 60 Min.')
+})
+
+it('adds the own shake values per scan', async () => {
+  expect(shakeAction(40, 850)).toBe('shake-40-850')
+  for (const [protein, calories] of [[0, 0], [-1, 100], [301, 0], [0, 5001], [1.5, 100], [NaN, 100]]) expect(shakeAction(protein, calories)).toBeNull()
+  expect(await scan('shake-40-850')).toBe('Shake gezählt. Heute: 40 g Protein, 850 kcal')
+  later(1)
+  expect(await scan('shake-40-850')).toBe('Shake gezählt. Heute: 80 g Protein, 1.700 kcal')
+  expect(day()).toMatchObject({ proteinShake: true, proteinGrams: 80, calories: 1700 })
+  for (const bad of ['shake', 'shake-0-0', 'shake-9999-1', 'shake-040-850']) {
+    expect((await post(await makeTagToken(room.roomId, room.deviceTokens[0], bad as TagActionId))).status).toBe(401)
+  }
+})
+
+it('puts dictated text into the inbox', async () => {
+  const token = await makeTagToken(room.roomId, room.deviceTokens[0], 'inbox')
+  const say = (body?: string) => post(token, 'POST', body)
+  for (const bad of [undefined, 'kein json', '[]', '{"text":"  "}', '{"text":5}', JSON.stringify({ text: 'x'.repeat(4001) })]) {
+    expect((await say(bad)).status).toBe(400)
+  }
+  expect(room.snapshot).toBeNull()
+  const text = JSON.stringify({ text: ' Filter bestellen ' })
+  await Promise.all([say(text), say(text)])
+  expect(await (await say('{"text":"Zweite Idee"}')).json()).toEqual({ ok: true, message: 'Im Eingang gespeichert' })
+  const captures = normalizeLifeOsState(room.snapshot!.lifeOs).captures
+  expect(captures.map(item => [item.raw, item.source])).toEqual([['Zweite Idee', 'Kurzbefehl'], ['Filter bestellen', 'Kurzbefehl']])
 })

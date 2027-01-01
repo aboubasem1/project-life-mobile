@@ -57,11 +57,11 @@ function object(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
-async function addToInbox(roomId: string, text: string) {
+export async function addToInbox(roomId: string, text: string, source = 'Avenkin') {
   const room = await getRoom(roomId)
   if (!room) throw new Error('Room not found')
   const lifeOs = normalizeLifeOsState(room.snapshot?.lifeOs)
-  lifeOs.captures = [createCapture({ raw: text, source: 'Avenkin' }), ...lifeOs.captures]
+  lifeOs.captures = [createCapture({ raw: text, source }), ...lifeOs.captures]
   const updatedAt = new Date().toISOString()
   room.snapshot = { ...room.snapshot, entries: room.snapshot?.entries ?? [], revision: (room.snapshot?.revision ?? 0) + 1, updatedAt, lifeOs }
   room.updatedAt = updatedAt

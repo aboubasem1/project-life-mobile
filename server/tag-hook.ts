@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { createRitualStepEvent, mergeDailyEvents, normalizeDailyEvents } from '../projectdashboardv1/src/lib/dailyEvents.js'
-import { makeTagToken, tagAction } from '../projectdashboardv1/src/lib/tagLinks.js'
+import { makeTagToken, parseShake, tagAction } from '../projectdashboardv1/src/lib/tagLinks.js'
+import { addToInbox } from './avenkin.js'
 import { applyInboundHook, todayInBerlin } from './hook-core.js'
 import { writeInOrder } from './room-writes.js'
 import { getRoom, saveRoom, type SyncRoom } from './sync-store.js'
@@ -8,6 +9,7 @@ import { getRoom, saveRoom, type SyncRoom } from './sync-store.js'
 const FOCUS_STEP = 'tagFocus'
 /** A forgotten focus block is dropped instead of being counted as work. */
 const MAX_FOCUS_MS = 4 * 3600_000
+const MAX_DICTATION = 4000
 
 const headers = { 'Cache-Control': 'no-store' }
 const reply = (message: string, status = 200) =>
@@ -74,6 +76,15 @@ async function toggleFocus(room: SyncRoom, deviceToken: string, date: string): P
   return `Fokus beendet: ${minutes} Min.`
 }
 
+/** Dictated text from the shortcut, sent as JSON with the field "text". */
+async function dictation(request: Request): Promise<string | null> {
+  try {
+    const body: unknown = JSON.parse(await request.text())
+    const text = body && typeof body === 'object' ? (body as { text?: unknown }).text : null
+    return typeof text === 'string' && text.trim() && text.length <= MAX_DICTATION && !text.includes('\0') ? text.trim() : null
+  } catch { return null }
+}
+
 /** POST /api/tags/<token>: runs the one action the link was signed for. */
 export async function handleTag(request: Request, token: string): Promise<Response> {
   // Never act on GET: link previews and browsers open links by themselves.
@@ -81,6 +92,15 @@ export async function handleTag(request: Request, token: string): Promise<Respon
   const auth = await authenticate(token)
   if (!auth) return reply('Link ungültig. Bitte in LifeOS neu kopieren.', 401)
   const { roomId, deviceToken, action } = auth
+  if (action.id === 'inbox') {
+    const text = await dictation(request)
+    if (!text) return reply('Kein Text angekommen. Im Kurzbefehl das Feld text prüfen.', 400)
+    const key = createHash('sha256').update(JSON.stringify([token, text])).digest('hex')
+    return reply(await writeInOrder(roomId, key, async () => {
+      await addToInbox(roomId, text, 'Kurzbefehl')
+      return 'Im Eingang gespeichert'
+    }))
+  }
   const key = createHash('sha256').update(token).digest('hex')
   return reply(await writeInOrder(roomId, key, async () => {
     const room = await getRoom(roomId)
@@ -92,6 +112,14 @@ export async function handleTag(request: Request, token: string): Promise<Respon
       const liters = Math.round((positive(todayEntry(room, date).waterLiters) + Number(water[1]) / 1000) * 100) / 100
       await applyInboundHook({ roomId, deviceToken, date, type: 'log', waterLiters: liters })
       return `Wasser heute: ${german(liters)} l`
+    }
+    const shake = parseShake(action.id)
+    if (shake) {
+      const entry = todayEntry(room, date)
+      const proteinGrams = positive(entry.proteinGrams) + shake.protein
+      const calories = positive(entry.calories) + shake.calories
+      await applyInboundHook({ roomId, deviceToken, date, type: 'log', habit: 'proteinShake', proteinGrams, calories })
+      return `Shake gezählt. Heute: ${german(proteinGrams)} g Protein, ${german(calories)} kcal`
     }
     if (todayEntry(room, date)[action.id] === true) return `${action.label}: heute schon erledigt`
     await applyInboundHook({ roomId, deviceToken, date, type: 'log', habit: action.id })
