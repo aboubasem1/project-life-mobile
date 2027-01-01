@@ -1,5 +1,11 @@
+import { criteria } from './ideaReview.js'
+
+const ideaCheck = ' Ideencheck mit 0 bis 5 Punkten je Kriterium. ' +
+  criteria.map(([, label, weight]) => label + ' ' + weight + ' %').join(', ') +
+  '. Unbekanntes offen lassen. Nur bei vollständigen Werten Summe aus Punkten mal Gewicht geteilt durch 5 als Score von 100 nennen. Prüfe, ob zehnmal bessere KI den Wert steigert, was bei einem Scheitern gelernt wird und ob Kundenfeedback in 14 Tagen möglich ist. Nur bei vollständigen Antworten und Score Priorität empfehlen. P1 ab 80 mit zweimal Ja, sonst P2 ab 60, darunter P3.'
+
 export const skills = [
-  { name: 'Challenger', task: 'Prüfe die Idee vor jeder Umsetzung. Benenne Zielgruppe, Problem und messbares Ziel. Prüfe drei entscheidende Annahmen mit je einem Gegenargument und dem fehlenden oder vorhandenen Beleg. Nenne den stärksten Grund zu scheitern, aktuelle Alternativen, Kosten und eine einfachere Lösung. Entwirf den billigsten aussagekräftigen Test mit Zeitrahmen, Messwert, vorgeschlagener Erfolgs- und Abbruchschwelle. Schließe mit Testen, Überarbeiten oder Verwerfen, Begründung und nächstem Schritt. Bei zu wenig Angaben frage gezielt nach. Keine erfundenen Markt- oder Patentbefunde.' },
+  { name: 'Challenger', task: 'Prüfe die Idee vor jeder Umsetzung. Benenne Zielgruppe, Problem und messbares Ziel. Prüfe drei entscheidende Annahmen mit je einem Gegenargument und dem fehlenden oder vorhandenen Beleg. Nenne den stärksten Grund zu scheitern, aktuelle Alternativen, Kosten und eine einfachere Lösung. Entwirf den billigsten aussagekräftigen Test mit Zeitrahmen, Messwert, vorgeschlagener Erfolgs- und Abbruchschwelle. Schließe mit Testen, Überarbeiten oder Verwerfen, Begründung und nächstem Schritt. Bei zu wenig Angaben frage gezielt nach. Keine erfundenen Markt- oder Patentbefunde.' + ideaCheck },
   { name: 'Review', task: 'Bewerte das vorgelegte Ergebnis unabhängig vom Vorschlag. Suche Gegenbeispiele und Regressionen. Trenne reproduzierbare Fehler, Vermutungen und fehlende Tests. Nenne Schweregrad und konkrete Abnahmetests. Keine Freigabe ohne Belege.' },
   { name: 'Fehleranalyse', task: 'Rekonstruiere Soll, Ist, Reproduktion, Ursache und Gegenprobe. Schlage einen Regressionstest und bei Wiederholung eine kurze Regel vor.' },
   { name: 'Videoanalyse', task: 'Nutze nur vorliegende Transkripte oder Notizen. Bei bloßem Link fordere den Inhalt an. Trenne Werbung, Aussagen, Quellen, offene Fragen und einen messbaren Praxistest. Erstelle eine speicherbare Wissensnotiz.' },
