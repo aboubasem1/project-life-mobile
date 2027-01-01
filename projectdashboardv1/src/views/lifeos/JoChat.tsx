@@ -1,3 +1,4 @@
+import { activity, detectSkill, skills } from '../../lib/jo-skills'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowUp, Bot, Code2, LockKeyhole, Mic, Sparkles, Trash2, Workflow, X } from 'lucide-react'
 import {
@@ -41,6 +42,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
   const endRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
 
+  const stats = activity(state?.turns ?? [])
   const waiting = busy === '' && Boolean(state?.turns.some(turn => turn.status === 'pending'))
   const lastId = state?.turns.at(-1)?.id
 
@@ -218,6 +220,23 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
           )}
 
           <div className="jo-chat__log" role="log" aria-live="polite">
+            <details>
+              <summary style={{ minHeight: 44, cursor: 'pointer' }}>Challenger &amp; Skills · {stats.requests} Anfragen</summary>
+              <p>Beginne mit „Idee:“ für eine Gegenprüfung. Die Auswahl fügt nur Text ein.</p>
+              <label className="jo-chat__style"><span>Skill</span>
+                <select value="" disabled={busy !== '' || waiting} style={{ maxWidth: '65%', minHeight: 44 }} onChange={event => {
+                  const prefix = event.target.value + ': '
+                  if (event.target.value && prefix.length + question.length <= 2000) {
+                    onQuestion(prefix + question)
+                    inputRef.current?.focus()
+                  }
+                }}>
+                  <option value="">Auswählen</option>
+                  {skills.map(item => <option key={item.name} disabled={question.length + item.name.length + 2 > 2000} value={item.name}>{item.name}</option>)}
+                </select>
+              </label>
+              <p className="capture-sheet__hint">Geladener Verlauf · {stats.replies} Modellantworten · {stats.fallback} ohne Modell · {formatEur(stats.cost)} erfasst</p>
+            </details>
             {!state && !error && <p className="capture-sheet__hint">YO lädt…</p>}
             {state && !state.turns.length && !asked && (
               <p className="capture-sheet__hint">Frag nach deinem Wissen oder etwas Allgemeines. Private Einträge gehen nie an Gratis-Modelle.</p>
@@ -225,6 +244,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
             {state?.turns.map(turn => (
               <article key={turn.id} className="jo-chat__turn">
                 <p className="jo-chat__question">{turn.question}</p>
+                {detectSkill(turn.question) && <small>Angefordert · {detectSkill(turn.question)?.name}</small>
                 {turn.status === 'pending' ? <p className="capture-sheet__hint">YO denkt nach…</p> : (
                   <div className="jo-chat__answer">
                     {turn.answer && <JoLearningAnswer answer={turn.answer} />}
@@ -288,7 +308,7 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
           <div className="jo-chat__composer">
             <button type="button" className="icon-button" onClick={onVoice} aria-label="Frage sprechen" disabled={busy !== ''}><Mic size={18} /></button>
             <textarea ref={inputRef} rows={1} maxLength={2000} value={question} onChange={event => onQuestion(event.target.value)}
-              onKeyDown={onKeyDown} placeholder="Frag etwas …" aria-label="Frage an YO" />
+              onKeyDown={onKeyDown} placeholder="Frage oder Idee: …" aria-label="Frage an YO" />
             <button type="button" className="icon-button jo-chat__send" onClick={() => void send()} aria-label="Frage senden"
               disabled={!question.trim() || busy !== '' || waiting}><ArrowUp size={18} /></button>
           </div>

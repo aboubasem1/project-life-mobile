@@ -1,3 +1,4 @@
+import { skillInstruction } from '../projectdashboardv1/src/lib/jo-skills.js'
 import { askSubscription, readSubscription, setSubscriptionPrivate } from './chatgpt-client.js'
 import { databaseConfigured, databaseQuery } from './database.js'
 import { SyncHttpError } from './http-error.js'
@@ -120,7 +121,7 @@ function buildMessages(question: string, docs: KnowledgeDoc[], history: JoTurn[]
     nr: index + 1, titel: doc.title.slice(0, 160), stand: doc.updatedAt.slice(0, 10), kurz: doc.summary, inhalt: doc.content.slice(0, 3_000),
   }))
   return [
-    { role: 'system', content: SYSTEM + ' ' + joStyleInstruction(style) },
+    { role: 'system', content: SYSTEM + skillInstruction(question) + ' ' + joStyleInstruction(style) },
     ...history.flatMap((turn): JoMessage[] => [
       { role: 'user', content: turn.question.slice(0, 800) },
       { role: 'assistant', content: joAnswerText(turn.answer).slice(0, 1_500) },
@@ -188,8 +189,8 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
     try {
       if (await readFreeOnly(room.roomId)) throw new SyncHttpError(409, '„Kostenlos“ ist an.')
       const result = explicitProvider === 'venice'
-        ? await askVenice(question, room.roomId, fetchImpl, body.style === undefined ? undefined : joStyleInstruction(style))
-        : await askAbliteration(question, room.roomId, fetchImpl, body.style === undefined ? undefined : joStyleInstruction(style))
+        ? await askVenice(question, room.roomId, fetchImpl, (skillInstruction(question) + (body.style === undefined ? '' : ' ' + joStyleInstruction(style))).trim() || undefined)
+        : await askAbliteration(question, room.roomId, fetchImpl, (skillInstruction(question) + (body.style === undefined ? '' : ' ' + joStyleInstruction(style))).trim() || undefined)
       await finish(id, { answer: result.content || `${explicitProvider === 'venice' ? 'Venice' : 'Abliteration'} hat keinen Text geliefert.`, route: 'paid', model: result.model, costEur: result.costEur, private: false, sources: [], notice: general + ' Nur die aktuelle Frage wurde gesendet.' })
     } catch (error) {
       await finish(id, { answer: `${explicitProvider === 'venice' ? 'Venice' : 'Abliteration'} konnte nicht antworten.`, route: 'sources', private: false, sources: [], notice: messageOf(error) })
