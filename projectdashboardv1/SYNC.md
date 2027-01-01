@@ -90,7 +90,7 @@ curl -X POST https://DEINE-DOMAIN/api/health/ingest \
   -d '{"metric":"weight","value":56.8,"unit":"kg","date":"2026-09-13T07:42:00+02:00","source":"Fitdays"}'
 ```
 
-Der Endpunkt akzeptiert außerdem das native Health-Auto-Export-JSON (`data.metrics`) und gruppiert Gewicht, Körperfett, Lean Mass, Muskelmasse, Knochenmasse, Körperwasser und BMI zu einem `BodyMeasurement`. Derselbe Eingang schreibt Schritte auf den Tageseintrag. Deduplizierung läuft über Sample-IDs. Das Heute-Widget zeigt den neuesten gültigen Messpunkt des Tages.
+Der Endpunkt akzeptiert außerdem das native Health-Auto-Export-JSON (`data.metrics`) und gruppiert Gewicht, Körperfett, Lean Mass, Muskelmasse, Knochenmasse, Körperwasser und BMI zu einem `BodyMeasurement`. Derselbe Eingang summiert die Schritte eines Tages und schreibt sie auf den Tageseintrag. Mehrere Exporte am selben Tag werden nicht addiert, der höchste Tageswert gilt. Darum für Schritte immer den ganzen Tag exportieren, nicht nur neue Werte. Deduplizierung läuft über Sample-IDs. Das Heute-Widget zeigt den neuesten gültigen Messpunkt des Tages.
 
 ## Tagesereignisse
 
