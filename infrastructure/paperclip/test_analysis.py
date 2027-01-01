@@ -6,7 +6,7 @@ import pathlib
 import tarfile
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 HERE = pathlib.Path(__file__).resolve().parent
 
@@ -79,16 +79,18 @@ class PluginTests(unittest.TestCase):
 class ConnectTests(unittest.TestCase):
     def setUp(self):
         self.connect = load("connect_analysis", "connect-analysis.py")
-        self.out = patch("builtins.print").start()
+        self.sql = Mock(return_value="0")
+        patch("builtins.print").start()
         self.addCleanup(patch.stopall)
 
-    def test_rights(self):
-        for answer, allowed in (("f|f", True), ("t|f", False), ("f|t", False), ("", False)):
-            with patch.object(self.connect.paperclip, "run", side_effect=["db", answer]):
-                if allowed:
-                    self.connect.check_rights("lm_x")
-                else:
-                    self.assertRaises(SystemExit, self.connect.check_rights, "lm_x")
+    def test_access(self):
+        sent = []
+        with patch.object(self.connect, "lifeos_sql", side_effect=lambda text: sent.append(text) or "3"):
+            key, access = self.connect.create_access("room-1")
+            self.assertRaises(SystemExit, self.connect.create_access, "x'; drop")
+        self.assertRegex(key, r"^lm_[A-Za-z0-9_-]{43}$")
+        self.assertNotIn(key, " ".join(sent))
+        self.assertIn(f"'{access}', 'room-1', 'Hermes Analyse', false, false", sent[1])
 
     def test_config(self):
         live = "model:\n  default: m\n  max_tokens: 1200\nfallback_providers:\n  - provider: opencode-go\n"
@@ -124,7 +126,8 @@ class ConnectTests(unittest.TestCase):
         c = self.connect
         answer = type("R", (), {"stdout": "memory_read,memory_search\n"})
         with patch.object(c, "api", api), patch.object(c.paperclip, "api", api), patch.object(c, "box", box), \
-             patch.object(c, "read_key", return_value="lm_x"), patch.object(c, "check_rights"), \
+             patch.object(c.paperclip, "owner_room", return_value="room"), patch.object(c, "create_access", return_value=("lm_x", "access-1")), \
+             patch.object(c, "lifeos_sql", self.sql), \
              patch.object(c.paperclip, "wait_for_approval"), patch.object(c.subprocess, "run", return_value=answer), patch.object(c.time, "sleep"):
             try:
                 c.finish()
@@ -154,6 +157,7 @@ class ConnectTests(unittest.TestCase):
         calls, boxes, stopped = self.finish("Ich kann das nicht lesen.")
         self.assertTrue(stopped)
         self.assertTrue(boxes[-1][0].startswith("rm -f"))
+        self.sql.assert_called_once_with("delete from lifeos_agents where id = 'access-1'")
         self.assertIn(("POST", "/agents/n/pause", {}), calls)
         self.assertEqual(calls[-1][1], "/cli-auth/revoke-current")
 

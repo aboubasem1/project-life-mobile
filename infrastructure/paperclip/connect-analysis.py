@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
 """Create the reading agent "Hermes · Analyse" in Paperclip. Runs on the host, started by the workflow "Server action".
 
-request: check the LifeOS key and create a sign-in request, the link is printed encrypted.
-finish:  wait for the approval, install the settings, create the agent and run one paid trial task.
+request: create a sign-in request, the link is printed encrypted.
+finish:  wait for the approval, create the reading access in LifeOS, install the settings, create the agent and run one paid trial task.
 
 The agent has its own Hermes folder. The agent for reels, its folder and its key stay as they are.
 Model keys, the spare provider and the monthly limit are taken over from there, so run this again after a key change.
-If anything fails, the agent is paused and loses its LifeOS key. Prints states only, the workflow log is public.
+If anything fails, the agent is paused and its LifeOS access is removed. Prints states only, the workflow log is public.
 """
 import hashlib
 import importlib.util
 import json
 import pathlib
 import re
+import secrets
 import subprocess
 import sys
 import time
+import uuid
 
 HERE = pathlib.Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("connect_voice", HERE / "connect-voice.py")
@@ -26,7 +28,7 @@ paperclip.STATE = paperclip.ROOT / "analysis-connect.json"
 
 REELS = "Hermes · LifeOS Reels"
 LIVE, OWN = "/paperclip/.hermes", "/paperclip/.hermes-analysis"
-KEY_FILE = HERE.parents[1] / "lifeos-read-key"
+ACCESS = "Hermes Analyse"  # name in LifeOS under Integrationen, the owner can disconnect it there
 TITLE = "Hermes-Testlauf: Lesezugriff"
 PROOF = "short guide for agents"  # part of the first heading in AGENTS.md
 # Asked from inside the container, because the agent reads from there. The key comes on standard input.
@@ -47,25 +49,28 @@ def box(script, *args, stdin=""):
     return result.stdout
 
 
-def read_key():
-    # LifeOS copies its key together with the word "Bearer".
-    key = KEY_FILE.read_text().strip().removeprefix("Bearer ").strip()
-    need(re.fullmatch(r"lm_[A-Za-z0-9_-]{43}", key), "the LifeOS key has a wrong format")
-    return key
-
-
-def check_rights(key):
-    """The owner sets the rights in LifeOS. This only refuses a key that may do too much."""
+def lifeos_sql(statement):
     database = paperclip.run("docker", "ps", "-q", "--filter", "label=com.docker.compose.project=lifeos",
                              "--filter", "label=com.docker.compose.service=db")
     need(database and "\n" not in database, "LifeOS database not found")
+    return paperclip.run("docker", "exec", database, "sh", "-c",
+                         'psql -XAtq -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"', "sh", statement)
+
+
+def create_access(room):
+    """Same rows as the route /api/agents/key in LifeOS, with fixed rights: no proposing, no private entries.
+
+    The key is made here and never leaves the host, the database gets its checksum only.
+    """
+    need(re.fullmatch(r"[A-Za-z0-9_-]{1,128}", room), "unexpected room")
+    need(int(lifeos_sql(f"select count(*) from lifeos_agents where room_id = '{room}'")) < 20, "LifeOS already has 20 agents, disconnect one")
+    key, access = "lm_" + secrets.token_urlsafe(32), str(uuid.uuid4())
     digest = hashlib.sha256(key.encode()).hexdigest()
-    found = paperclip.run("docker", "exec", database, "sh", "-c", 'psql -XAt -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"', "sh",
-                          "select a.can_propose, a.allow_private from lifeos_agent_tokens t join lifeos_agents a on a.id = t.agent_id "
-                          f"where t.token_hash = '{digest}' and t.kind = 'access'")
-    need(found, "LifeOS does not know this key")
-    need(found == "f|f", "switch off proposing and private entries for this agent in LifeOS")
-    print("LIFEOS_RIGHTS=read_only_without_private", flush=True)
+    # One call is one transaction.
+    lifeos_sql(f"insert into lifeos_agents (id, room_id, name, can_propose, allow_private) values ('{access}', '{room}', '{ACCESS}', false, false); "
+               f"insert into lifeos_agent_tokens (token_hash, agent_id, kind) values ('{digest}', '{access}', 'access')")
+    print("LIFEOS_ACCESS=read_only_without_private", flush=True)
+    return key, access
 
 
 def own_config(live):
@@ -131,15 +136,14 @@ def trial(company, agent):
 
 
 def request():
-    key = read_key()
-    check_rights(key)
-    paperclip.ask("Hermes Analyse: Lese-Agent anlegen und einen Testlauf starten", "LifeOS Analyse")
+    paperclip.owner_room()
+    paperclip.ask("Hermes Analyse: Lese-Agent anlegen, Lesezugang zu nicht privaten LifeOS-Einträgen erstellen, einen Testlauf starten", "LifeOS Analyse")
 
 
 def finish():
-    key = read_key()
-    check_rights(key)
+    room = paperclip.owner_room()
     paperclip.wait_for_approval()
+    access = None
     agent = None
     passed = installed = False
     try:
@@ -152,6 +156,7 @@ def finish():
         known = [a for a in agents if a["name"] == agent_spec["name"] and a["status"] != "terminated"]
         need(len(reels) == 1 and len(known) < 2, "agents not unique")
         url = lifeos_url(api("GET", "/agents/" + reels[0]["id"]))
+        key, access = create_access(room)
         tools = subprocess.run(["docker", "exec", "-i", "-u", "node", paperclip.APP, "node", "-e", RIGHTS_JS, url],
                                input=key, text=True, capture_output=True, timeout=40).stdout.strip()
         need(tools == "memory_read,memory_search", "LifeOS does not offer exactly the two reading tools")
@@ -164,9 +169,13 @@ def finish():
             api("POST", f"/agents/{agent}/resume", {})
         trial(company, agent)
         passed = True
+        lifeos_sql(f"delete from lifeos_agents where room_id = '{room}' and name = '{ACCESS}' and client_id is null and id <> '{access}'")
         print("ANALYSIS_AGENT=ready")
     finally:
         try:
+            if access and not passed:
+                lifeos_sql(f"delete from lifeos_agents where id = '{access}'")
+                print("LIFEOS_ACCESS=removed", flush=True)
             if installed and not passed:
                 box('rm -f "$1/lifeos-read-key" "$1/.env"', OWN)
                 print("KEYS=removed", flush=True)

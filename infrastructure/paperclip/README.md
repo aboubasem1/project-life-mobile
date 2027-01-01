@@ -13,11 +13,10 @@ Die Werkzeuge stehen in `lifeos-read/`. Den LifeOS-Schlüssel sieht das Modell n
 
 ## Einrichten
 
-1. In LifeOS unter „Einstellungen → Integrationen → Agenten“ den Schlüssel „Hermes Analyse“ erstellen und kopieren.
-2. Beim neuen Agenten „vorschlagen“ und private Einträge ausschalten. Mit mehr Rechten bricht die Einrichtung ab.
-3. Den Schlüssel auf GitHub in der Umgebung `production` als Secret `PAPERCLIP_LIFEOS_READ_KEY` speichern.
-4. `infrastructure/scripts/server.sh connect-analysis` starten und den Link in Paperclip innerhalb von zehn Minuten bestätigen. Der Testlauf kostet etwas Guthaben.
+`infrastructure/scripts/server.sh connect-analysis` starten und den Link in Paperclip innerhalb von zehn Minuten bestätigen. Der Testlauf kostet etwas Guthaben.
 
-Schlägt etwas fehl, wird der Agent pausiert und seine Schlüssel werden gelöscht. Nach einem Wechsel der Modellschlüssel Schritt 4 wiederholen.
+Der Server erzeugt dabei den LifeOS-Zugang „Hermes Analyse“ ohne Vorschlagen und ohne private Einträge. Der Schlüssel verlässt den Server nicht, LifeOS speichert nur die Prüfsumme. Den Zugang danach nicht erweitern: Mehr Rechte in LifeOS gelten sofort auch für diesen Agenten.
+
+Schlägt etwas fehl, wird der Agent pausiert und sein Zugang gelöscht. Nach einem Wechsel der Modellschlüssel die Einrichtung wiederholen.
 
 Ausschalten: den Agenten in Paperclip pausieren und in LifeOS trennen.

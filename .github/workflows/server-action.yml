@@ -38,7 +38,6 @@ jobs:
       HOST_KEYS: ${{ secrets.OVH_KNOWN_HOSTS }}
       ACTION: ${{ inputs.action }}
       SEAL_KEY: ${{ inputs.seal_key }}
-      LIFEOS_READ_KEY: ${{ inputs.action == 'connect-analysis' && secrets.PAPERCLIP_LIFEOS_READ_KEY || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
