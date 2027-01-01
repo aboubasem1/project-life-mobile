@@ -41,7 +41,7 @@ These are heuristics, not proof. Some (Pareto, Occam, Parkinson) are only rules 
 - Only rules the screen breaks, at most five per screen, most important first.
 - For each: rule, what is visible, file and line, smallest fix.
 - Also check: readable text size, touch targets of about 44 px, contrast, reduced motion.
-- Measure contrast instead of judging it by eye: `../delphitools/SKILL.md`, if `dt` is installed.
+- Measure contrast instead of judging it by eye: `node tools/colour-check.mjs`, see `../delphitools/SKILL.md`.
 - Never add fake progress, invented urgency or a preselected choice that costs money or shares private data.
 - Name what was not checked. Do not change code unless asked.
 
