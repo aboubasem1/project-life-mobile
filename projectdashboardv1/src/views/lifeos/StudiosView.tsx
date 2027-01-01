@@ -2,6 +2,7 @@ import { Bot, BookOpen, CalendarCheck, CalendarDays, ChevronRight, GraduationCap
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { dueReviews, type KnowledgeItem, type KnowledgeReview } from '../../lib/lifeos'
 import { navigateHash, navigateKnowledgeHash, navigateStudiosSection, type StudiosSection } from '../../lib/routing'
+import { RestrictedScenePlanner } from './RestrictedScenePlanner'
 import { AgentControl } from './AgentControl'
 import { ActiveRecallPanel } from './ActiveRecallPanel'
 import { LifeOsDisclosure, LifeOsEmpty, LifeOsPage } from './lifeosUi'
@@ -161,6 +162,7 @@ function CreativeStudio() {
     <LifeOsPage eyebrow="Studio" title="Kreativ & Design" action={
       <button type="button" className="small-button" onClick={navigateStudios}>Zur Übersicht</button>
     }>
+      <RestrictedScenePlanner />
       <section className="card">
         <h3>Reels & Schnitte</h3>
         <p className="field-hint">Lokale Analyse der importierten Reels: Schnittkandidaten, Beat-Sync und Transition-Rezepte. Hartes und Match-Cut gehen vor Effekten; Kandidaten sind keine bestätigten Effekte.</p>
