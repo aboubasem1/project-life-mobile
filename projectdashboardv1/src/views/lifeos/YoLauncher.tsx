@@ -25,13 +25,13 @@ export function YoLauncher({ onOpen, expanded, variant = 'icon' }: YoLauncherPro
     </button>
   )
   return (
-    <motion.button type="button" className="icon-button yo-launcher yo-launcher--hero" aria-label="YO öffnen"
-      aria-haspopup="dialog" aria-expanded={expanded} title="YO öffnen" onClick={onOpen}
+    <motion.button type="button" className="yo-launcher yo-launcher--hero" aria-label="YO öffnen"
+      aria-expanded={expanded} title="YO öffnen" onClick={onOpen}
       onPointerMove={reduceMotion ? undefined : moveSpotlight}
       whileHover={reduceMotion ? undefined : { scale: 1.035 }}
       whileTap={reduceMotion ? undefined : { scale: .96 }}
       transition={{ duration: .16, ease: [.23, 1, .32, 1] }}>
-      <span className="yo-launcher__mark" aria-hidden="true">yo.</span>
+      <span className="yo-launcher__mark" aria-hidden="true">YO</span>
     </motion.button>
   )
 }

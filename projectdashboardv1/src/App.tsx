@@ -41,6 +41,7 @@ import {
   Focus,
   FolderOpen,
   Home,
+  Layers,
   LayoutGrid,
   Leaf,
   Moon,
@@ -1641,6 +1642,7 @@ function App() {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [recentSearches, setRecentSearches] = useState<string[]>([])
   const [searchTask, setSearchTask] = useState<{ id: string } | null>(null)
+  const [dockOpen, setDockOpen] = useState(false)
   const [phoneMoreOpen, setPhoneMoreOpen] = useState(false)
   const [studiosSection, setStudiosSection] = useState<StudiosSection | undefined>(() => studiosSectionFromHash())
   const [captureOpen, setCaptureOpen] = useState(false)
@@ -1672,6 +1674,17 @@ function App() {
   const [reviewDraft, setReviewDraft] = useState<Review | null>(null)
 
   const today = dateKey(new Date())
+  const [gateChoice, setGateChoice] = useState(() => {
+    try { return localStorage.getItem('lifeos.home.gate') } catch { return null }
+  })
+  const selectGate = (mode: 'morning' | 'evening') => {
+    const choice = today + ':' + mode
+    setGateChoice(choice)
+    try { localStorage.setItem('lifeos.home.gate', choice) } catch { showToast('Gate nur für diese Sitzung gewählt.') }
+    setRoutineSelectorOpen(false)
+    if (mode === 'morning') resumeMorning()
+    else setEveningGateOpen(true)
+  }
   const nowHour = new Date().getHours()
   const entry = useMemo(
     () => entries.find(item => item.date === selectedDate) ?? createDefaultEntry(selectedDate),
@@ -2626,6 +2639,7 @@ function App() {
   }
 
   const openSurface = (surface: DeviceSurface) => {
+    setDockOpen(false)
     setPhoneMoreOpen(false)
     if (surface === 'settings') {
       setSettingsOpen(true)
@@ -3316,21 +3330,22 @@ function App() {
       </aside>
 
       <div className="app-stage" inert={showMorningGate || eveningGateOpen || privateNotesOpen || captureOpen || routineSelectorOpen || paletteOpen || undefined}>
-        <header className="mobile-header">
+        <header className={focusHomeVisible ? "mobile-header home-bar" : "mobile-header"}>
           <div className="brand brand--mobile">
-            <div className="brand__mark" aria-hidden="true"><span /></div>
-            <strong>Life OS</strong>
+            {focusHomeVisible ? <><Layers size={30} aria-hidden /><strong>LifeOS</strong>
+              <time>{new Date().toLocaleDateString('de-DE', {weekday:'short', day:'numeric', month:'short'})}</time></> :
+              <><div className="brand__mark" aria-hidden="true"><span /></div><strong>Life OS</strong></>}
           </div>
           <div className="mobile-header__actions">
             {!focusHomeVisible && <YoLauncher onOpen={() => openUniversalCapture({ tab: 'ask' })} expanded={captureOpen && captureTab === 'ask'} />}
-            <IconButton label="Suchen oder erfassen" onClick={() => setPaletteOpen(true)}>
+            {!focusHomeVisible && <IconButton label="Suchen oder erfassen" onClick={() => setPaletteOpen(true)}>
               <Search size={18} />
-            </IconButton>
+            </IconButton>}
             <IconButton label="Theme wechseln" onClick={quickToggleTheme}>
               {resolvedTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
             </IconButton>
             <IconButton label="Einstellungen öffnen" onClick={() => setSettingsOpen(true)}>
-              <Settings size={18} />
+              {focusHomeVisible && settings.name.trim() ? <b>{settings.name.trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase()}</b> : <Settings size={18} />}
             </IconButton>
           </div>
         </header>
@@ -3366,15 +3381,23 @@ function App() {
           {focusHomeVisible && (
             <FocusHome
               key={selectedDate}
-              dateLabel={formatLongDate(selectedDate)}
+              day={today}
+              greeting={greeting()}
+              name={settings.name.trim().split(/\s+/)[0]}
+              gate={gateChoice === today + ':morning' ? 'Morning Gate' : gateChoice === today + ':evening' ? 'Abend-Gate' : ''}
+              briefingReady={!settings.morningGateEnabled || ritualSteps.every(id => settledSteps.includes(id))}
+              boards={dashboardPlus.boards}
+              onProject={id => navigateTo('project', id)}
+              onInbox={() => navigateTo('inbox')}
+              onSearch={() => setPaletteOpen(true)}
               anchors={anchors}
               anchorsDone={anchorsDone}
               yoExpanded={captureOpen && captureTab === 'ask'}
-              onOpenYo={() => openUniversalCapture({ tab: 'ask' })}
+              onOpenYo={raw => openUniversalCapture({ tab: 'ask', raw })}
               onOpenRoutine={() => setRoutineSelectorOpen(true)}
               onToggleAnchor={toggleAnchor}
               onOpenTask={(index, title) => openFocus(title, index, undefined, anchorMinutes[index])}
-              onAddTask={() => openUniversalCapture({ classifyAs: 'task' })}
+              onAddTask={() => setTaskEditor({ index: null, value: '', minutes: dayPolicy.focusMinutes })}
               onOverview={() => setFocusOverviewOpen(true)}
             />
           )}
@@ -3940,7 +3963,13 @@ function App() {
           )}
         </main>
 
-        <nav className="mobile-nav" aria-label="Mobile Navigation">
+        {focusHomeVisible && !dockOpen ?
+          <nav className="mobile-nav home-dock" aria-label="Mobile Navigation">
+            <button type="button" aria-label="Navigation öffnen" onClick={() => setDockOpen(true)}><LayoutGrid size={18} /><ChevronUp size={15} /></button>
+          </nav> :
+        <nav className="mobile-nav" aria-label="Mobile Navigation" onKeyDown={event => {
+          if (event.key === 'Escape') setDockOpen(false)
+        }}>
           {surfacesByPlacement('phone', 'primary').map(surface => {
             const Icon = SURFACE_ICONS[surface.id]
             const active = viewForSurface(surface.id) === view
@@ -3961,7 +3990,7 @@ function App() {
             <MoreHorizontal size={20} />
             <span>Mehr</span>
           </button>
-        </nav>
+        </nav>}
 
         {role === 'phone' && phoneMoreOpen && (
           <div className="modal-backdrop" onClick={() => setPhoneMoreOpen(false)}>
@@ -4094,14 +4123,8 @@ function App() {
       {routineSelectorOpen && (
         <RoutineModeSelector
           onClose={() => setRoutineSelectorOpen(false)}
-          onSelectMorning={() => {
-            setRoutineSelectorOpen(false)
-            resumeMorning()
-          }}
-          onSelectEvening={() => {
-            setRoutineSelectorOpen(false)
-            setEveningGateOpen(true)
-          }}
+          onSelectMorning={() => selectGate('morning')}
+          onSelectEvening={() => selectGate('evening')}
         />
       )}
 

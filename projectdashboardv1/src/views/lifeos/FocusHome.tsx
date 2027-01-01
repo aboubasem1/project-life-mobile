@@ -1,17 +1,33 @@
-import { ArrowUpRight, Check, ChevronDown, ChevronRight, LayoutGrid, Plus, Sunrise } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, ChevronRight, Moon, Plus, Search, SquareCheck, Sunrise } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { NumberTicker } from './NumberTicker'
+import { parseClockTime } from '../../lib/decision-engine/decisions/task'
 import { selectFocusPriorities } from '../../lib/focusPriorities'
 import { YoLauncher } from './YoLauncher'
+import { HomeBriefing, type HomeProjects } from './HomeBriefing'
 import './focus-home.css'
 
-type FocusHomeProps = {
-  dateLabel: string
+function readTimes(day: string): Record<string, string> {
+  try {
+    const stored = JSON.parse(localStorage.getItem('lifeos.home.times') || 'null')
+    if (stored?.day === day && stored.times) return stored.times
+  } catch { /* Local storage may be disabled. */ }
+  return {}
+}
+
+
+type FocusHomeProps = HomeProjects & {
+  day: string
+  name: string
+  greeting: string
+  gate: string
+  briefingReady: boolean
+  onSearch: () => void
   anchors: readonly string[]
   anchorsDone: readonly boolean[]
   yoExpanded: boolean
-  onOpenYo: () => void
+  onOpenYo: (raw: string) => void
   onOpenRoutine: () => void
   onToggleAnchor: (index: number) => void
   onOpenTask: (index: number, title: string) => void
@@ -20,9 +36,20 @@ type FocusHomeProps = {
 }
 
 export function FocusHome({
-  dateLabel, anchors, anchorsDone, yoExpanded, onOpenYo, onOpenRoutine,
+  day, name, greeting, gate, briefingReady, boards, onProject, onInbox, onSearch, anchors, anchorsDone, yoExpanded, onOpenYo, onOpenRoutine,
   onToggleAnchor, onOpenTask, onAddTask, onOverview,
 }: FocusHomeProps) {
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [times, setTimes] = useState(() => readTimes(day))
+  const [unsaved, setUnsaved] = useState(false)
+  const timeKey = (index: number) => JSON.stringify([anchors[index], anchors.slice(0, index).filter(title => title === anchors[index]).length])
+  const timeFor = (index: number) => {
+    const saved = times[timeKey(index)]
+    if (saved !== undefined) return saved
+    const clock = parseClockTime(anchors[index])
+    return !clock ? '' : clock < '12:00' ? 'am' : clock < '17:00' ? 'noon' : 'pm'
+  }
   const [historyOpen, setHistoryOpen] = useState(false)
   const items = selectFocusPriorities(anchors, anchorsDone)
   const active = items.filter(item => !item.done)
@@ -44,30 +71,40 @@ export function FocusHome({
 
   return (
     <section className="focus-home" aria-label="Heute">
-      <header className="focus-home__header">
-        <time>{dateLabel}</time>
-        <button type="button" className="focus-home__overview" onClick={onOverview}>
-          <LayoutGrid size={17} aria-hidden="true" /> Übersicht
-        </button>
-      </header>
-
       <div className="focus-home__hero">
-        <YoLauncher onOpen={onOpenYo} expanded={yoExpanded} variant="hero" />
-        <h2>Was steht an?</h2>
+        <YoLauncher onOpen={() => setSearchOpen(!searchOpen)} expanded={searchOpen || yoExpanded} variant="hero" />
+        <h2>{greeting}{name && <>, <em>{name}</em></>}.</h2>
+        {searchOpen && <form className="home-search" onSubmit={event => {
+          event.preventDefault()
+          onOpenYo(query.trim())
+          setSearchOpen(false)
+          setQuery('')
+        }}>
+          <button type="button" aria-label="LifeOS durchsuchen" onClick={onSearch}><Search size={20} /></button>
+          <input autoFocus aria-label="Frag YO" placeholder="Frag YO …" value={query} maxLength={2000}
+            onChange={event => setQuery(event.target.value)} onKeyDown={event => {
+              if (event.key === 'Escape') {
+                setSearchOpen(false)
+                event.currentTarget.closest('.focus-home__hero')?.querySelector('button')?.focus()
+              }
+            }} />
+          <button type="submit" aria-label="Im YO-Chat öffnen"><ArrowRight size={20} /></button>
+        </form>}
+        <button type="button" className="home-gate" onClick={onOpenRoutine} aria-label="Routine Mode öffnen" aria-haspopup="dialog">
+          {gate === 'Abend-Gate' ? <Moon size={21} /> : <Sunrise size={22} />}
+          {gate && <span>{gate}</span>}<ChevronDown size={14} />
+        </button>
       </div>
-
-      <button type="button" className="focus-home__routine" onClick={onOpenRoutine} aria-label="Routine Mode öffnen" aria-haspopup="dialog">
-        <span className="focus-home__routine-icon"><Sunrise size={21} strokeWidth={1.6} aria-hidden="true" /></span>
-        <span><strong>Routine Mode</strong><small>Morgen oder Abend</small></span>
-        <ChevronRight className="focus-home__routine-arrow" size={19} aria-hidden="true" />
-      </button>
 
       <section className="focus-home__priorities" aria-labelledby="focus-priorities-title">
         <div className="focus-home__priorities-head">
-          <h2 id="focus-priorities-title">Heute wichtig</h2>
+          <SquareCheck size={19} aria-hidden />
+          <h2 id="focus-priorities-title">Meine Tasks</h2>
           <span aria-hidden="true"><NumberTicker value={finished.length} /> von {items.length}</span>
           <span className="sr-only" role="status">{finished.length} von {items.length} abgeschlossen</span>
+          <button type="button" className="home-add" aria-label="Tagesaufgabe hinzufügen" onClick={onAddTask}><Plus size={19} /></button>
         </div>
+        {unsaved && <p role="status">Die Tageszeit gilt nur für diese Sitzung.</p>}
         {items.length > 0 && (
           <div className="focus-home__progress" role="progressbar" aria-label="Abgeschlossene Prioritäten"
             aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={finished.length}>
@@ -88,7 +125,7 @@ export function FocusHome({
         ) : (
           <ul ref={listRef} className="focus-home__tasks">
             {active.map((item, index) => (
-              <motion.li layout={reduceMotion ? false : 'position'} transition={{ layout: { duration: .21, ease: [.23, 1, .32, 1] } }} key={item.index} data-priority={item.index} className={index === 0 ? 'is-next' : undefined}>
+              <motion.li layout={reduceMotion ? false : 'position'} transition={{ layout: { duration: .21, ease: [.23, 1, .32, 1] } }} key={item.index} data-priority={item.index} data-time={timeFor(item.index)} className={index === 0 ? 'is-next' : undefined}>
                 <button type="button" className="focus-home__check" aria-label={`${item.title} erledigen`} onClick={event => {
                     nextFocus.current = event.detail === 0
                     onToggleAnchor(item.index)
@@ -96,8 +133,22 @@ export function FocusHome({
                   <span aria-hidden="true" />
                 </button>
                 <button type="button" className="focus-home__task-title" onClick={() => onOpenTask(item.index, item.title)}>
-                  <span>{item.title}</span><ArrowUpRight size={15} aria-hidden="true" />
+                  <span>{item.title}</span>
                 </button>
+                <select aria-label={'Tageszeit für ' + item.title} value={timeFor(item.index)}
+                  onChange={event => {
+                    const updated = {...times, [timeKey(item.index)]: event.target.value}
+                    setTimes(updated)
+                    try {
+                      localStorage.setItem('lifeos.home.times', JSON.stringify({day, times: updated}))
+                      setUnsaved(false)
+                    } catch { setUnsaved(true) }
+                  }}>
+                  <option value="">Flexibel</option>
+                  <option value="am">Morgens</option>
+                  <option value="noon">Mittags</option>
+                  <option value="pm">Abends</option>
+                </select>
               </motion.li>
             ))}
           </ul>
@@ -120,9 +171,9 @@ export function FocusHome({
             </ul>
           </div>
         )}
+        <button type="button" className="home-all" onClick={onOverview}>Alle Tasks <ChevronRight size={16} /></button>
       </section>
-
-      <blockquote className="focus-home__quote">„Ein Schritt reicht, wenn er der richtige ist.“</blockquote>
+      <HomeBriefing boards={boards} onProject={onProject} onInbox={onInbox} ready={briefingReady} next={active[0]?.title} />
     </section>
   )
 }
