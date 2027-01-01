@@ -45,7 +45,7 @@ export const removeAgent = (id: string) => call('/remove', { id })
 export const rejectProposal = (id: string) => call('/decide', { id, decision: 'rejected' })
 export const importMemories = (origin: string, items: string[]) => call('/import', { origin, items })
 
-export function proposalToKnowledge(proposal: Proposal, lifeArea: LifeAreaKey | undefined, now: string): KnowledgeItem {
+export function proposalToKnowledge(proposal: Proposal, lifeArea: LifeAreaKey | undefined, now: string, topics = ''): KnowledgeItem {
   return {
     // The same id on every device, so confirming twice never creates a second entry.
     id: `proposal-${proposal.id}`,
@@ -54,7 +54,7 @@ export function proposalToKnowledge(proposal: Proposal, lifeArea: LifeAreaKey | 
     summary: proposal.content.replace(/\s+/g, ' ').slice(0, 180),
     source: [`Vorschlag von ${proposal.agent}`, proposal.source].filter(Boolean).join(' · '),
     type: 'import',
-    topics: [],
+    topics: [...new Set(topics.split(',').map(topic => topic.trim()).filter(Boolean))],
     tags: ['agent'],
     lifeArea,
     evidenceStatus: 'unverified',
@@ -64,8 +64,8 @@ export function proposalToKnowledge(proposal: Proposal, lifeArea: LifeAreaKey | 
 }
 
 /** Saves locally first. If the answer to the server is lost, the proposal stays open and can be confirmed again. */
-export async function acceptProposal(proposal: Proposal, lifeArea: LifeAreaKey | undefined): Promise<AgentState> {
-  const item = proposalToKnowledge(proposal, lifeArea, new Date().toISOString())
+export async function acceptProposal(proposal: Proposal, lifeArea: LifeAreaKey | undefined, topics = ''): Promise<AgentState> {
+  const item = proposalToKnowledge(proposal, lifeArea, new Date().toISOString(), topics)
   const saved = patchLifeOsState(current => current.knowledge.some(entry => entry.id === item.id)
     ? current
     : { ...current, knowledge: [item, ...current.knowledge] })
