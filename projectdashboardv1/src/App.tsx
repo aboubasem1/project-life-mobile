@@ -74,6 +74,7 @@ import {
 import { useEntries } from './hooks/useEntries'
 import { SwipeableRow } from './components/SwipeableRow'
 import { ScaleShortcut } from './components/ScaleShortcut'
+import { addProposedProject } from './lib/nextSteps'
 import { WeightDailyCard } from './components/WeightDailyCard'
 import { TagLinks } from './components/TagLinks'
 import { ContextMenu, type ContextMenuItem } from './components/ContextMenu'
@@ -442,6 +443,8 @@ type DashboardPlusTask = {
   plannedMinutes?: number
   actualMinutes?: number
   lifeArea?: LifeAreaKey
+  /** Short instruction, for example from an agent. */
+  note?: string
 }
 
 type DashboardPlusSupplement = {
@@ -504,6 +507,8 @@ type DashboardPlusBoard = {
   goalId?: string
   lastActivityAt?: string
   lifeArea?: LifeAreaKey
+  /** Shows the first open task on Today. */
+  showNext?: boolean
 }
 
 type ShoppingIconKey = 'flask' | 'fish' | 'pill' | 'bag' | 'droplet'
@@ -3392,6 +3397,16 @@ function App() {
               boards={dashboardPlus.boards}
               onProject={id => navigateTo('project', id)}
               onInbox={() => navigateTo('inbox')}
+              onFinishStep={(boardId, taskId) => {
+                const set = (done: boolean) => setDashboardPlus(current => ({
+                  ...current,
+                  boards: syncBoardCounts(current.boards.map(board => board.id === boardId
+                    ? { ...board, lastActivityAt: nowIso(), tasks: board.tasks.map(task => task.id === taskId ? { ...task, done } : task) }
+                    : board)),
+                }))
+                set(true)
+                showToast('Schritt erledigt.', 'Rückgängig', () => set(false))
+              }}
               onSearch={() => setPaletteOpen(true)}
               anchors={anchors}
               anchorsDone={anchorsDone}
@@ -3580,6 +3595,10 @@ function App() {
               onArchive={lifeOs.archive}
               onDelete={lifeOs.removeCapture}
               onLink={(id, links) => lifeOs.updateCapture(id, links)}
+              onAcceptTasks={(proposal, showNext) => setDashboardPlus(current => ({
+                ...current,
+                boards: syncBoardCounts(addProposedProject<DashboardPlusTask, DashboardPlusBoard>(current.boards, proposal, showNext, nowIso())),
+              }))}
             />
           )}
           {view === 'project' && (

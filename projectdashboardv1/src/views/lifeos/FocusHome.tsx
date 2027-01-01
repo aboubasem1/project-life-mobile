@@ -5,6 +5,7 @@ import { NumberTicker } from './NumberTicker'
 import { parseClockTime } from '../../lib/decision-engine/decisions/task'
 import { selectFocusPriorities } from '../../lib/focusPriorities'
 import { YoLauncher } from './YoLauncher'
+import { nextSteps, type NextStepBoard } from '../../lib/nextSteps'
 import { HomeBriefing, type HomeProjects } from './HomeBriefing'
 import './focus-home.css'
 
@@ -17,7 +18,9 @@ function readTimes(day: string): Record<string, string> {
 }
 
 
-type FocusHomeProps = HomeProjects & {
+type FocusHomeProps = Omit<HomeProjects, 'boards'> & {
+  boards: readonly (HomeProjects['boards'][number] & NextStepBoard)[]
+  onFinishStep: (boardId: string, taskId: string) => void
   day: string
   name: string
   greeting: string
@@ -39,7 +42,7 @@ type FocusHomeProps = HomeProjects & {
 
 export function FocusHome({
   day, name, greeting, gate, briefingReady, boards, onProject, onInbox, onSearch, anchors, anchorsDone, yoExpanded, onOpenYo, onOpenRoutine,
-  onToggleAnchor, onOpenTask, onAddTask, onOverview, children,
+  onToggleAnchor, onOpenTask, onAddTask, onOverview, onFinishStep, children,
 }: FocusHomeProps) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -60,6 +63,7 @@ export function FocusHome({
   const listRef = useRef<HTMLUListElement>(null)
   const historyRef = useRef<HTMLButtonElement>(null)
   const reduceMotion = useReducedMotion()
+  const steps = nextSteps(boards)
   const nextFocus = useRef(false)
 
   useLayoutEffect(() => {
@@ -171,6 +175,23 @@ export function FocusHome({
                 </li>
               ))}
             </ul>
+          </div>
+        )}
+        {steps.length > 0 && (
+          <div className="home-steps" role="group" aria-label="Nächste Schritte aus Projekten">
+            {steps.map(({ board, task, position, total }) => (
+              <div key={task.id} className="home-step">
+                <button type="button" className="focus-home__check" aria-label={`${task.title} erledigen`} onClick={() => onFinishStep(board.id, task.id)}>
+                  <span aria-hidden="true" />
+                </button>
+                <div>
+                  <button type="button" className="home-step__project" onClick={() => onProject(board.id)}>{board.label} · Schritt {position} von {total} <ChevronRight size={13} aria-hidden /></button>
+                  {task.note
+                    ? <details key={task.id}><summary>{task.title}{task.plannedMinutes ? ` · ${task.plannedMinutes} Min.` : ''}</summary><p>{task.note}</p></details>
+                    : <p>{task.title}{task.plannedMinutes ? ` · ${task.plannedMinutes} Min.` : ''}</p>}
+                </div>
+              </div>
+            ))}
           </div>
         )}
         <button type="button" className="home-all" onClick={onOverview}>Alle Tasks <ChevronRight size={16} /></button>

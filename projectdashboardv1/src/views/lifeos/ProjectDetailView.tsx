@@ -23,7 +23,7 @@ export type ProjectBoard = {
   milestones?: Array<{ id: string; title: string; done: boolean; due?: string }>
   goalId?: string
   lifeArea?: LifeAreaKey
-  tasks: Array<{ id: string; title: string; done: boolean; plannedMinutes?: number; actualMinutes?: number; lifeArea?: LifeAreaKey }>
+  tasks: Array<{ id: string; title: string; done: boolean; plannedMinutes?: number; actualMinutes?: number; lifeArea?: LifeAreaKey; note?: string }>
 }
 
 export function ProjectDetailView({
@@ -128,6 +128,7 @@ export function ProjectDetailView({
                     {` · ${resolved.key ? resolved.key : 'Unclassified'}${resolved.source !== 'explicit' && resolved.key ? ' · geerbt' : ''}`}
                   </span>
                 </button>
+                {task.note && <details className="task-note"><summary>Anleitung</summary><p>{task.note}</p></details>}
                 {showAreas && <LifeAreaSelect
                   compact
                   value={task.lifeArea}
