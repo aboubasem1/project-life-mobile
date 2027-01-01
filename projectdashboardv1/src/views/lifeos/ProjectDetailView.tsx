@@ -221,6 +221,18 @@ export function ProjectDetailView({
       <details className="card lifeos-disclosure">
         <summary>Meilensteine · {project.milestones?.filter(item => item.done).length ?? 0}/{project.milestones?.length ?? 0}</summary>
         <div className="lifeos-disclosure__body">
+        {!project.milestones?.length && !milestoneDraft.trim() && (
+          <button type="button" className="secondary-button"
+            style={{ minHeight: 44, whiteSpace: 'normal', maxWidth: '100%' }}
+            onClick={() => onChange({
+              milestones: ['Idee', 'Validierung', 'Kundenpotenzial', 'Angebot', 'Gewonnen'].map(title => ({
+                id: crypto.randomUUID(), title, done: false,
+              })),
+            })}
+          >
+            5 Vertriebsphasen einfügen
+          </button>
+        )}
         <div className="editable-task-list">
           {(project.milestones ?? []).map(item => (
             <label key={item.id} className="lifeos-check-row">
