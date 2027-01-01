@@ -35,6 +35,9 @@ The following sources were reviewed or catalogued; they are references, not all 
 - [magicuidesign/magicui](https://github.com/magicuidesign/magicui/tree/e1d111a58d13ec15f094c734f0d8367e8e7ff9d3)
 - [DavidHDev/react-bits](https://github.com/DavidHDev/react-bits/tree/7b3b7c299dcb84a213443be19245cbdf9df617a4)
 
+### Agent tools
+- [1612elphi/delphitools-cli](https://github.com/1612elphi/delphitools-cli/tree/cf3dad90a205465d8a8a35d9defc150fb75d4936): colour checks and small image jobs, see `../delphitools/SKILL.md`. Not a runtime dependency.
+
 ### Other catalogued patterns (evaluate before installing)
 Motion Primitives, Aceternity UI, Paper Shaders, React Three Fiber + Drei, Theatre.js, Rive, Animata, Swup, Codrops, Lenis, GSAP. Keep theme tokens and existing UX foundation rather than parallel component systems.
 
