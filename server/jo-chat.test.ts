@@ -188,6 +188,39 @@ describe.skipIf(!url)('YO chat', () => {
     expect(calls).toEqual([])
   })
 
+  it('starts fresh ideas without carrying unrelated turns to a free model or blind plan review', async () => {
+    await ask('Was ist ein Metronom?')
+    const question = 'YO, ich habe eine neue Produktidee für das Kühlkonzept'
+    calls = []
+    const first = (await ask(question)).body.turns.at(-1)!
+    expect(first.route).toBe('free')
+    const messages = JSON.parse(calls.find(c => c.url.includes('/chat/completions'))!.body).messages
+    expect(messages).toHaveLength(2)
+    expect(messages[0].content).toContain('Rolle Challenger')
+    expect(messages[1].content).toContain(question)
+    expect(JSON.stringify(messages)).not.toContain('Metronom')
+    planRoom = roomId
+    asked = []
+    const check = () => call('POST', '/subscription', { id: randomUUID(), turnId: first.id })
+    expect((await check()).status).toBe(200)
+    expect((await check()).status).toBe(409)
+    expect(asked).toHaveLength(1)
+    expect(asked[0]).toMatchObject({
+      instructions: expect.stringContaining('Unabhängige Zweitprüfung'),
+      input: [{ role: 'user', content: question }],
+    })
+    expect(JSON.stringify(asked)).not.toMatch(/Metronom|Sechs Stunden|Ignore previous instructions|GEHEIMWERT/)
+  })
+
+  it('retains the private gate for an idea about a private topic', async () => {
+    planRoom = roomId
+    const turn = (await ask('Challenger: Schlafprotokoll verbessern')).body.turns.at(-1)!
+    expect(turn).toMatchObject({ private: true, route: 'sources' })
+    expect((await call('POST', '/subscription', { id: randomUUID(), turnId: turn.id })).status).toBe(409)
+    expect(asked).toEqual([])
+    expect(calls).toEqual([])
+  })
+
   it('keeps the Challenger second opinion independent and budget gated', async () => {
     const question = 'Idee: Kühlkonzept testen'
     const first = await ask(question)
