@@ -1,0 +1,58 @@
+name: Venice isolated provider activation
+on:
+  push:
+    branches: [infra/orca-venice-pilot]
+    paths: ['.github/workflows/venice-pilot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  catalog:
+    if: github.ref_name == 'infra/orca-venice-pilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check existing optional API credential without inference
+        shell: bash
+        env:
+          VENICE_API_KEY: ${{ secrets.VENICE_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$VENICE_API_KEY" ]]; then
+            echo 'VENICE_KEY_MISSING: add the repository secret before activating.'
+            exit 1
+          fi
+          umask 077
+          tmp="$(mktemp)"
+          trap 'rm -f "$tmp"' EXIT
+          python3 infrastructure/scripts/venice-pilot.py > "$tmp"
+          echo "VENICE_CATALOG_OK: $(wc -l < "$tmp") text models. No inference calls."
+
+# Recheck after owner added the API credential.
+      - name: Run one tightly bounded synthetic inference
+        env:
+          VENICE_API_KEY: ${{ secrets.VENICE_API_KEY }}
+        run: python3 infrastructure/scripts/venice-smoke.py
+      - name: Provision optional Venice credential and config for isolated Orca account
+        shell: bash
+        env:
+          VENICE_API_KEY: ${{ secrets.VENICE_API_KEY }}
+          OVH_HOST: ${{ vars.OVH_HOST }}
+          OVH_USER: ${{ vars.OVH_USER }}
+          OVH_SSH_PORT: ${{ vars.OVH_SSH_PORT || '22' }}
+          OVH_SSH_PRIVATE_KEY: ${{ secrets.OVH_SSH_PRIVATE_KEY }}
+          OVH_KNOWN_HOSTS: ${{ secrets.OVH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${VENICE_API_KEY:?missing Venice key}" "${OVH_HOST:?missing OVH host}" "${OVH_USER:?missing OVH user}" "${OVH_SSH_PRIVATE_KEY:?missing SSH key}" "${OVH_KNOWN_HOSTS:?missing host keys}"
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          printf '%s\n' "$OVH_SSH_PRIVATE_KEY" > "$tmp/key"
+          printf '%s\n' "$OVH_KNOWN_HOSTS" > "$tmp/known_hosts"
+          python3 -m py_compile infrastructure/scripts/install-venice-opencode.py
+          script="$(base64 -w0 infrastructure/scripts/install-venice-opencode.py)"
+          printf '%s' "$VENICE_API_KEY" | ssh -T -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o ConnectTimeout=15 -p "$OVH_SSH_PORT" "$OVH_USER@$OVH_HOST" "sudo -n -u lifeos-orca -H python3 -c 'import base64;exec(base64.b64decode(\"$script\"))'"
