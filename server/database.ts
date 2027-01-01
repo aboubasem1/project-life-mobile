@@ -317,6 +317,8 @@ export async function ensureDatabaseSchema(): Promise<void> {
     );
 
     ALTER TABLE lifeos_jo_turns ADD COLUMN IF NOT EXISTS inherited boolean NOT NULL DEFAULT false;
+    -- Turns from before there were several chats have none and stay together as one chat.
+    ALTER TABLE lifeos_jo_turns ADD COLUMN IF NOT EXISTS chat_id uuid;
     ALTER TABLE lifeos_jo_settings ADD COLUMN IF NOT EXISTS subscription_private boolean NOT NULL DEFAULT false;
     ALTER TABLE lifeos_jo_turns DROP CONSTRAINT IF EXISTS lifeos_jo_turns_route_check;
     ALTER TABLE lifeos_jo_turns ADD CONSTRAINT lifeos_jo_turns_route_check CHECK (route IN ('sources', 'free', 'subscription', 'paid'));
