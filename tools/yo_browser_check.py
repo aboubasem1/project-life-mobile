@@ -110,9 +110,14 @@ def check(browser, root, width, height):
     expect(composer).to_have_value("")
     assert len(asks) == 1 and asks[0]["question"] == "Hallo YO" and asks[0]["style"] == "interactive"
     expect(dialog.get_by_text("Verständnischeck")).to_be_visible()
+    dialog.get_by_role("button", name="Sicher", exact=True).click()
     dialog.get_by_role("button", name="Tempo", exact=True).click()
     expect(dialog.get_by_role("status")).to_contain_text("Richtig")
+    dialog.get_by_role("button", name="Praxisaufgabe vorbereiten").click()
+    assert "Praxisaufgabe" in composer.input_value() and len(asks) == 1
+    composer.fill("")
     dialog.get_by_role("button", name="Nochmal üben").click()
+    dialog.get_by_role("button", name="Unsicher", exact=True).click()
     expect(dialog.get_by_role("button", name="Tempo", exact=True)).to_be_enabled()
     dialog.get_by_role("button", name="Schließen").click()
     expect(dialog).not_to_be_visible()

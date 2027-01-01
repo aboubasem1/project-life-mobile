@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_JO_STYLE, isJoStyle, joAnswerText, joStyleInstruction, parseJoLearning } from './jo-style'
+import { learningFollowUp, DEFAULT_JO_STYLE, isJoStyle, joAnswerText, joStyleInstruction, parseJoLearning } from './jo-style'
 
 const quiz = { kind: 'yo-learning-v1', answer: 'BPM bedeutet Schläge pro Minute.', question: 'Was misst BPM?', options: ['Tempo', 'Lautstärke'], correctIndex: 0, explanation: 'BPM ist ein Tempomaß.' }
 
@@ -28,4 +28,11 @@ describe('YO answer style and safe learning cards', () => {
     expect(parseJoLearning('Keine JSON-Antwort')).toBeNull()
     expect(joAnswerText('Normale Antwort')).toBe('Normale Antwort')
   })
+})
+
+it('adapts the next exercise to both confidence and accuracy', () => {
+  expect(learningFollowUp(true, true)).toContain('Praxisaufgabe')
+  expect(learningFollowUp(true, false)).toContain('Beispiel')
+  expect(learningFollowUp(false, true)).toContain('Gegenbeispiel')
+  expect(learningFollowUp(false, false)).toContain('leichteren')
 })

@@ -59,3 +59,13 @@ export function joAnswerText(raw: string): string {
   return [quiz.answer, quiz.question, ...quiz.options.map((option, i) => `${i + 1}. ${option}`),
     `Lösung: ${quiz.options[quiz.correctIndex]}`, quiz.explanation].join('\n')
 }
+
+/** Only fixed prompts enter the composer. Never copy model output into a request. */
+export function learningFollowUp(correct: boolean, confident: boolean): string {
+  if (correct) return confident
+    ? 'Gib mir zum letzten Thema eine schwierigere Praxisaufgabe. Verrate die Lösung erst im Feedback.'
+    : 'Ich war unsicher. Übe denselben Gedanken mit mir an einem neuen, einfachen Beispiel.'
+  return confident
+    ? 'Ich lag trotz sicherer Antwort falsch. Zeige mir einen typischen Denkfehler zur letzten Frage mit einem Gegenbeispiel und prüfe ihn erneut.'
+    : 'Erkläre mir die Grundlage der letzten Frage in einem einfachen Schritt und prüfe sie mit einer leichteren Aufgabe.'
+}
