@@ -1,3 +1,5 @@
+import { renderCutPreview } from './cut-preview.js'
+import { profiles, type Report } from '../projectdashboardv1/src/lib/reels/cut-profiles.js'
 import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -891,7 +893,7 @@ export async function handleReelRequest(request: Request): Promise<Response> {
   }
   if (pathname.endsWith('/api/reels/register') && request.method === 'POST') return registerReel(request, roomId)
   if (pathname.endsWith('/api/reels/batch') && request.method === 'POST') return batchReels(request, roomId)
-  const match = pathname.match(/\/api\/reels\/([0-9a-f-]+)(?:\/(process|review|publish|translate|creative|recipes))?$/i)
+  const match = pathname.match(/\/api\/reels\/([0-9a-f-]+)(?:\/(process|review|publish|translate|creative|preview|recipes))?$/i)
   if (!match) return syncJson({ error: 'Not found' }, 404)
   const reelId = uuid(match[1], 'Reel-ID')
   if (!match[2] && request.method === 'GET') return syncJson({ ok: true, reel: reelJson(await findReel(roomId, reelId)) })
@@ -899,6 +901,7 @@ export async function handleReelRequest(request: Request): Promise<Response> {
   if (match[2] === 'review' && request.method === 'POST') return reviewReel(request, roomId, reelId)
   if (match[2] === 'publish' && request.method === 'POST') return publishReel(request, roomId, reelId)
   if (match[2] === 'recipes' && request.method === 'POST') return saveCreativeRecipe(request, roomId, reelId)
+  if (match[2] === 'preview' && request.method === 'POST') return previewReel(roomId, reelId, url.searchParams.get('profile'))
   if (match[2] === 'creative' && request.method === 'POST') return analyzeExistingCreativeReel(roomId, reelId)
   if (match[2] === 'translate' && request.method === 'POST') return translateReel(roomId, reelId)
   return syncJson({ error: 'Not found' }, 404)
@@ -997,4 +1000,31 @@ async function translateReel(roomId: string, reelId: string): Promise<Response> 
   })
   const refreshed = await findReel(roomId, reelId)
   return syncJson({ ok: true, reel: reelJson(refreshed), cached: false })
+}
+
+async function previewReel(roomId: string, reelId: string, id: string | null) {
+  const profile = profiles.find(p => p.id === id)
+  if (!profile) throw new SyncHttpError(400, 'Unbekanntes Schnittprofil.')
+  if (!creativeAnalysisEnabled()) throw new SyncHttpError(503, 'Creative Studio ist deaktiviert.')
+  if (creativeBackfillBusy) throw new SyncHttpError(429, 'Creative Studio ist belegt. Bitte gleich erneut versuchen.')
+  creativeBackfillBusy = true
+  let dir: string | undefined
+  try {
+    const current = await findReel(roomId, reelId)
+    const report = (current.analysis as { creativeCuts?: Report } | null)?.creativeCuts
+    const size = Number(current.size_bytes)
+    if (report?.status !== 'done' || !current.storage_key || !current.content_type?.startsWith('video/') ||
+        !(size > 0 && size <= 100 * 1024 * 1024)) {
+      throw new SyncHttpError(422, 'Analysiertes Video bis 100 MB erforderlich.')
+    }
+    dir = await mkdtemp(join(tmpdir(), 'lifeos-preview-'))
+    const input = join(dir, 'source')
+    await materializeStoredObject(current.storage_key, input)
+    const bytes = await renderCutPreview(input, join(dir, 'preview.mp4'), report, profile)
+      .catch(() => { throw new SyncHttpError(422, 'Vorschau konnte nicht gerendert werden.') })
+    return new Response(bytes, { headers: { 'Content-Type': 'video/mp4', 'Cache-Control': 'private, no-store' } })
+  } finally {
+    try { if (dir) await rm(dir, { recursive: true, force: true }) }
+    finally { creativeBackfillBusy = false }
+  }
 }

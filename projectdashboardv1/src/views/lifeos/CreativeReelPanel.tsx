@@ -1,3 +1,4 @@
+import { CutComparison } from './CutComparison'
 import { useState } from 'react'
 import { CreativeGLPreview } from './CreativeGLPreview'
 import { analyzeCreativeReel, saveCreativeRecipe, type ReelCandidate } from '../../lib/reels'
@@ -43,6 +44,7 @@ export function CreativeReelPanel({ reel, onUpdated }: { reel: ReelCandidate; on
       <div className="reel-review-detail__meta">
         <span>{report.cutsMs.length} Schnittkandidaten</span><span>{report.cutsPerMinute} pro Minute</span><span>{(report.durationMs/1000).toFixed(1)} s</span>
       </div>
+      <CutComparison key={reel.id + reel.version} id={reel.id} report={report} />
       <details><summary>Shot-Timeline ({report.shots.length})</summary>
         <div className="reel-transcript">{report.shots.map((shot,i) => <div key={shot.startMs}>{i+1}. {(shot.startMs/1000).toFixed(2)}–{(shot.endMs/1000).toFixed(2)} s</div>)}</div>
       </details>

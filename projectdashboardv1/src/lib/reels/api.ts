@@ -462,3 +462,14 @@ export async function saveCreativeRecipe(reelId:string, recipe:unknown):Promise<
  const result=await apiJson<{reel:ReelCandidate}>(`/api/reels/${encodeURIComponent(reelId)}/recipes`,{method:'POST',body:JSON.stringify(recipe)},20000,false,'creative')
  return result.reel
 }
+
+export async function fetchCutPreview(id: string, profile: string, signal: AbortSignal) {
+  const response = await fetch('/api/reels/' + encodeURIComponent(id) + '/preview?profile=' + encodeURIComponent(profile), {
+    method: 'POST', headers: await authHeaders(), signal, cache: 'no-store',
+  })
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('video/mp4')) {
+    const body = await response.json().catch(() => null)
+    throw new Error(body?.error || 'Vorschau nicht verfügbar.')
+  }
+  return response.blob()
+}
