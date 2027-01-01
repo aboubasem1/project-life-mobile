@@ -67,6 +67,8 @@ export type InboundHook = {
   habit?: string
   /** Set by the server for tags, not accepted from request bodies. */
   deepWorkHours?: number
+  /** Set by the server for tags that check several routines at once. */
+  habits?: string[]
 }
 
 type LooseEntry = Record<string, unknown> & { date: string }
@@ -217,7 +219,9 @@ function applyPatch(entry: LooseEntry, hook: InboundHook): LooseEntry {
   }
   if (hook.deepWorkHours !== null && hook.deepWorkHours !== undefined) next.deepWorkHours = hook.deepWorkHours
   if (hook.energy) next.energyLevel = hook.energy
-  if (hook.habit && HABIT_KEYS.has(hook.habit)) next[hook.habit] = true
+  for (const habit of [hook.habit, ...(hook.habits ?? [])]) {
+    if (habit && HABIT_KEYS.has(habit)) next[habit] = true
+  }
 
   if (hook.type === 'task' && hook.title?.trim()) {
     addTask(next, hook.title.trim())

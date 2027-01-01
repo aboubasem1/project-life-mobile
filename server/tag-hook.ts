@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { createRitualStepEvent, mergeDailyEvents, normalizeDailyEvents } from '../projectdashboardv1/src/lib/dailyEvents.js'
-import { makeTagToken, parseShake, tagAction } from '../projectdashboardv1/src/lib/tagLinks.js'
+import { makeTagToken, parseShake, tagAction, WORKOUT_HABITS } from '../projectdashboardv1/src/lib/tagLinks.js'
 import { addToInbox } from './avenkin.js'
 import { applyInboundHook, todayInBerlin } from './hook-core.js'
 import { writeInOrder } from './room-writes.js'
@@ -121,8 +121,10 @@ export async function handleTag(request: Request, token: string): Promise<Respon
       await applyInboundHook({ roomId, deviceToken, date, type: 'log', habit: 'proteinShake', proteinGrams, calories })
       return `Shake gezählt. Heute: ${german(proteinGrams)} g Protein, ${german(calories)} kcal`
     }
-    if (todayEntry(room, date)[action.id] === true) return `${action.label}: heute schon erledigt`
-    await applyInboundHook({ roomId, deviceToken, date, type: 'log', habit: action.id })
+    const entry = todayEntry(room, date)
+    const open = (action.id === 'workout' ? WORKOUT_HABITS : [action.id]).filter(habit => entry[habit] !== true)
+    if (!open.length) return `${action.label}: heute schon erledigt`
+    await applyInboundHook({ roomId, deviceToken, date, type: 'log', habits: open })
     return `${action.label}: erledigt`
   }))
 }
