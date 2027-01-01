@@ -1,5 +1,5 @@
 import { ArrowRight, Check, ChevronDown, ChevronRight, Moon, Plus, Search, SquareCheck, Sunrise } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { NumberTicker } from './NumberTicker'
 import { parseClockTime } from '../../lib/decision-engine/decisions/task'
@@ -33,11 +33,13 @@ type FocusHomeProps = HomeProjects & {
   onOpenTask: (index: number, title: string) => void
   onAddTask: () => void
   onOverview: () => void
+  /** Quiet extra card below the priorities. */
+  children?: ReactNode
 }
 
 export function FocusHome({
   day, name, greeting, gate, briefingReady, boards, onProject, onInbox, onSearch, anchors, anchorsDone, yoExpanded, onOpenYo, onOpenRoutine,
-  onToggleAnchor, onOpenTask, onAddTask, onOverview,
+  onToggleAnchor, onOpenTask, onAddTask, onOverview, children,
 }: FocusHomeProps) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -173,6 +175,7 @@ export function FocusHome({
         )}
         <button type="button" className="home-all" onClick={onOverview}>Alle Tasks <ChevronRight size={16} /></button>
       </section>
+      {children}
       <HomeBriefing boards={boards} onProject={onProject} onInbox={onInbox} ready={briefingReady} next={active[0]?.title} />
     </section>
   )

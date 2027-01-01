@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { DeviceSyncCredentials } from '../lib/deviceSync'
 import { copyText } from '../lib/share'
 
-/** Single copy buttons for the scale shortcut, so no whole JSON block ends up in one field. */
+/** Single copy buttons for the health shortcuts, so no whole JSON block ends up in one field. */
 export function ScaleShortcut({ credentials }: { credentials: DeviceSyncCredentials }) {
   const [copied, setCopied] = useState('')
   const [failed, setFailed] = useState(false)
@@ -50,6 +50,13 @@ export function ScaleShortcut({ credentials }: { credentials: DeviceSyncCredenti
           <li>Vier Textfelder anlegen: <code>roomId</code> und <code>deviceToken</code> mit den Werten von oben, <code>type</code> mit dem Wert <code>log</code>, <code>weightKg</code> mit der Variable „Health-Messungen“ und dort „Wert“.</li>
           <li>Optional als Automation: App Fitdays, „Wird geschlossen“, „Sofort ausführen“.</li>
         </ol>
+        <p>Für weitere Werte: Kurzbefehl duplizieren, in der Suche den Typ und im Haupttext das Feld tauschen.</p>
+        <ul>
+          <li><code>bodyFatPercent</code>: Typ Körperfettanteil, „Wert“. Geht auch als fünftes Feld im Waagen-Kurzbefehl.</li>
+          <li><code>steps</code>: Typ Schritte, „Gruppieren nach“ Tag, „Wert“.</li>
+          <li><code>sleepHours</code>: Stunden als Zahl (7,5) oder als Dauer (7:30).</li>
+        </ul>
+        <p>Die Antwort nennt, was gespeichert wurde.</p>
       </details>
     </>
   )

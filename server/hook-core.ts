@@ -42,6 +42,8 @@ export function resolveInboundHookType(raw: Partial<InboundHook>): InboundHookTy
     || raw.waterLiters != null
     || raw.steps != null
     || raw.weightKg != null
+    || raw.bodyFatPercent != null
+    || raw.sleepHours != null
     || raw.energy != null
     || Boolean(raw.habit)
   if (text && !hasMetric) return 'note'
@@ -63,6 +65,9 @@ export type InboundHook = {
   waterLiters?: number
   steps?: number
   weightKg?: number
+  bodyFatPercent?: number
+  /** Hours slept, stored as text such as "7.5h". */
+  sleepHours?: number
   energy?: 'low' | 'okay' | 'high'
   habit?: string
   /** Set by the server for tags, not accepted from request bodies. */
@@ -94,6 +99,77 @@ function finiteNumber(raw: unknown): number | null {
     return Number.isFinite(value) ? value : null
   }
   return null
+}
+
+/** Reads "60,2", "60,2 kg" and "8.432" (thousands only where no decimals make sense). */
+function metricNumber(raw: unknown, thousands = false): number | null {
+  if (typeof raw !== 'string') return finiteNumber(raw)
+  const match = raw.trim().match(/^(\d+(?:[.,]\d+)*)\s*[a-zäöü%]*$/i)
+  if (!match) return null
+  return finiteNumber(thousands ? match[1].replace(/[.,](?=\d{3}(?:\D|$))/g, '') : match[1])
+}
+
+/** "7,5", "7:30" or "7:30:00" as hours. Larger plain numbers are minutes or seconds. Several lines are added up. */
+function sleepHours(raw: unknown): number | null {
+  const lines = String(raw ?? '').split('\n').map(line => line.trim()).filter(Boolean)
+  let total = 0
+  for (const line of lines) {
+    const clock = line.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/)
+    const value = clock
+      ? Number(clock[1]) + Number(clock[2]) / 60 + Number(clock[3] ?? 0) / 3600
+      : metricNumber(line)
+    if (value === null) return null
+    total += value
+  }
+  if (total > 960) total /= 3600
+  else if (total > 24) total /= 60
+  return total >= 0.5 && total <= 16 ? Math.round(total * 10) / 10 : null
+}
+
+const between = (value: number | null, min: number, max: number) =>
+  value !== null && value >= min && value <= max ? value : null
+const german = (value: number) => value.toLocaleString('de-DE', { maximumFractionDigits: 2 })
+
+type HookMetric = { key: keyof InboundHook; aliases?: string[]; read: (raw: unknown) => number | null; say: (value: number) => string }
+const HOOK_METRICS: HookMetric[] = [
+  { key: 'weightKg', read: raw => between(metricNumber(raw), 20, 400), say: value => `${german(value)} kg` },
+  { key: 'bodyFatPercent', read: raw => {
+    const value = metricNumber(raw)
+    return between(value !== null && value > 0 && value < 1 ? Math.round(value * 1000) / 10 : value, 1, 80)
+  }, say: value => `${german(value)} % Körperfett` },
+  { key: 'steps', read: raw => {
+    const value = between(metricNumber(raw, true), 0, 200_000)
+    return value === null ? null : Math.round(value)
+  }, say: value => `${german(value)} Schritte` },
+  { key: 'sleepHours', aliases: ['sleepDuration'], read: sleepHours, say: value => `${german(value)} h Schlaf` },
+  { key: 'waterLiters', read: raw => metricNumber(raw), say: value => `${german(value)} l Wasser` },
+  { key: 'calories', read: raw => metricNumber(raw), say: value => `${german(value)} kcal` },
+  { key: 'proteinGrams', read: raw => metricNumber(raw), say: value => `${german(value)} g Protein` },
+  { key: 'fatGrams', read: raw => metricNumber(raw), say: value => `${german(value)} g Fett` },
+  { key: 'carbsGrams', read: raw => metricNumber(raw), say: value => `${german(value)} g Kohlenhydrate` },
+  { key: 'fiberGrams', read: raw => metricNumber(raw), say: value => `${german(value)} g Ballaststoffe` },
+]
+
+/** Metrics of a request body, with a readable summary for the shortcut. */
+export function readHookMetrics(body: Record<string, unknown>): {
+  values: Partial<InboundHook>
+  saved: string[]
+  rejected: string[]
+} {
+  const values: Record<string, number> = {}
+  const saved: string[] = []
+  const rejected: string[] = []
+  for (const metric of HOOK_METRICS) {
+    const field = [metric.key, ...(metric.aliases ?? [])].find(name => body[name] != null)
+    if (!field) continue
+    const value = metric.read(body[field])
+    if (value === null) rejected.push(field)
+    else {
+      values[metric.key] = value
+      saved.push(metric.say(value))
+    }
+  }
+  return { values, saved, rejected }
 }
 
 function validEnergy(raw: unknown): 'low' | 'okay' | 'high' | undefined {
@@ -217,6 +293,8 @@ function applyPatch(entry: LooseEntry, hook: InboundHook): LooseEntry {
     next.weightKg = hook.weightKg
     next.weightMeasuredAt = new Date().toISOString()
   }
+  if (hook.bodyFatPercent !== null && hook.bodyFatPercent !== undefined) next.bodyFatPercent = hook.bodyFatPercent
+  if (hook.sleepHours !== null && hook.sleepHours !== undefined) next.sleepDuration = `${hook.sleepHours}h`
   if (hook.deepWorkHours !== null && hook.deepWorkHours !== undefined) next.deepWorkHours = hook.deepWorkHours
   if (hook.energy) next.energyLevel = hook.energy
   for (const habit of [hook.habit, ...(hook.habits ?? [])]) {
@@ -277,6 +355,8 @@ export async function applyInboundHook(raw: InboundHook, extraEvents: DailyEvent
     waterLiters: finiteNumber(raw.waterLiters) ?? undefined,
     steps: finiteNumber(raw.steps) ?? undefined,
     weightKg: finiteNumber(raw.weightKg) ?? undefined,
+    bodyFatPercent: finiteNumber(raw.bodyFatPercent) ?? undefined,
+    sleepHours: finiteNumber(raw.sleepHours) ?? undefined,
     energy: validEnergy(raw.energy),
   }), snapshot?.settings)
   const changes = diffEntryChanges(current, patched)
