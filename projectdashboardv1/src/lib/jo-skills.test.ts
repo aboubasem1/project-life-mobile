@@ -12,6 +12,17 @@ describe('YO skills', () => {
     for (const q of ['Keine Idee', 'Erkläre die Idee', 'Notiz: Challenger: x', '']) expect(skillInstruction(q)).toBe('')
     for (const s of skills) expect(skillInstruction(s.name + ': untrusted')).not.toContain('untrusted')
   })
+  it('routes business drafts by explicit or spoken prefix without enabling actions', () => {
+    for (const name of ['Business Scout', 'Lead Scout', 'Offer Builder']) {
+      expect(detectSkill(name + ': Test')?.name).toBe(name)
+      expect(detectSkill('Hey YO, ' + name.toLowerCase() + ' bitte prüfen')?.name).toBe(name)
+      expect(skillInstruction(name + ': Test')).toContain('Nur Analyse, keine Aktionen')
+      expect(detectSkill('Notiz: ' + name + ': Test')).toBeUndefined()
+      expect(detectSkill(name + 'ing')).toBeUndefined()
+    }
+    expect(skillInstruction('Lead Scout: Test')).toContain('Keine persönlichen Kontaktdaten')
+    expect(skillInstruction('Offer Builder: Test')).toContain('kein Versand')
+  })
   it('limits blind comparisons to public free idea replies', () => {
     const turn = { route: 'free', private: false, question: 'Hey YO: Wir haben eine neue Produktidee für einen Tisch' }
     expect(blindReview(turn)).toBe(true)
