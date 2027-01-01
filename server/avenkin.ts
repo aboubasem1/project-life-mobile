@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { accessLifetime, makeAvenkinToken } from '../projectdashboardv1/src/lib/avenkin.js'
 import { getRoom, saveRoom } from './sync-store.js'
 import { applyInboundHook } from './hook-core.js'
+import { writeInOrder } from './room-writes.js'
 import { createCapture } from '../projectdashboardv1/src/lib/lifeos/domain.js'
 import { normalizeLifeOsState } from '../projectdashboardv1/src/lib/lifeos/store.js'
 import { agentTools, agentToolsFor, callAgentTool } from './avenkin-agent.js'
@@ -54,24 +55,6 @@ async function authenticate(header: string) {
 
 function object(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
-}
-
-// Serialize glasses writes per room and coalesce immediate transport retries.
-const pending = new Map<string, Promise<string>>()
-const recent = new Map<string, { at: number, message: string }>()
-async function write(roomId: string, key: string | null, action: () => Promise<string>) {
-  const previous = pending.get(roomId)
-  const next = (async () => {
-    await previous?.catch(() => undefined)
-    const cached = key && recent.get(key)
-    if (cached && Date.now() - cached.at < 15000) return cached.message
-    const message = await action()
-    if (recent.size >= 256) recent.delete(recent.keys().next().value!)
-    if (key) recent.set(key, { at: Date.now(), message })
-    return message
-  })()
-  pending.set(roomId, next)
-  try { return await next } finally { if (pending.get(roomId) === next) pending.delete(roomId) }
 }
 
 async function addToInbox(roomId: string, text: string) {
@@ -138,7 +121,7 @@ export async function handleAvenkin(request: Request): Promise<Response> {
     if (tool.name === gateTool.name) {
       if (!auth.gates || (args.gate !== 'morning' && args.gate !== 'evening')) return error(-32602, 'Invalid gate')
       const roomId = room.roomId
-      return reply(await write(roomId, null, async () => {
+      return reply(await writeInOrder(roomId, null, async () => {
         const current = await getRoom(roomId)
         if (!current?.snapshot || !current.deviceTokens.includes(deviceToken)) return 'Bitte zuerst LifeOS synchronisieren.'
         const result = gateConversation(current.snapshot, date, args)
@@ -169,7 +152,7 @@ export async function handleAvenkin(request: Request): Promise<Response> {
     const roomId = room.roomId
     const payload = note ? { type: 'note' as const, text: value.trim() } : { type: 'task' as const, title: value.trim() }
     const key = createHash('sha256').update(JSON.stringify([roomId, date, inbox, payload])).digest('hex')
-    return reply(await write(roomId, key, async () => {
+    return reply(await writeInOrder(roomId, key, async () => {
       if (inbox) {
         await addToInbox(roomId, value.trim())
         return 'Im Eingang gespeichert'

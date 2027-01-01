@@ -1,4 +1,5 @@
 import { handleAvenkin } from './avenkin.js'
+import { handleTag } from './tag-hook.js'
 import { applyHealthIngest } from './health-ingest-core.js'
 import { applyInboundHook, resolveInboundHookType, type InboundHook } from './hook-core.js'
 import { buildHealthStatus } from './health-status.js'
@@ -45,6 +46,7 @@ export async function handleSyncRequest(request: Request): Promise<Response> {
     if (pathname === '/api/agents' || pathname.startsWith('/api/agents/')) return await handleAgentAccess(request)
 
     if (pathname === '/api/integrations/avenkin/mcp') return await handleAvenkin(request)
+    if (pathname.startsWith('/api/tags/')) return await handleTag(request, pathname.slice('/api/tags/'.length))
 
     if (pathname === '/api/jo' || pathname.startsWith('/api/jo/')) return await handleJoChatRequest(request)
 
