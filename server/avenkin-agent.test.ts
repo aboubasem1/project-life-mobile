@@ -139,3 +139,30 @@ it('releases a refused job and clears up an unclear one without sending twice', 
   runs = [{ id: 9, display_title: 'AI change ' + jobs[0].issue_id, status: 'in_progress', conclusion: null }]
   assert.equal((await latest()).status, 'in_progress')
 })
+
+it('keeps idea reviews off GitHub and assigns only confirmed analysis to Hermes', async () => {
+  const brief = 'Hey YO. Ich hab da ’ne Produkt-Idee'
+  for (const spoken of [brief, "Ich hab da 'ne Idee", 'Bitte prüfe folgende Geschäftsidee',
+    'Kannst du bitte meine Idee bewerten?', 'Challenger: Prüfe diese Produktidee']) {
+    assert.ok('error' in await submit(spoken))
+  }
+  assert.equal(posts, 0)
+  assert.equal(jobs.length, 0)
+  vi.stubEnv('AVENKIN_HERMES_AGENT_ID', 'reviewer')
+  const issued: {description:string; assigneeAgentId:string}[] = []
+  vi.stubGlobal('fetch', async (url:string, init: RequestInit) => {
+    if (url.endsWith('/agents')) return Response.json([{id:'reviewer', status:'idle'}])
+    if (!url.endsWith('/issues')) throw Error('unexpected network call')
+    issued.push(JSON.parse(String(init.body)))
+    return Response.json({id:'job-1'})
+  })
+  const review = (confirmed:boolean) => callAgentTool(room, 'lifeos_agent_submit', {target:'hermes', brief, confirmed})
+  assert.ok('error' in await review(false))
+  assert.equal(issued.length, 0)
+  await review(true)
+  assert.equal(issued.length, 1)
+  assert.equal(issued[0].assigneeAgentId, 'reviewer')
+  assert.match(issued[0].description, /Rolle Challenger/)
+  assert.match(issued[0].description, /Do not merge/)
+  assert.equal(posts, 0)
+})
