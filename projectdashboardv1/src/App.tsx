@@ -1,3 +1,4 @@
+import type { IdeaReview } from './lib/ideaReview'
 import { MarketRadar } from './views/MarketRadar'
 import {
   useEffect,
@@ -494,6 +495,7 @@ type DashboardPlusBoard = {
   targetDate?: string
   nextAction?: string
   nextActionTaskId?: string
+  ideaReview?: IdeaReview
   milestones?: ProjectMilestone[]
   goalId?: string
   lastActivityAt?: string
@@ -3579,6 +3581,7 @@ function App() {
                       targetDate: patch.targetDate ?? board.targetDate,
                       nextAction: patch.nextAction ?? board.nextAction,
                       nextActionTaskId: patch.nextActionTaskId ?? board.nextActionTaskId,
+                      ideaReview: patch.ideaReview ?? board.ideaReview,
                       milestones: patch.milestones ?? board.milestones,
                       goalId: patch.goalId ?? board.goalId,
                       lifeArea: 'lifeArea' in patch ? patch.lifeArea : board.lifeArea,

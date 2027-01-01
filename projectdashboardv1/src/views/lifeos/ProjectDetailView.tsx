@@ -1,3 +1,5 @@
+import { IdeaReviewPanel } from './IdeaReviewPanel'
+import type { IdeaReview } from '../../lib/ideaReview'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, Plus } from 'lucide-react'
@@ -17,6 +19,7 @@ export type ProjectBoard = {
   targetDate?: string
   nextAction?: string
   nextActionTaskId?: string
+  ideaReview?: IdeaReview
   milestones?: Array<{ id: string; title: string; done: boolean; due?: string }>
   goalId?: string
   lifeArea?: LifeAreaKey
@@ -251,6 +254,7 @@ export function ProjectDetailView({
         </div>
       </details>
 
+      <IdeaReviewPanel key={project.id} value={project.ideaReview} onChange={ideaReview => onChange({ ideaReview })} />
       <LifeOsDisclosure title="Verknüpftes Wissen, Entscheidungen & Aktivität">
         {notes.length > 0 && <ul className="lifeos-plain-list">{notes.map(note => <li key={note}>{note}</li>)}</ul>}
         {knowledge.length === 0 && decisions.length === 0 && activities.length === 0 && notes.length === 0 && (

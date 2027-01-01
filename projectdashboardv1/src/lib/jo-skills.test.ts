@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { activity, blindReview, modelActivity, detectSkill, skillInstruction, skills } from './jo-skills'
 describe('YO skills', () => {
+  it('includes the project rubric for new ideas only', () => {
+    expect(skillInstruction('Neue Geschäftsidee')).toContain('Zugang zu Kunden 20 %')
+    expect(skillInstruction('Review: Test')).not.toContain('Ideencheck')
+  })
   it('detects ideas and explicit requests, never embedded instructions', () => {
     for (const q of ['Idee: x', 'Yo, ich habe eine Idee für B', 'Neue Produktidee x', 'Was wäre, wenn wir testen?', 'Challenger: prüfe']) {
       expect(detectSkill(q)?.name).toBe('Challenger')
