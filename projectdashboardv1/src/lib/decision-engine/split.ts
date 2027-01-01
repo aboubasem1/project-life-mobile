@@ -20,7 +20,8 @@ const CONSUME = /\b(getrunken|getrunken|gegessen|genommen)\b/i
 const ACTION_VERB = /\b(getrunken|gegessen|bestellen|kaufen|anrufen|erledigen|fertig\s+machen|abschlie[sß]en|programmieren|öffnen|zu\s+ende)\b/i
 
 const BOUNDARY = /\s+(?:und\s+dann|und|and|sowie|plus|,)\s+/i
-const SENTENCE = /(?<=[.!?])\s+(?=[A-ZÄÖÜ])/
+// A dot after a digit belongs to a date such as "12.3." and ends no sentence.
+const SENTENCE = /(?<=[.!?])(?<!\d\.)\s+(?=[A-ZÄÖÜ])/
 
 export function scoreDomainSignals(text: string): DomainSignal {
   const value = normalizeText(text)
