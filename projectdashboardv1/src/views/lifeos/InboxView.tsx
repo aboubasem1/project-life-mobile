@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Archive, Trash2 } from 'lucide-react'
 import {
+  areaLabel,
   CAPTURE_TARGET_LABELS,
   type Capture,
   type CaptureTargetType,
@@ -78,13 +79,14 @@ export function InboxView({
       {items.length === 0 ? (
         <section className="card">
           <LifeOsEmpty
-            title="Eingang ist leer"
-            text="Erst erfassen, später sortieren. Cmd/Ctrl+K oder Erfassen."
+            title="Keine offenen Notizen oder Dateien"
+            text="Mit „Erfassen“ kannst du etwas für später festhalten."
           />
         </section>
       ) : (
         <div className="lifeos-split">
           <section className="card lifeos-list-card">
+            <span className="eyebrow">Eigene Einträge · {items.length}</span>
             {items.map(item => (
               <button
                 key={item.id}
@@ -97,7 +99,7 @@ export function InboxView({
                 }}
               >
                 <strong>{item.title}</strong>
-                <span>{CAPTURE_TARGET_LABELS[item.targetType]}{item.lifeArea ? ` · ${item.lifeArea}` : ' · Unclassified'} · {new Date(item.createdAt).toLocaleString('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                <span>{CAPTURE_TARGET_LABELS[item.targetType]}{item.lifeArea ? ` · ${areaLabel(item.lifeArea)}` : ' · Ohne Bereich'} · {new Date(item.createdAt).toLocaleString('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
               </button>
             ))}
           </section>
@@ -178,7 +180,7 @@ export function InboxView({
               </LifeOsDisclosure>
               <div className="lifeos-actions">
                 <button type="button" className="primary-button" onClick={() => onConvert(selected.id)} disabled={selected.targetType === 'inbox'}>
-                  Umwandeln
+                  {selected.targetType === 'inbox' ? 'Zuerst Typ wählen' : 'Als ' + CAPTURE_TARGET_LABELS[selected.targetType] + ' speichern'}
                 </button>
                 <button type="button" className="secondary-button" onClick={() => onArchive(selected.id)}>
                   <Archive size={15} /> Archiv
