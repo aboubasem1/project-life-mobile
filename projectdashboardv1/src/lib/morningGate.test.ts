@@ -158,17 +158,26 @@ describe('imported weight in Morning Gate', () => {
 })
 
 describe('morning gate 2 sequence', () => {
-  it('starts untouched configs with mood, then weight, and keeps later rituals available but hidden', () => {
+  it('starts untouched configs with essentials, then mood and weight, and keeps later rituals available but hidden', () => {
     const config = normalizeMorningRitualConfig(undefined)
     expect(ritualSequence(config).slice(0, 5)).toEqual([
+      'medsShake',
       'headRecovery',
       'weight',
       'gratitude',
       'commitment',
-      'medsShake',
     ])
     expect(config.hiddenSteps).toContain('prayer')
     expect(config.hiddenSteps).not.toContain('weight')
+  })
+
+  it('migrates the previous default order without changing hidden steps', () => {
+    const config = normalizeMorningRitualConfig({
+      stepOrder: ['headRecovery', 'weight', 'gratitude', 'commitment', 'medsShake', 'coldShower', 'winnerPose', 'prayer', 'energy', 'todos', 'workout', 'postShower', 'selfcare', 'letsGo'],
+      hiddenSteps: ['weight'],
+    })
+    expect(ritualSequence(config).slice(0, 3)).toEqual(['medsShake', 'headRecovery', 'gratitude'])
+    expect(config.hiddenSteps).toContain('weight')
   })
 
   it('keeps a custom order and only inserts commitment after gratitude', () => {
