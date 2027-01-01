@@ -1,0 +1,12 @@
+.mg-v2-status{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:.81rem;opacity:.82;font-variant-numeric:tabular-nums;padding:7px 2px 12px}
+.morning-gate .mg-v2-card{border-radius:28px;animation:mg-v2-enter 210ms cubic-bezier(.23,1,.32,1) both}
+.morning-gate .mg-progress span{transition:width 210ms ease-out}
+.morning-gate .mg-choice,.morning-gate .morning-gate__cta{min-height:44px;transition:transform 140ms ease-out}
+.morning-gate .mg-choice:active,.morning-gate .morning-gate__cta:active{transform:scale(.98)}
+.mg-briefing{display:grid;gap:12px;text-align:left;width:100%;min-width:0}
+.mg-briefing section{border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 14%,transparent);border-radius:16px;padding:14px;overflow-wrap:anywhere}
+.mg-briefing h3{margin:0 0 8px;font-size:1rem}
+.mg-briefing ul,.mg-briefing ol{margin:5px 0;padding-left:20px;line-height:1.55}
+.mg-briefing p{margin:6px 0}
+@keyframes mg-v2-enter{from{opacity:.55;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.morning-gate .mg-v2-card{animation:none}.morning-gate .mg-progress span,.morning-gate .mg-choice,.morning-gate .morning-gate__cta{transition:none}}
