@@ -26,7 +26,6 @@ spec.loader.exec_module(paperclip)
 need, api, rows = paperclip.need, paperclip.api, paperclip.rows
 paperclip.STATE = paperclip.ROOT / "analysis-connect.json"
 
-REELS = "Hermes · LifeOS Reels"
 LIVE, OWN = "/paperclip/.hermes", "/paperclip/.hermes-analysis"
 ACCESS = "Hermes Analyse"  # name in LifeOS under Integrationen, the owner can disconnect it there
 TITLE = "Hermes-Testlauf: Lesezugriff"
@@ -92,11 +91,19 @@ def install(key):
     print("SETTINGS=installed", flush=True)
 
 
-def lifeos_url(reels):
-    value = (reels.get("adapterConfig") or {}).get("env", {}).get("LIFEOS_MCP_URL")
-    value = value.get("value") if isinstance(value, dict) else value
-    need(isinstance(value, str) and re.fullmatch(r"https://[A-Za-z0-9.-]+/api/mcp", value), "the LifeOS address of the reels agent is unreadable")
-    return value
+def lifeos_url():
+    """The public address that the LifeOS web server runs with."""
+    web = paperclip.run("docker", "ps", "-q", "--filter", "label=com.docker.compose.project=lifeos",
+                        "--filter", "label=com.docker.compose.service=web")
+    need(web and "\n" not in web, "LifeOS web server not found")
+    host = paperclip.run("docker", "exec", web, "printenv", "LIFEOS_SITE_ADDRESS")
+    need(re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", host), "LifeOS has no public address")
+    return f"https://{host}/api/mcp"
+
+
+def offered_tools(url, key=""):
+    return subprocess.run(["docker", "exec", "-i", "-u", "node", paperclip.APP, "node", "-e", RIGHTS_JS, url],
+                          input=key, text=True, capture_output=True, timeout=40).stdout.strip()
 
 
 def create(company, agent_spec, known):
@@ -136,7 +143,12 @@ def trial(company, agent):
 
 
 def request():
+    # Everything that can fail without the approval fails here, before the owner is asked.
     paperclip.owner_room()
+    own_config(box('cat "$1/config.yaml"', LIVE))
+    state = offered_tools(lifeos_url())
+    print("LIFEOS_FROM_PAPERCLIP=" + state, flush=True)
+    need(state == "http_401", "LifeOS does not answer Paperclip as expected")
     paperclip.ask("Hermes Analyse: Lese-Agent anlegen, Lesezugang zu nicht privaten LifeOS-Einträgen erstellen, einen Testlauf starten", "LifeOS Analyse")
 
 
@@ -152,13 +164,11 @@ def finish():
         company = companies[0]["id"]
         agent_spec = json.loads((HERE / "analysis-agent.json").read_text())
         agents = rows(api("GET", f"/companies/{company}/agents"), "agents")
-        reels = [a for a in agents if a["name"] == REELS]
         known = [a for a in agents if a["name"] == agent_spec["name"] and a["status"] != "terminated"]
-        need(len(reels) == 1 and len(known) < 2, "agents not unique")
-        url = lifeos_url(api("GET", "/agents/" + reels[0]["id"]))
+        need(len(known) < 2, "agents not unique")
+        url = lifeos_url()
         key, access = create_access(room)
-        tools = subprocess.run(["docker", "exec", "-i", "-u", "node", paperclip.APP, "node", "-e", RIGHTS_JS, url],
-                               input=key, text=True, capture_output=True, timeout=40).stdout.strip()
+        tools = offered_tools(url, key)
         need(tools == "memory_read,memory_search", "LifeOS does not offer exactly the two reading tools")
         agent_spec["adapterConfig"]["env"]["LIFEOS_READ_URL"] = url
         installed = True

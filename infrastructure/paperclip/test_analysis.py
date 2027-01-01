@@ -92,6 +92,25 @@ class ConnectTests(unittest.TestCase):
         self.assertNotIn(key, " ".join(sent))
         self.assertIn(f"'{access}', 'room-1', 'Hermes Analyse', false, false", sent[1])
 
+    def test_address(self):
+        for host, allowed in (("life.example.org", True), (":80", False), ("a b.org", False)):
+            with patch.object(self.connect.paperclip, "run", side_effect=["web", host]):
+                if allowed:
+                    self.assertEqual(self.connect.lifeos_url(), "https://life.example.org/api/mcp")
+                else:
+                    self.assertRaises(SystemExit, self.connect.lifeos_url)
+
+    def test_owner_is_not_asked_when_lifeos_is_unreachable(self):
+        c = self.connect
+        for state, asked in (("http_401", 1), ("unreachable", 0)):
+            with patch.object(c.paperclip, "owner_room"), patch.object(c, "box", return_value="model:\n  max_tokens: 1200\n"), \
+                 patch.object(c, "lifeos_url"), patch.object(c, "offered_tools", return_value=state), patch.object(c.paperclip, "ask") as ask:
+                try:
+                    c.request()
+                except SystemExit:
+                    pass
+                self.assertEqual(ask.call_count, asked)
+
     def test_config(self):
         live = "model:\n  default: m\n  max_tokens: 1200\nfallback_providers:\n  - provider: opencode-go\n"
         own = self.connect.own_config(live)
@@ -103,8 +122,7 @@ class ConnectTests(unittest.TestCase):
     def finish(self, trial_answer, existing=False):
         """Whole second half against a pretended Paperclip."""
         calls, boxes = [], []
-        reels = {"id": "r", "name": self.connect.REELS, "status": "idle",
-                 "adapterConfig": {"env": {"LIFEOS_MCP_URL": {"type": "plain", "value": "https://example.org/api/mcp"}}}}
+        reels = {"id": "r", "name": "Hermes · LifeOS Reels", "status": "idle"}
         own = {"id": "n", "name": "Hermes · Analyse", "status": "paused"}
 
         def api(method, path, body=None):
@@ -124,11 +142,10 @@ class ConnectTests(unittest.TestCase):
             boxes.append((script, args, stdin))
             return "model:\n  max_tokens: 1200\n" if "config.yaml" in script else ""
         c = self.connect
-        answer = type("R", (), {"stdout": "memory_read,memory_search\n"})
         with patch.object(c, "api", api), patch.object(c.paperclip, "api", api), patch.object(c, "box", box), \
              patch.object(c.paperclip, "owner_room", return_value="room"), patch.object(c, "create_access", return_value=("lm_x", "access-1")), \
              patch.object(c, "lifeos_sql", self.sql), \
-             patch.object(c.paperclip, "wait_for_approval"), patch.object(c.subprocess, "run", return_value=answer), patch.object(c.time, "sleep"):
+             patch.object(c.paperclip, "wait_for_approval"), patch.object(c, "lifeos_url", return_value="https://example.org/api/mcp"), patch.object(c, "offered_tools", return_value="memory_read,memory_search"), patch.object(c.time, "sleep"):
             try:
                 c.finish()
                 stopped = False
