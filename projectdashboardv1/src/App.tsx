@@ -241,6 +241,8 @@ import {
 } from './lib/decision-engine'
 import { CaptureSheet } from './views/lifeos/CaptureSheet'
 import { YoLauncher } from './views/lifeos/YoLauncher'
+import { HomePrivacy } from './views/lifeos/HomePrivacy'
+import { AreaDock } from './views/lifeos/AreaDock'
 import { FocusHome } from './views/lifeos/FocusHome'
 import { StudiosView } from './views/lifeos/StudiosView'
 import { saveJoStyle } from './lib/jo-chat'
@@ -1650,11 +1652,11 @@ function App() {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [recentSearches, setRecentSearches] = useState<string[]>([])
   const [searchTask, setSearchTask] = useState<{ id: string } | null>(null)
-  const [dockOpen, setDockOpen] = useState(false)
   const [phoneMoreOpen, setPhoneMoreOpen] = useState(false)
   const [studiosSection, setStudiosSection] = useState<StudiosSection | undefined>(() => studiosSectionFromHash())
   const [captureOpen, setCaptureOpen] = useState(false)
   const [capturePreset, setCapturePreset] = useState('')
+  const [homeAction, setHomeAction] = useState('')
   const [captureTab, setCaptureTab] = useState<'capture' | 'ask'>('capture')
   const [captureClassifyAs, setCaptureClassifyAs] = useState<CaptureTargetType | undefined>(undefined)
   const [captureMode, setCaptureMode] = useState<'default' | 'shopping' | 'stock' | 'med-log' | 'goal' | 'finance' | 'list'>('default')
@@ -2647,7 +2649,6 @@ function App() {
   }
 
   const openSurface = (surface: DeviceSurface) => {
-    setDockOpen(false)
     setPhoneMoreOpen(false)
     if (surface === 'settings') {
       setSettingsOpen(true)
@@ -2661,12 +2662,27 @@ function App() {
     if (next) navigateTo(next)
   }
 
+  const openHomeArea = (to: number | string) => {
+    switch (to) {
+      case 0: window.scrollTo({ top: 0 }); return
+      case 1: window.location.hash = '/studios/agenten'; return
+      case 2: navigateTo('knowledge'); return
+      case 3: case '/heute': setFocusOverviewOpen(true); return
+      case 4: window.location.hash = '/studios/lernen'; return
+      case 5: openUniversalCapture({ tab: 'ask' }); return
+      case 'werkstatt=': setWorkshopOpen(true); return
+      default: if (typeof to === 'string') window.location.hash = to
+    }
+  }
+
   const openUniversalCapture = (options?: {
+    homeAction?: string
     raw?: string
     classifyAs?: CaptureTargetType
     mode?: typeof captureMode
     tab?: 'capture' | 'ask'
   }) => {
+    setHomeAction(options?.homeAction ?? '')
     setCapturePreset(options?.raw ?? '')
     setCaptureTab(options?.tab ?? 'capture')
     setCaptureClassifyAs(options?.classifyAs)
@@ -3349,9 +3365,11 @@ function App() {
             {!focusHomeVisible && <IconButton label="Suchen oder erfassen" onClick={() => setPaletteOpen(true)}>
               <Search size={18} />
             </IconButton>}
-            <IconButton label="Theme wechseln" onClick={quickToggleTheme}>
-              {resolvedTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-            </IconButton>
+            {focusHomeVisible ? <HomePrivacy theme={quickToggleTheme} notes={() => openPrivateNotes()}
+              chat={external => openUniversalCapture({ tab: 'ask', homeAction: external ? 'external' : '' })} /> :
+              <IconButton label="Theme wechseln" onClick={quickToggleTheme}>
+                {resolvedTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+              </IconButton>}
             <IconButton label="Einstellungen öffnen" onClick={() => setSettingsOpen(true)}>
               {focusHomeVisible && settings.name.trim() ? <b>{settings.name.trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase()}</b> : <Settings size={18} />}
             </IconButton>
@@ -3411,7 +3429,13 @@ function App() {
               anchors={anchors}
               anchorsDone={anchorsDone}
               yoExpanded={captureOpen && captureTab === 'ask'}
-              onOpenYo={raw => openUniversalCapture({ tab: 'ask', raw })}
+              onOpenYo={raw => openUniversalCapture({ tab: 'ask', raw, homeAction: raw ? 'send' : '' })}
+              onArea={openHomeArea}
+              onCreate={(kind, raw) => {
+                if (kind === 'Task') setTaskEditor({ index: null, value: raw, minutes: dayPolicy.focusMinutes })
+                else openUniversalCapture({ raw: kind === 'Upload' ? '' : raw, homeAction: kind,
+                  classifyAs: kind === 'Notiz' ? 'note' : kind === 'Link' ? 'reference' : 'knowledge' })
+              }}
               onOpenRoutine={() => setRoutineSelectorOpen(true)}
               onToggleAnchor={toggleAnchor}
               onOpenTask={(index, title) => openFocus(title, index, undefined, anchorMinutes[index])}
@@ -3987,13 +4011,8 @@ function App() {
           )}
         </main>
 
-        {focusHomeVisible && !dockOpen ?
-          <nav className="mobile-nav home-dock" aria-label="Mobile Navigation">
-            <button type="button" aria-label="Navigation öffnen" onClick={() => setDockOpen(true)}><LayoutGrid size={18} /><ChevronUp size={15} /></button>
-          </nav> :
-        <nav className="mobile-nav" aria-label="Mobile Navigation" onKeyDown={event => {
-          if (event.key === 'Escape') setDockOpen(false)
-        }}>
+        {focusHomeVisible ? <AreaDock go={openHomeArea} /> :
+        <nav className="mobile-nav" aria-label="Mobile Navigation">
           {surfacesByPlacement('phone', 'primary').map(surface => {
             const Icon = SURFACE_ICONS[surface.id]
             const active = viewForSurface(surface.id) === view
@@ -4154,6 +4173,7 @@ function App() {
 
       {captureOpen && (
         <CaptureSheet
+          homeAction={homeAction}
           initialRaw={capturePreset}
           initialTab={captureTab}
           initialClassifyAs={captureClassifyAs}

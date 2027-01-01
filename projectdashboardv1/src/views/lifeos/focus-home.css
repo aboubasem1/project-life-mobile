@@ -1,3 +1,4 @@
+@import './yo-portal.css';
 /* Focus Home: existing theme tokens are the shared design contract. */
 .focus-home {
   width: min(100%, 560px);
@@ -14,28 +15,6 @@
 }
 .focus-home__priorities-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .focus-home__priorities-head > span { color:var(--text-soft); font-size:.82rem; font-variant-numeric:tabular-nums; }
-.focus-home__hero { display:flex; flex-direction:column; align-items:center; gap:13px; padding:9px 0 7px; }
-.focus-home__hero h2 { font-size:clamp(1.3rem, 3.6vw, 1.65rem); font-weight:550; margin:0; letter-spacing:-.04em; }
-.yo-launcher.yo-launcher--hero {
-  width:94px; height:94px; min-width:94px; min-height:94px; border-radius:50%;
-  position:relative; isolation:isolate; display:grid; place-items:center;
-  border:1px solid color-mix(in srgb, var(--accent-strong) 35%, transparent);
-  background:radial-gradient(ellipse at 29% 21%, color-mix(in srgb, var(--accent) 45%, white) 0%, var(--accent) 42%, var(--accent-strong) 100%);
-  color:#18272c; box-shadow:inset 0 0 0 5px color-mix(in srgb, white 18%, transparent), 0 9px 35px color-mix(in srgb, var(--accent-strong) 23%, transparent);
-  transition:box-shadow 180ms ease; overflow:hidden; touch-action:manipulation;
-}
-.yo-launcher--hero .yo-launcher__mark { font-size:2rem; font-weight:650; letter-spacing:-.13em; line-height:1; padding-right:.12em; }
-.yo-launcher.yo-launcher--hero:hover { box-shadow:0 12px 40px color-mix(in srgb, var(--accent-strong) 33%, transparent); }
-/* React Bits SpotlightCard, adapted for the YO action. No idle animation. */
-.yo-launcher--hero::before {
-  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; opacity:0;
-  background:radial-gradient(circle at var(--mouse-x,50%) var(--mouse-y,50%), rgba(255,255,255,.55), transparent 70%);
-  transition:opacity 180ms ease;
-}
-.yo-launcher--hero:focus-visible::before { opacity:.45; }
-@media (hover:hover) and (pointer:fine) { .yo-launcher--hero:hover::before { opacity:.6; } }
-.yo-launcher--hero .yo-launcher__mark { position:relative; }
-@media (prefers-reduced-motion:reduce) { .yo-launcher--hero::before { display:none; } }
 .focus-home__priorities { display:grid; gap:10px; min-width:0; }
 .focus-home__priorities h2 { margin:0; font-size:1.24rem; font-weight:600; letter-spacing:-.035em; }
 .focus-home__progress { display:flex; gap:5px; margin:3px 0 5px; }
@@ -86,39 +65,16 @@
   gap:16px;
   padding:12px 0 42px;
 }
-.focus-home__hero {
-  padding:14px 0 4px;
-  background:radial-gradient(ellipse at 38% 37%,#88baff36,transparent 47%),radial-gradient(ellipse at 65% 41%,#edbb8f33,transparent 46%);
-  gap:16px;
-}
-.focus-home .yo-launcher.yo-launcher--hero {
-  cursor:pointer; padding:0;
-  width:106px; height:106px; color:white;
-  background:radial-gradient(ellipse at 42% 2%,#eee9e2aa,transparent 32%),
-    radial-gradient(circle at 54% 44%,#444954 20%,#555f72 53%,#858d98 60%,#535e71 66%,#b1cce3 71%);
-  box-shadow:inset 2px 3px 6px #fff9,inset -4px -7px 12px #accff280,0 12px 22px #41475f40;
-  border:1px solid #fff9;
-}
-.focus-home .yo-launcher__mark { font-size:30px; letter-spacing:-.07em; font-weight:550; padding:0 2px 0 0; }
-.focus-home .yo-launcher--hero::after {
-  content:""; position:absolute; bottom:24px; width:6px; height:6px;
-  border:solid #d2e6fa; border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
-}
-.focus-home .yo-launcher--hero[aria-expanded=true]::after { transform:rotate(225deg); }
-.focus-home__hero h2 { font-size:clamp(25px,7.6vw,32px); font-weight:650; letter-spacing:-.055em; text-align:center; overflow-wrap:anywhere; max-width:100%; }
-.focus-home__hero em { color:var(--ink); font-style:normal; }
-.home-gate,.home-add,.home-all,.home-brief button,.home-search button,.home-dock button {
+.home-gate,.home-add,.home-all,.home-brief button {
   display:flex; align-items:center; gap:7px; color:var(--ink); border:0; background:none;
   min-height:44px; min-width:44px; justify-content:center; cursor:pointer;
 }
-.focus-home .home-gate,.home-search,.focus-home__priorities,.home-brief {
+.focus-home .home-gate,.focus-home__priorities,.home-brief {
   border-radius:20px; border:1px solid var(--border); background:var(--paper);
   box-shadow:0 9px 24px #52433509,0 2px 4px #55452e04;
 }
 .focus-home .home-gate { padding:0 15px; border-radius:24px; font-size:14px; }
-.home-search { display:flex; align-items:center; padding:6px; width:100%; }
-.home-search input { font:inherit; font-size:16px; background:none; border:none; color:var(--text); min-width:0; flex:1; }
-.home-search button:last-child,.home-bar .mobile-header__actions b,.home-dock button {
+.home-bar .mobile-header__actions b {
   background:linear-gradient(155deg,#6a7180,#414654); color:white; border-radius:32px;
 }
 .focus-home__priorities,.home-brief { padding:10px 14px; gap:4px; min-width:0; }
@@ -154,12 +110,6 @@
   .life-app--heute .home-bar .brand--mobile strong { text-transform:none; letter-spacing:-.05em; font-size:21px; color:var(--text); }
   .home-bar time { font-size:12px; font-weight:400; color:var(--text-soft); letter-spacing:0; text-transform:none; border-left:1px solid var(--border); padding-left:8px; }
   .home-bar .mobile-header__actions b { width:34px; height:34px; display:grid; place-items:center; font-size:13px; }
-  .life-app .mobile-nav.home-dock {
-    display:flex; justify-content:center; padding:0; width:84px; height:48px; margin:auto;
-    bottom:calc(12px + env(safe-area-inset-bottom,0px)); left:0; right:0; transform:none;
-    background:none; border:none; box-shadow:none; border-radius:30px;
-  }
-  .home-dock button { width:100%; box-shadow:0 8px 18px #373b4a30; }
 }
 @media (max-width:350px) {
   .home-bar time { display:none; }
@@ -167,7 +117,7 @@
   .focus-home__priorities-head { gap:5px; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  .home-search,.home-brief > div,.app-stage:has(.focus-home) .mobile-nav:not(.home-dock) { animation:home-show .2s ease-out; }
+  .home-brief > div { animation:home-show .2s ease-out; }
   @keyframes home-show { from { opacity:0; translate:0 5px; } }
 }
 

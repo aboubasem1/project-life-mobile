@@ -126,6 +126,7 @@ export function CaptureSheet({
   onDecide,
   onOpenPrivateNotes,
   onOpenSource,
+  homeAction = '',
   initialRaw = '',
   initialTab = 'capture',
   initialClassifyAs,
@@ -133,6 +134,7 @@ export function CaptureSheet({
   inactive = false,
 }: {
   onClose: () => void
+  homeAction?: string
   initialRaw?: string
   initialTab?: 'capture' | 'ask'
   initialClassifyAs?: CaptureTargetType
@@ -167,6 +169,7 @@ export function CaptureSheet({
   const [tab, setTab] = useState<'capture' | 'ask'>(initialTab)
   const [question, setQuestion] = useState(initialTab === 'ask' ? initialRaw : '')
   const [raw, setRaw] = useState(initialTab === 'ask' ? '' : initialRaw)
+  const sendOnce = useRef(homeAction === 'send' ? initialRaw : '')
   const [url, setUrl] = useState('')
   const [showLink, setShowLink] = useState(false)
   const [keyboardInset, setKeyboardInset] = useState(0)
@@ -317,7 +320,7 @@ export function CaptureSheet({
     try {
       await onCapture({
         raw: raw.trim() || url.trim() || fileName,
-        url: url.trim() || undefined,
+        url: url.trim() || ((homeAction === 'Link' || homeAction === 'Video') && /^https?:\/\/\S+$/i.test(raw.trim()) ? raw.trim() : undefined),
         fileName: fileName || undefined,
         fileKind,
         ...attachment,
@@ -700,7 +703,9 @@ export function CaptureSheet({
         onPointerDown={event => { if (event.target === event.currentTarget) onClose() }}
       >
         <JoChat
-          tabs={tabs}
+          sendOnce={sendOnce}
+          externalOnly={homeAction === 'external'}
+          tabs={homeAction === 'external' ? <strong>Externe Frage · Venice</strong> : tabs}
           question={question}
           onQuestion={setQuestion}
           onVoice={() => void startRecording()}
@@ -755,7 +760,7 @@ export function CaptureSheet({
             {step === 'adjust-details' && 'Details'}
             {step === 'adjust-more' && 'Optionen'}
             {step === 'saved' && 'Gespeichert'}
-            {(step === 'input' || step === 'saving') && 'Erfassen'}
+            {(step === 'input' || step === 'saving') && (homeAction && homeAction !== 'send' ? homeAction : 'Erfassen')}
           </p>}
           <button
             type="button"
@@ -778,10 +783,17 @@ export function CaptureSheet({
                 value={raw}
                 onChange={event => setRaw(event.target.value)}
                 onKeyDown={onTextKeyDown}
-                placeholder={inputPlaceholder}
+                placeholder={homeAction === 'Link' ? 'Link einfügen' : homeAction === 'Video' ? 'Videolink einfügen' : homeAction === 'Reel-Transkript' ? 'Transkript einfügen' : inputPlaceholder}
                 rows={3}
                 autoFocus
               />
+              {(homeAction === 'Upload' || homeAction === 'Video') && !documentText && (
+                <label className="text-field" style={{ minWidth: 0 }}>
+                  <span>{homeAction === 'Video' ? 'Video auswählen' : 'Foto oder Datei auswählen'}</span>
+                  <input type="file" accept={homeAction === 'Video' ? 'video/*' : undefined}
+                    style={{width: '100%', minHeight: 44}} onChange={event => onFile(event.currentTarget.files?.[0])} />
+                </label>
+              )}
               {captureMode === 'default' && !raw && !fileName && !url && !audioRef && !documentText && (
                 <label className="text-field" style={{ minWidth: 0 }}>
                   <span>Text importieren · TXT, Markdown oder Docling-JSON</span>
