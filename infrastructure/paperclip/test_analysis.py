@@ -122,6 +122,8 @@ class ConnectTests(unittest.TestCase):
     def finish(self, trial_answer, existing=False):
         """Whole second half against a pretended Paperclip."""
         calls, boxes = [], []
+        # A new agent looks paused while it is prepared. An existing one rests until it is resumed.
+        phases = ["resuming", "ready"] if existing else ["preparing", "verifying", "ready"]
         reels = {"id": "r", "name": "Hermes · LifeOS Reels", "status": "idle"}
         own = {"id": "n", "name": "Hermes · Analyse", "status": "paused"}
 
@@ -131,7 +133,10 @@ class ConnectTests(unittest.TestCase):
             if path == "/companies/c/agents": return [reels, own] if existing else [reels]
             if path == "/agents/r": return reels
             if path == "/companies/c/agent-hires": return {"agent": {"id": "n"}}
-            if path == "/agents/n": return {"status": "paused" if existing else "idle"}
+            if path == "/agents/n":
+                if existing and ("POST", "/agents/n/resume", {}) not in calls: return {"status": "paused", "lifecycleState": "paused"}
+                state = phases.pop(0) if len(phases) > 1 else phases[0]
+                return {"status": "idle" if state == "ready" else "paused", "lifecycleState": state}
             if "instructions-bundle" in path: return {"content": "old", "contentHash": "h"}
             if path == "/companies/c/issues": return {"id": "i"}
             if path == "/issues/i/comments": return [{"body": trial_answer}]
@@ -161,6 +166,7 @@ class ConnectTests(unittest.TestCase):
         self.assertEqual(hired["adapterConfig"]["env"]["LIFEOS_READ_URL"], "https://example.org/api/mcp")
         self.assertNotIn("lm_x", json.dumps(calls))
         self.assertNotIn(("POST", "/agents/n/pause", {}), calls)
+        self.assertNotIn(("POST", "/agents/n/resume", {}), calls)  # Paperclip answers 409 to that during the preparation
         self.assertFalse([path for method, path, _ in calls if method != "GET" and path.startswith("/agents/r")])
         self.assertEqual(calls[-1][1], "/cli-auth/revoke-current")
 
