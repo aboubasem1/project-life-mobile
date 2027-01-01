@@ -44,12 +44,17 @@ export function ActiveRecallPanel({
       <p className="reel-review-detail__guard">
         {due ? 'Fällig zur Wiederholung.' : `Nächste Wiederholung: ${new Date(current.dueAt).toLocaleDateString('de-DE')}.`}
       </p>
-      <strong>{card.question}</strong>
+      <strong>{current.lastResult === 'good'
+        ? `Wie würdest du „${item.title}“ in der Praxis anwenden? Nenne ein Beispiel.`
+        : current.lastResult === 'again' || current.lastResult === 'hard'
+          ? `Was ist die wichtigste Aussage zu „${item.title}“? Erkläre sie in einem Satz.`
+          : card.question}</strong>
       {!revealed ? (
         <button type="button" className="primary-button reel-touch" onClick={() => setRevealed(true)}>Antwort zeigen</button>
       ) : (
         <>
           <p style={{ whiteSpace: 'pre-wrap' }}>{card.answer}</p>
+          <p className="field-hint">Vergleiche deine Antwort mit der Notiz. Wie gut konntest du sie selbst erklären?</p>
           <div className="reel-review-actions">
             {(['again', 'hard', 'good'] as const).map(result => (
               <button

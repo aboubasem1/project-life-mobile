@@ -248,7 +248,15 @@ export function JoChat({ tabs, question, onQuestion, onVoice, onMemo, onOpenSour
                 {detectSkill(turn.question) && <small>Angefordert · {detectSkill(turn.question)?.name}</small>}
                 {turn.status === 'pending' ? <p className="capture-sheet__hint">YO denkt nach…</p> : (
                   <div className="jo-chat__answer">
-                    {turn.answer && <JoLearningAnswer answer={turn.answer} />}
+                    {turn.answer && <JoLearningAnswer answer={turn.answer}
+                      onPractice={turn.id === lastId && !question && !busy && !waiting && !confirmPaid && !useVenice && !useAbliteration
+                        ? draft => {
+                            setStyle('interactive')
+                            onQuestion(draft)
+                            inputRef.current?.focus()
+                          }
+                        : undefined}
+                    />}
                     {turn.sources.length > 0 && (
                       <ol>
                         {turn.sources.map((source, index) => (
