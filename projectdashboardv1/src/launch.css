@@ -6698,6 +6698,41 @@ button.status-chip.status-chip--good {
   word-break: break-all;
 }
 
+.tag-links {
+  display: grid;
+  gap: 10px;
+}
+
+.tag-links label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tag-links select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-solid);
+  color: var(--text);
+  font-size: 16px;
+}
+
+.tag-links .settings-help {
+  margin: 0;
+}
+
+.tag-links summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+
+.tag-links ol {
+  padding-left: 1.2em;
+}
+
 .glasses-hook-help {
   margin: 12px 0 0;
 }

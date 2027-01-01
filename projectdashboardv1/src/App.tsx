@@ -73,6 +73,7 @@ import {
 } from 'lucide-react'
 import { useEntries } from './hooks/useEntries'
 import { SwipeableRow } from './components/SwipeableRow'
+import { TagLinks } from './components/TagLinks'
 import { ContextMenu, type ContextMenuItem } from './components/ContextMenu'
 import type { DashboardEntry } from './types/DashboardEntry'
 import { createDefaultEntry } from './types/DashboardEntry'
@@ -9439,6 +9440,13 @@ function SettingsModal({
               </div>
             </>
           )}
+        </div>
+
+        <div className="settings-section" hidden={category !== 'devices'}>
+          <h3>NFC-Tags</h3>
+          {deviceSync
+            ? <TagLinks credentials={deviceSync} />
+            : <p className="settings-help">Zuerst Geräte-Sync koppeln. Danach gibt es hier Links für deine Tags.</p>}
         </div>
 
         <div className="settings-section" hidden={category !== 'devices'}>

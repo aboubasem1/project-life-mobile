@@ -420,6 +420,9 @@ export function summarizeDailyEvent(event: DailyEvent): string {
       return keys.slice(0, 3).map(fieldLabel).join(' · ') + (keys.length > 3 ? ` +${keys.length - 3}` : '')
     }
     case 'ritual_step': {
+      if (event.stepId === 'tagFocus') {
+        return event.details?.running === true ? 'Fokus per Tag gestartet' : `Fokus per Tag: ${Number(event.details?.minutes) || 0} Min.`
+      }
       const step = RITUAL_STEP_LABELS[event.stepId] ?? event.stepId
       if (event.status === 'completed') return `${step} erledigt`
       if (event.status === 'reopened') return `${step} wieder geöffnet`
