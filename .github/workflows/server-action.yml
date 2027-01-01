@@ -9,7 +9,7 @@ on:
         description: What to do
         required: true
         type: choice
-        options: [status, agents-check, fix-codex-sandbox, hermes-fallback, restart-lifeos, restart-paperclip, connect-voice]
+        options: [status, agents-check, fix-codex-sandbox, hermes-fallback, restart-lifeos, restart-paperclip, connect-voice, install-delphitools]
       request_id:
         description: Own name of this request
         required: true
@@ -24,8 +24,33 @@ concurrency:
   group: lifeos-ovh-production
   cancel-in-progress: false
 jobs:
+  # Foreign code is built here, without the production environment and without secrets.
+  build-delphitools:
+    if: github.ref == 'refs/heads/main' && inputs.action == 'install-delphitools'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: 1612elphi/delphitools-cli
+          ref: cf3dad90a205465d8a8a35d9defc150fb75d4936
+          path: delphitools
+          persist-credentials: false
+      # Leaves out the background remover, because it downloads a foreign library and a model.
+      - run: git apply ../infrastructure/delphitools/without-rmbg.patch && cargo build --release --locked --bin dt && strip target/release/dt && target/release/dt --version
+        working-directory: delphitools
+      - uses: actions/upload-artifact@v4
+        with:
+          name: delphitools
+          path: delphitools/target/release/dt
+          if-no-files-found: error
+          retention-days: 1
   action:
-    if: github.ref == 'refs/heads/main'
+    needs: build-delphitools
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.build-delphitools.result == 'success' || (needs.build-delphitools.result == 'skipped' && inputs.action != 'install-delphitools')) }}
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 12
@@ -42,11 +67,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - if: inputs.action == 'install-delphitools'
+        uses: actions/download-artifact@v4
+        with:
+          name: delphitools
+          path: infrastructure/scripts
       - run: bash infrastructure/scripts/server-ssh.sh "$ACTION"
   # Own job, because the approval link can only be read after the first one has ended.
   approved:
     needs: action
-    if: inputs.action == 'connect-voice'
+    # Names the result itself: a skipped build would otherwise skip this job too.
+    if: ${{ !cancelled() && needs.action.result == 'success' && inputs.action == 'connect-voice' }}
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 25
