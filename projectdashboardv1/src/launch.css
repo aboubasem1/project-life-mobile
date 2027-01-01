@@ -6698,6 +6698,11 @@ button.status-chip.status-chip--good {
   word-break: break-all;
 }
 
+.scale-shortcut__copy {
+  flex-shrink: 0;
+  min-height: 44px;
+}
+
 .tag-links {
   display: grid;
   gap: 10px;

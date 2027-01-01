@@ -73,6 +73,7 @@ import {
 } from 'lucide-react'
 import { useEntries } from './hooks/useEntries'
 import { SwipeableRow } from './components/SwipeableRow'
+import { ScaleShortcut } from './components/ScaleShortcut'
 import { TagLinks } from './components/TagLinks'
 import { ContextMenu, type ContextMenuItem } from './components/ContextMenu'
 import type { DashboardEntry } from './types/DashboardEntry'
@@ -9450,6 +9451,13 @@ function SettingsModal({
         </div>
 
         <div className="settings-section" hidden={category !== 'devices'}>
+          <h3>Waage per Kurzbefehl</h3>
+          {deviceSync
+            ? <ScaleShortcut credentials={deviceSync} />
+            : <p className="settings-help">Zuerst Geräte-Sync koppeln. Danach gibt es hier die Werte für deinen Kurzbefehl.</p>}
+        </div>
+
+        <div className="settings-section" hidden={category !== 'devices'}>
           <h3>Webhook</h3>
           {deviceSync ? (
             <>
@@ -9481,7 +9489,7 @@ function SettingsModal({
                   <div>
                     <strong>Beispiel JSON</strong>
                     <span>type: log, quick, task oder note</span>
-                    <code>{`{"roomId":"${deviceSync.roomId}","deviceToken":"${deviceSync.deviceToken}","type":"log","proteinGrams":180}`}</code>
+                    <code>{`{"roomId":"${deviceSync.roomId}","deviceToken":"••••••••","type":"log","proteinGrams":180}`}</code>
                   </div>
                   <button
                     type="button"
@@ -9505,7 +9513,7 @@ function SettingsModal({
                   <div>
                     <strong>Brille-Notiz JSON</strong>
                     <span>Kurzbefehl: Text aus WhatsApp/Notizen in text setzen</span>
-                    <code>{`{"roomId":"${deviceSync.roomId}","deviceToken":"${deviceSync.deviceToken}","type":"note","text":"DEIN TEXT"}`}</code>
+                    <code>{`{"roomId":"${deviceSync.roomId}","deviceToken":"••••••••","type":"note","text":"DEIN TEXT"}`}</code>
                   </div>
                   <button
                     type="button"
@@ -9565,7 +9573,7 @@ function SettingsModal({
                   <div>
                     <strong>Health-Header</strong>
                     <span>In Health Auto Export als eigene HTTP-Header setzen</span>
-                    <code>{`Authorization: Bearer ${deviceSync.deviceToken}\nX-Life-Os-Room: ${deviceSync.roomId}`}</code>
+                    <code>{`Authorization: Bearer ••••••••\nX-Life-Os-Room: ${deviceSync.roomId}`}</code>
                   </div>
                   <button
                     type="button"
