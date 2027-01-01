@@ -182,7 +182,20 @@ function AvenkinAccess() {
   const [agenda, setAgenda] = useState(false)
   const [agent, setAgent] = useState(false)
   const [status, setStatus] = useState('')
+  const [locking, setLocking] = useState(false)
   const endpoint = window.location.origin + '/api/integrations/avenkin/mcp'
+
+  async function revoke() {
+    setLocking(false)
+    const credentials = loadSyncCredentials()
+    if (!credentials) return setStatus('Kopple zuerst dieses Gerät über Geräte-Sync.')
+    try {
+      const response = await fetch('/api/integrations/avenkin/revoke', { method: 'POST',
+        headers: { Authorization: 'Bearer ' + credentials.deviceToken, 'X-Life-Os-Room': credentials.roomId } })
+      if (!response.ok) throw new Error()
+      setStatus('Alle bisherigen Zugänge sind gesperrt. Für die Brille einen neuen Header-Wert kopieren.')
+    } catch { setStatus('Sperren fehlgeschlagen. Die Zugänge gelten weiter. Bitte erneut versuchen.') }
+  }
 
   async function copyToken() {
     const credentials = loadSyncCredentials()
@@ -207,7 +220,7 @@ function AvenkinAccess() {
   return (
     <section className="card" style={{ display: 'grid', gap: 12 }}>
       <strong>Ray-Ban Meta · Avenkin</strong>
-      <p className="field-hint">In Avenkin als MCP-Server über HTTP eintragen. Der Token erlaubt sieben Tage lang das Speichern von Notizen und Tagesaufgaben.</p>
+      <p className="field-hint">In Avenkin als MCP-Server über HTTP eintragen. Der Token erlaubt ein Jahr lang das Speichern von Notizen und Tagesaufgaben. Geht etwas verloren, unten alle Zugänge sperren.</p>
       <code style={{ overflowWrap: 'anywhere' }}>{endpoint}</code>
       <div className="lifeos-actions">
         <button className="secondary-button" type="button" onClick={async () => {
@@ -237,13 +250,14 @@ function AvenkinAccess() {
             setAgent(event.target.checked)
             setStatus('')
           }} />
-          <span>OpenCode beauftragen und Auftragsstatus abrufen</span>
+          <span>Coding-Agent beauftragen und Auftragsstatus abrufen</span>
         </label>
-        <p className="field-hint">Nur bei serverseitiger Freigabe. Aufträge und Ergebnisse sind auf GitHub öffentlich und kosten wenig Venice-Guthaben. Keine privaten Daten diktieren. Kein Merge oder Deployment per Sprache. Bereits ausgestellte Tokens behalten ihre Rechte bis zum Ablauf.</p>
+        <p className="field-hint">Nur bei serverseitiger Freigabe. Aufträge und Ergebnisse sind auf GitHub öffentlich und laufen über dein Claude- oder OpenCode-Go-Abo. Keine privaten Daten diktieren. Kein Merge oder Deployment per Sprache.</p>
       </LifeOsDisclosure>
-      <p className="field-hint">In Avenkin unter „Authorization“ als Header-Wert einfügen. „Bearer“ ist enthalten. Danach „Discover Tools“ wählen. Bereits kopierte Tokens bleiben bis zum Ablauf gültig.</p>
+      <p className="field-hint">In Avenkin unter „Authorization“ als Header-Wert einfügen. „Bearer“ ist enthalten. Danach „Discover Tools“ wählen. Bereits kopierte Tokens behalten ihre Rechte bis zum Ablauf oder bis du sie sperrst.</p>
       <div className="lifeos-actions">
         <button className="secondary-button" type="button" onClick={copyToken}>Header-Wert kopieren</button>
+        <button className="secondary-button" type="button" onClick={() => locking ? void revoke() : setLocking(true)}>{locking ? 'Wirklich alle sperren' : 'Alle Zugänge sperren'}</button>
       </div>
       <p role="status" className="field-hint">{status}</p>
     </section>

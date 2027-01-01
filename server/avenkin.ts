@@ -1,6 +1,7 @@
 import { gateTool, gateConversation } from './avenkin-gate.js'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { accessLifetime, makeAvenkinToken } from '../projectdashboardv1/src/lib/avenkin.js'
+import { databaseConfigured, databaseQuery } from './database.js'
 import { getRoom, saveRoom } from './sync-store.js'
 import { applyInboundHook } from './hook-core.js'
 import { createCapture } from '../projectdashboardv1/src/lib/lifeos/domain.js'
@@ -34,6 +35,17 @@ function resolveDay(value: unknown) {
   return Number.isFinite(time) && new Date(time).toISOString().startsWith(value) ? value : null
 }
 
+// A token only carries its end, so a revocation blocks every end date that could have existed until now.
+export async function revokeAvenkinAccess(roomId: string) {
+  await databaseQuery(`INSERT INTO lifeos_avenkin_revocations(room_id, valid_after) VALUES($1,$2)
+    ON CONFLICT (room_id) DO UPDATE SET valid_after = EXCLUDED.valid_after`, [roomId, Date.now() + accessLifetime])
+}
+async function revoked(roomId: string, until: number) {
+  if (!databaseConfigured()) return false
+  const { rows } = await databaseQuery<{ valid_after: string }>('SELECT valid_after FROM lifeos_avenkin_revocations WHERE room_id=$1', [roomId])
+  return !!rows[0] && until <= Number(rows[0].valid_after)
+}
+
 async function authenticate(header: string) {
   const match = /^Bearer (av1\.([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.((?:gates-)?(?:capture|agenda|agent|agent-agenda))\.(\d{13})\.[a-f0-9]{64})$/i.exec(header)
   if (!match) return
@@ -48,7 +60,7 @@ async function authenticate(header: string) {
   const agent = scope === 'agent' || scope === 'agent-agenda'
   for (const deviceToken of room.deviceTokens) {
     const expected = await makeAvenkinToken(roomId, deviceToken, read, until, agent, gates)
-    if (timingSafeEqual(Buffer.from(token), Buffer.from(expected))) return { room, deviceToken, read, agent, gates, until }
+    if (timingSafeEqual(Buffer.from(token), Buffer.from(expected))) return await revoked(roomId, until) ? undefined : { room, deviceToken, read, agent, gates, until }
   }
 }
 

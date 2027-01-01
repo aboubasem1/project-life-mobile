@@ -6,8 +6,10 @@ if (url) process.env.DATABASE_URL = url
 
 import { closeDatabase, databaseQuery, ensureDatabaseSchema } from './database.ts'
 import { callAgentTool } from './avenkin-agent.ts'
+import { handleAvenkin, revokeAvenkinAccess } from './avenkin.ts'
+import { makeAvenkinToken } from '../projectdashboardv1/src/lib/avenkin.ts'
 
-// Real SQL: the reservation, the unique key and the daily limit must also hold for parallel calls.
+// Real SQL: the reservation, the unique key and the loop guard must also hold for parallel calls.
 describe.skipIf(!url)('agent jobs in Postgres', () => {
   const room = randomUUID()
   const runs: { id: number; display_title: string; status: string; conclusion: null }[] = []
@@ -31,14 +33,29 @@ describe.skipIf(!url)('agent jobs in Postgres', () => {
     await closeDatabase()
   })
 
-  it('sends parallel repeats once and stops at five jobs', async () => {
+  it('sends parallel repeats once and stops a loop at 100 jobs', async () => {
     const repeats = await Promise.all([1, 2, 3].map(() => submit('Same brief')))
     expect(new Set(repeats.map(job => 'job_id' in job && job.job_id)).size).toBe(1)
     expect(runs).toHaveLength(1)
+    await databaseQuery(`INSERT INTO lifeos_avenkin_agent_jobs(id,room_id,fingerprint,target,dispatch_state,created_at)
+      SELECT gen_random_uuid(), $1, 'old ' || n, 'opencode', 'submitted', now() - interval '1 hour' FROM generate_series(1,95) n`, [room])
     const more = await Promise.all([1, 2, 3, 4, 5, 6].map(n => submit('Brief ' + n)))
     expect(more.filter(job => 'job_id' in job)).toHaveLength(4)
     expect(runs).toHaveLength(5)
     const list = await callAgentTool(room, 'lifeos_agent_list', {})
     expect('jobs' in list && list.jobs?.every(job => 'status' in job && job.status === 'in_progress') && list.jobs).toHaveLength(5)
+  })
+
+  it('locks issued tokens and accepts a new one', async () => {
+    const device = 'device-token-for-test'
+    await databaseQuery('UPDATE lifeos_sync_rooms SET device_tokens=$2 WHERE room_id=$1', [room, [device]])
+    const ping = async (token: string) => (await handleAvenkin(new Request('https://lifeos.test/api/integrations/avenkin/mcp', { method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }) }))).status
+    const old = await makeAvenkinToken(room, device, false)
+    expect(await ping(old)).toBe(200)
+    await revokeAvenkinAccess(room)
+    expect(await ping(old)).toBe(401)
+    await new Promise(resolve => setTimeout(resolve, 5))
+    expect(await ping(await makeAvenkinToken(room, device, false))).toBe(200)
   })
 })

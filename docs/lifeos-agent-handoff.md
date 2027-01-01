@@ -21,7 +21,7 @@ infrastructure/delegate/delegate.sh result NAME                   # answer, cost
 ```
 
 The brief is public. Write: which file and function, what to change, what must stay the same. One topic per brief.
-OpenCode works on a throwaway GitHub machine without a GitHub token. A second machine runs types, tests and build, a third one pushes the branch `ai/chg-NAME`. Changes outside `projectdashboardv1/` are refused.
+OpenCode works on a throwaway GitHub machine without a GitHub token. A second machine runs types, tests and build, a third one pushes the branch `ai/chg-NAME`. Changes to workflows, `infrastructure/`, Docker files and dependencies are refused. Voice jobs use the owner's plans (`engine=abo`), see `docs/avenkin.md`.
 Review the diff, take it over with `git cherry-pick -n`, then release. First real task: moving one component cost about 0.006 USD.
 
 Good for it: moving parts out of `App.tsx`, texts, small UI fixes, tests. Not for it: privacy, sign-in, sync, database, deployment.
