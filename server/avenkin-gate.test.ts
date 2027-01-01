@@ -86,11 +86,11 @@ it('accepts a partial morning block and returns only remaining questions', () =>
   const gate = 'morning'
   const plan = gateConversation(snapshot, date, { gate })
   const questions = (plan.status as { questions: { cursor: string }[] }).questions
-  const answers = ['Gut', 'Okay', '7,5', 'nein', '65'].map((answer, i) => ({ cursor: questions[i].cursor, answer }))
+  const answers = ['later', 'Gut', 'Okay', '7,5', 'nein', '65'].map((answer, i) => ({ cursor: questions[i].cursor, answer }))
   const result = gateConversation(snapshot, date, { gate, answers })
   assert.ok(result.snapshot)
   assert.equal((result.snapshot.entries[0] as { weightKg: number }).weightKg, 65)
-  assert.equal((result.status as { cursor: string }).cursor, questions[5].cursor)
+  assert.equal((result.status as { cursor: string }).cursor, questions[6].cursor)
   assert.equal(gateConversation(result.snapshot, date, { gate, answers }).snapshot, undefined)
 })
 
@@ -102,10 +102,10 @@ it('preserves old events, accepts German units, rejects stale blocks and identif
   const original = { entries: [], dailyEvents: [old], revision: 1, updatedAt: '' }
   const plan = gateConversation(original, date, { gate })
   const questions = (plan.status as { questions: { cursor: string }[] }).questions
-  const answers = ['gut', 'okay', '7,5 Stunden', 'Nein', '65,2 kg'].map((answer, i) => ({ cursor: questions[i].cursor, answer }))
-  const invalid = gateConversation(original, date, { gate, answers: [...answers.slice(0, 4), { ...answers[4], answer: 'weiß nicht' }] })
+  const answers = ['later', 'gut', 'okay', '7,5 Stunden', 'Nein', '65,2 kg'].map((answer, i) => ({ cursor: questions[i].cursor, answer }))
+  const invalid = gateConversation(original, date, { gate, answers: [...answers.slice(0, 5), { ...answers[5], answer: 'weiß nicht' }] })
   assert.equal(invalid.snapshot, undefined)
-  assert.equal((invalid.status as {position: number}).position, 5)
+  assert.equal((invalid.status as {position: number}).position, 6)
   assert.equal(gateConversation(original, '2026-12-30', { gate, answers }).snapshot, undefined)
   const result = gateConversation(original, date, { gate, answers })
   assert.ok(result.snapshot)
