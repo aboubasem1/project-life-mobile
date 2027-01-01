@@ -308,6 +308,7 @@ export function createRitualStepEvent(input: {
   status?: 'completed' | 'reopened' | 'updated' | 'skipped'
   details?: Record<string, unknown>
   occurredAt?: string
+  source?: DailyEventSource
 }): RitualStepEvent | null {
   const now = new Date().toISOString()
   const status = input.status ?? 'completed'
@@ -320,7 +321,7 @@ export function createRitualStepEvent(input: {
     date: input.date,
     occurredAt: input.occurredAt ?? now,
     recordedAt: now,
-    source: 'morning_gate',
+    source: input.source ?? 'morning_gate',
     type: 'ritual_step',
     stepId: input.stepId,
     status,

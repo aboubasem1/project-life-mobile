@@ -7,7 +7,7 @@ export const TAG_ACTIONS = [
   { id: 'water-500', label: 'Wasser +500 ml', hint: 'Jeder Scan zählt eine Flasche dazu.' },
   { id: 'shake', label: 'Shake mit Nährwerten', hint: 'Jeder Scan zählt Protein und Kalorien dazu.' },
   { id: 'workout', label: 'Workout komplett', hint: 'Hakt Pushups, Squats, Wallsit und Plank auf einmal ab.' },
-  { id: 'proteinShake', label: 'Protein Shake', hint: 'Hakt die Routine für heute ab.' },
+  { id: 'proteinShake', label: 'Protein Shake', hint: 'Hakt nur die Routine ab. Nährwerte zählt „Shake mit Nährwerten“.' },
   { id: 'coldShower', label: 'Cold Shower', hint: 'Hakt die Routine für heute ab.' },
   { id: 'breathingDone', label: '11 Min. Atmung', hint: 'Hakt die Routine für heute ab.' },
   { id: 'pushupsDone', label: '50 Pushups', hint: 'Hakt die Routine für heute ab.' },
@@ -44,7 +44,7 @@ export function tagAction(id: string): { id: TagActionId; label: string } | unde
 }
 
 /**
- * Signed on the device. The link can run exactly one action and read nothing,
+ * Signed on the device. The link can run exactly one action. Water and shakes answer with the total of the day,
  * so the device token never has to leave the app.
  */
 export async function makeTagToken(roomId: string, deviceToken: string, action: TagActionId): Promise<string> {

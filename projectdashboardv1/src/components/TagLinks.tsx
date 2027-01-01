@@ -62,7 +62,7 @@ export function TagLinks({ credentials }: { credentials: DeviceSyncCredentials }
           <li>Optional: „Wert aus Wörterbuch abrufen“ mit dem Schlüssel message und „Mitteilung anzeigen“.</li>
         </ol>
         <p>Der Tag selbst bleibt leer, das iPhone erkennt ihn wieder. Derselbe Link geht auch in Automationen für Fokus, Uhrzeit oder Ort.</p>
-        <p>Der Link kann nur diese eine Aktion auslösen und nichts lesen. Er gilt, solange dieser Geräte-Sync besteht. Nicht weitergeben.</p>
+        <p>Der Link kann nur diese eine Aktion auslösen. Als Antwort nennt er höchstens die Tagessumme von Wasser oder Shakes. Er gilt, solange dieser Geräte-Sync besteht. Nicht weitergeben.</p>
       </details>
     </div>
   )

@@ -51,7 +51,7 @@ async function toggleFocus(room: SyncRoom, deviceToken: string, date: string): P
   const now = Date.now()
   const startedAt = runningFocus(room, now)
   const event = createRitualStepEvent({
-    date, stepId: FOCUS_STEP, status: 'updated', occurredAt: new Date(now).toISOString(),
+    date, stepId: FOCUS_STEP, status: 'updated', source: 'focus', occurredAt: new Date(now).toISOString(),
     details: startedAt === null ? { running: true } : { running: false, minutes: Math.round((now - startedAt) / 60_000) },
   })!
   if (startedAt === null) {
