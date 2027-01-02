@@ -1,3 +1,4 @@
+import { ResearchAudit } from './ResearchAudit'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
@@ -613,6 +614,13 @@ export function KnowledgeDetailView({
               </div>
             ) : (
               <>
+                {item.type === 'research' && (
+                  <ResearchAudit key={item.id} item={item} onSave={notes => {
+                    onChange(item.id, { notes })
+                    setDraft(current => ({ ...current, notes }))
+                    flash('Quellenprüfung in den Notizen ergänzt')
+                  }} />
+                )}
                 <article className="knowledge-article">
                   <h3>Kurzzusammenfassung</h3>
                   <p>{item.summary || 'Noch keine Zusammenfassung.'}</p>

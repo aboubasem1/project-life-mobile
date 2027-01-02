@@ -1,0 +1,35 @@
+.research-audit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.research-audit summary {
+  padding: 11px 0;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.research-audit > label,
+.research-audit details > label:not(.ios-row) {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.research-audit details > :not(summary) { margin-bottom: 12px; }
+.research-audit :is(input:not([type=radio]), textarea) {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px;
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+  border: 1px solid var(--line, #8886);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+.research-audit .ios-segmented span { font-size: 13px; padding: 0 1px; }
