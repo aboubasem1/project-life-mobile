@@ -55,21 +55,27 @@ status() {
   df -Pm / | awk 'END{print "DISK_FREE_MB="$4}'
 }
 
-# Removes the unused sync rooms and unfinished uploads the owner approved. Backup first, everything or nothing.
-cleanup_remove() {
-  local keys key found
-  docker exec "$(lifeos backup)" /usr/local/bin/backup-database.sh >/dev/null 2>&1 || { echo "BACKUP=failed NOTHING_REMOVED=yes"; exit 1; }
-  docker exec "$(lifeos backup)" /usr/local/bin/backup-database.sh --check >/dev/null 2>&1 || { echo "BACKUP=not_in_r2 NOTHING_REMOVED=yes"; exit 1; }
-  echo "BACKUP=stored_here_and_in_r2"
-  # An unfinished upload with a file in the storage could be something the owner misses. Then stop.
+# Unfinished uploads can still have a file in the storage, which the owner may miss. Counts and sizes only.
+upload_files() {
+  local keys key sizes size files=0 bytes=0 unreadable=0
   keys=$({ echo 'BEGIN;'; cat "$here/cleanup-candidates.sql"; echo 'SELECT storage_key FROM open_upload WHERE NOT linked; ROLLBACK;'; } | lifeos_psql)
   while IFS= read -r key; do
     [[ -n $key ]] || continue
-    found=$(docker exec -e KEY="$key" "$(lifeos backup)" sh -c 'aws --endpoint-url "${R2_ENDPOINT:-https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com}" s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix "$KEY" --query "length(Contents || \`[]\`)" --output text' 2>/dev/null </dev/null) || found=unreadable
-    [[ $found == 0 ]] || { echo "UPLOAD_FILE=$([[ $found == unreadable ]] && echo unreadable || echo found) NOTHING_REMOVED=yes"; exit 1; }
+    sizes=$(docker exec -e KEY="$key" "$(lifeos backup)" sh -c 'aws --endpoint-url "${R2_ENDPOINT:-https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com}" s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix "$KEY" --query "Contents[].Size" --output text' 2>/dev/null </dev/null) || { unreadable=$((unreadable + 1)); continue; }
+    for size in $sizes; do
+      [[ $size =~ ^[0-9]+$ ]] || continue
+      files=$((files + 1)); bytes=$((bytes + size))
+    done
   done <<< "$keys"
-  echo "UPLOAD_FILES_IN_STORAGE=0"
-  { echo "BEGIN; SET LOCAL lock_timeout = '10s'; LOCK TABLE lifeos_sync_rooms, lifeos_objects IN EXCLUSIVE MODE;"
+  echo "UPLOAD_FILES_IN_STORAGE=$files KB=$((bytes / 1024)) UNREADABLE=$unreadable"
+}
+
+# Removes the unused sync rooms the owner approved. Backup first, everything or nothing.
+cleanup_remove() {
+  docker exec "$(lifeos backup)" /usr/local/bin/backup-database.sh >/dev/null 2>&1 || { echo "BACKUP=failed NOTHING_REMOVED=yes"; exit 1; }
+  docker exec "$(lifeos backup)" /usr/local/bin/backup-database.sh --check >/dev/null 2>&1 || { echo "BACKUP=not_in_r2 NOTHING_REMOVED=yes"; exit 1; }
+  echo "BACKUP=stored_here_and_in_r2"
+  { echo "BEGIN; SET LOCAL lock_timeout = '10s'; LOCK TABLE lifeos_sync_rooms IN EXCLUSIVE MODE;"
     cat "$here/cleanup-candidates.sql" "$here/cleanup-remove.sql"; } | lifeos_psql || { echo "NOTHING_REMOVED=yes"; exit 1; }
   # With the old store still connected, a device could bring its room back from there.
   docker exec "$(lifeos api)" node -e "const e=process.env;console.log('OLD_STORE='+(e.UPSTASH_REDIS_REST_URL&&e.UPSTASH_REDIS_REST_TOKEN&&!/^(0|false|off|no)$/i.test(e.SYNC_UPSTASH_BRIDGE||'true')?'connected':'not_connected'))" || echo "OLD_STORE=unreadable"
@@ -78,7 +84,9 @@ cleanup_remove() {
 
 case ${1:-} in
 status) status ;;
-cleanup-preview) { echo 'BEGIN;'; cat "$here/cleanup-candidates.sql" "$here/cleanup-preview.sql"; } | lifeos_psql ;;
+cleanup-preview)
+  { echo 'BEGIN;'; cat "$here/cleanup-candidates.sql" "$here/cleanup-preview.sql"; } | lifeos_psql
+  upload_files ;;
 cleanup-remove) cleanup_remove ;;
 agents-check) bash "$here/agents-check.sh" ;;
 bots-check) python3 "$here/bots-check.py" ;;
