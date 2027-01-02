@@ -1098,7 +1098,7 @@ export function MorningGate({
         return (
           <>
             <p>{ritualRuleFor(step, config)}</p>
-            {anchors.length === 0 ? <p className="morning-gate__empty">Noch keine Todos.</p> : (
+            {anchors.length === 0 ? <p className="morning-gate__empty">Noch keine Aufgaben.</p> : (
               <ul className="morning-gate__meds">
                 {anchors.map((title, index) => (
                   <li key={`${title}-${index}`}><span>{anchorsDone[index] ? 'Erledigt' : 'Offen'} · {title}</span></li>

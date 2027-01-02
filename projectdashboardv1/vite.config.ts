@@ -137,8 +137,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Life OS',
-        short_name: 'Life OS',
+        name: 'LifeOS',
+        short_name: 'LifeOS',
         description: 'Persönliches Life-Tracking — lokal, ruhig, fokussiert',
         lang: 'de',
         theme_color: '#0f1419',

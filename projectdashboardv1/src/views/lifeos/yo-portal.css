@@ -544,7 +544,7 @@ html:has(.areaDialog[open],.yo-add[open]) { overflow:hidden; }
 :root[data-theme=dark] .focus-home .composer input,:root[data-theme=dark] .focus-home .composer .icon:not(:first-child) { color:#e4e9ef; }
 .focus-home .glow { overflow:clip; }
 .home-bar .home-shield {
-  display:grid;place-items:center; width:40px;height:40px;
+  display:grid;place-items:center; width:44px;height:44px;
   color:var(--text);background:var(--surface);border:1px solid var(--border);
   border-radius:50%;cursor:pointer;
 }

@@ -22,7 +22,7 @@ export function ReviewView({
   const totalTasks = current ? current.aggregates.completedTasks + current.aggregates.openTasks : 0
 
   return (
-    <LifeOsPage eyebrow="Review" title="Reviews">
+    <LifeOsPage title="Reviews">
       <section className="card">
         <div className="lifeos-chip-row">
           {(Object.keys(REVIEW_TYPE_LABELS) as ReviewType[]).map(type => (
@@ -61,14 +61,14 @@ export function ReviewView({
           </ul>
           {current.aggregates.lifeAreas && (current.aggregates.lifeAreas.hasTimeData || current.aggregates.lifeAreas.coverage > 0) && (
             <div className="life-area-review">
-              <span className="eyebrow">Life Areas</span>
+              <span className="eyebrow">Lebensbereiche</span>
               {current.aggregates.lifeAreas.hasTimeData ? (
                 <ul className="lifeos-plain-list">
                   {current.aggregates.lifeAreas.slices
                     .filter(slice => slice.key !== 'unclassified' && (slice.actualMinutes > 0 || slice.plannedMinutes > 0))
                     .map(slice => (
                       <li key={slice.key}>
-                        {slice.key === 'unclassified' ? 'Unclassified' : areaLabel(slice.key)}
+                        {slice.key === 'unclassified' ? 'Ohne Bereich' : areaLabel(slice.key)}
                         {' · '}
                         {formatMinutes(slice.actualMinutes)}
                         {slice.plannedMinutes > 0 ? ` geplant ${formatMinutes(slice.plannedMinutes)}` : ''}

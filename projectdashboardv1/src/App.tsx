@@ -1581,7 +1581,7 @@ function Workshop({ close }: { close: () => void }) {
         <h3>CoolPod 55</h3>
         <a className="secondary-button" href="/coolpod-messkarte.html" target="_blank" rel="noopener noreferrer">Passprobe</a>
         <a className="secondary-button" href="/coolpod-messkarte.html#cold" target="_blank" rel="noopener noreferrer">Kühlvergleich</a>
-        <details open={Boolean(studio)}><summary>Druckstudio</summary>
+        <details open={Boolean(studio)}><summary style={{ cursor: 'pointer', lineHeight: '44px' }}>Druckstudio</summary>
         <strong>Werkform · Druckstudio</strong>
         <p>Aufträge und Dateien bleiben im geschützten Studio. Die Verknüpfung gilt für diesen Browser.</p>
         {editing ? (
@@ -3128,7 +3128,7 @@ function App() {
     const result = await shareOrDownloadIcs({
       title,
       minutes,
-      description: `Tagesanker aus Life OS · ${minutes} Min. Fokus`,
+      description: `Tagesanker aus LifeOS · ${minutes} Min. Fokus`,
     })
     if (result === 'shared') showToast('Kalender-Share geöffnet — in Kalender sichern.')
     else if (result === 'downloaded') showToast('Kalenderdatei gespeichert (.ics).')
@@ -3261,13 +3261,7 @@ function App() {
     <div className={view === 'today' ? 'life-app life-app--heute' : 'life-app'}>
       <aside className="sidebar" aria-label="Hauptnavigation" inert={showMorningGate || eveningGateOpen || privateNotesOpen || captureOpen || routineSelectorOpen || paletteOpen || undefined}>
         <div className="brand">
-          <div className="brand__mark" aria-hidden="true">
-            <span />
-          </div>
-          <div>
-            <strong>Life OS</strong>
-            <span>Version 1</span>
-          </div>
+          <Layers size={30} aria-hidden /><strong>LifeOS</strong>
         </div>
 
         <nav className="sidebar-nav">
@@ -3348,9 +3342,8 @@ function App() {
       <div className="app-stage" inert={showMorningGate || eveningGateOpen || privateNotesOpen || captureOpen || routineSelectorOpen || paletteOpen || undefined}>
         <header className={focusHomeVisible ? "mobile-header home-bar" : "mobile-header"}>
           <div className="brand brand--mobile">
-            {focusHomeVisible ? <><Layers size={30} aria-hidden /><strong>LifeOS</strong>
-              <time>{new Date().toLocaleDateString('de-DE', {weekday:'short', day:'numeric', month:'short'})}</time></> :
-              <><div className="brand__mark" aria-hidden="true"><span /></div><strong>Life OS</strong></>}
+            <Layers size={30} aria-hidden /><strong>LifeOS</strong>
+            {focusHomeVisible && <time>{new Date().toLocaleDateString('de-DE', {weekday:'short', day:'numeric', month:'short'})}</time>}
           </div>
           <div className="mobile-header__actions">
             {!focusHomeVisible && <YoLauncher onOpen={() => openUniversalCapture({ tab: 'ask' })} expanded={captureOpen && captureTab === 'ask'} />}
@@ -4336,7 +4329,7 @@ function App() {
           onExport={handleExport}
           onImport={handleImport}
           onResetLabor={() => {
-            if (!window.confirm('Lab-Daten auf leeren Start zurücksetzen? Todos, Medis, Boards und Finanzen gehen verloren.')) return
+            if (!window.confirm('Lab-Daten auf leeren Start zurücksetzen? Aufgaben, Medis, Boards und Finanzen gehen verloren.')) return
             setDashboardPlus(createDashboardPlusSeed())
             showToast('Lab-Daten zurückgesetzt.')
           }}
@@ -4942,8 +4935,8 @@ function App() {
             <span className="splash-screen__orb splash-screen__orb--three" />
           </div>
           <div className="splash-screen__content">
-            <div className="brand__mark splash-screen__mark"><span /></div>
-            <strong className="splash-screen__title">Life OS</strong>
+            <Layers className="splash-screen__mark" size={56} strokeWidth={1.6} />
+            <strong className="splash-screen__title">LifeOS</strong>
             <p className="splash-screen__greeting">
               {greeting()}{settings.name.trim() ? `, ${settings.name.trim()}` : ''}.
             </p>
@@ -5256,7 +5249,7 @@ function TodayView({
             {overviewOpen ? 'Schließen' : 'Tagesübersicht'}
           </button>
         </div>
-        <h2>Now.</h2>
+        <h2>Heute.</h2>
         <p className="heute-head__context">
           {overviewOpen
             ? 'Dein Tageskern auf einen Blick.'
@@ -5310,7 +5303,7 @@ function TodayView({
           <SectionTitle eyebrow="Morgen-Ritual" title="Was heute zählt" />
           <p className="policy-note">Das sind deine Anker. Danach kommt Workout.</p>
           {anchors.length === 0 ? (
-            <EmptyState title="Noch keine Todos" text="Lege ein bis drei Anker fest, oder geh weiter zum Workout." />
+            <EmptyState title="Noch keine Aufgaben" text="Lege ein bis drei Anker fest, oder geh weiter zum Workout." />
           ) : (
             <ul className="morning-gate__meds">
               {anchors.map((task, index) => (
@@ -5361,7 +5354,7 @@ function TodayView({
                     >
                       {chip && <em>{chip}</em>}
                       <strong>{item.title}</strong>
-                      {item.minutes ? <span>{item.minutes} minuten</span> : null}
+                      {item.minutes ? <span>{item.minutes} Min.</span> : null}
                     </button>
                     <button
                       type="button"
@@ -5658,7 +5651,7 @@ function PlanView({
               action={
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', maxWidth: 400 }}>
                   <button type="button" className="primary-button" onClick={onAddTask} disabled={anchors.length >= maxAnchors}><Plus size={16} /> Eigene Aufgabe</button>
-                  <p style={{ margin: '8px 0 6px', fontSize: 11, color: 'var(--text-muted)', textAlign: 'left' }}>Schnell hinzufügen:</p>
+                  <p style={{ margin: '8px 0 6px', fontSize: 12, color: 'var(--text-muted)', textAlign: 'left' }}>Schnell hinzufügen:</p>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     {availableSuggestions.slice(0, 5 - anchors.length).map(t => (
                       <button key={t} type="button" className="small-button" onClick={() => onAddSuggestion(t)}>
@@ -6088,7 +6081,7 @@ function CheckinView({
               disabled={!journal.trim()}
               onClick={async () => {
                 const result = await shareText({
-                  title: 'Life OS Notiz',
+                  title: 'LifeOS Notiz',
                   text: journal.trim(),
                 })
                 if (result === 'shared') showToast('Share Sheet geöffnet — z. B. Notizen.')
@@ -6281,7 +6274,7 @@ function ProgressView({
       <section className="page-intro lab-intro">
         <div>
           <span className="eyebrow">{areaGlance ? 'Übersicht' : 'Lab'}</span>
-          <h2>{areaGlance ? 'Bereiche und Stats' : 'Muster sehen. Klarer steuern.'}</h2>
+          <h2>{areaGlance ? 'Rückblick' : 'Muster sehen. Klarer steuern.'}</h2>
           <p>{areaGlance ? 'Die Bereiche im Blick, darunter die Woche.' : 'Signale, Trends und Plan an einem Ort — ohne doppelte Eingaben.'}</p>
         </div>
       </section>
@@ -6840,7 +6833,7 @@ function DashboardPlusView({
       }
     })
     setActiveSection('shopping')
-    showToast(added ? `${name} auf die Kaufliste.` : `${name} ist schon auf der Kaufliste.`)
+    showToast(added ? `${name} auf die Einkaufsliste.` : `${name} ist schon auf der Einkaufsliste.`)
   }
 
   const removeShoppingItem = (index: number) => {
@@ -7077,7 +7070,7 @@ function DashboardPlusView({
                 type="search"
                 value={searchQuery}
                 onChange={event => setSearchQuery(event.target.value)}
-                placeholder="Suche in Todos, Listen, Medis…"
+                placeholder="Suche in Aufgaben, Listen, Medis…"
                 aria-label="Lab durchsuchen"
               />
             </label>
@@ -7157,7 +7150,7 @@ function DashboardPlusView({
         <section className="dashboard-plus-card--wide"><CapacityPanel result={capacity} onSettings={onOpenSettings} onMove={onCapacityMove} /></section>
         <section className="card dashboard-plus-card dashboard-plus-card--wide">
           <SectionTitle
-            eyebrow="Todos"
+            eyebrow="Aufgaben"
             title="Fokus"
             action={<button type="button" className="small-button labor-inline-create" onClick={() => onQuickAction('capture-task')}><Plus size={14} /> Aufgabe</button>}
           />
@@ -7526,7 +7519,7 @@ function DashboardPlusView({
                         className="secondary-button secondary-button--full"
                         onClick={() => addSupplementToShopping(item)}
                       >
-                        <ShoppingBag size={15} /> Auf Kaufliste
+                        <ShoppingBag size={15} /> Auf Einkaufsliste
                       </button>
                     </>
                   )}
@@ -7655,7 +7648,7 @@ function DashboardPlusView({
       <div className="dashboard-plus-grid">
         <section className="card dashboard-plus-card dashboard-plus-card--wide">
           <SectionTitle
-            eyebrow="Kaufliste"
+            eyebrow="Einkauf"
             title="Offen"
             action={<button type="button" className="small-button" onClick={() => onQuickAction('capture-shopping')}><Plus size={14} /> Artikel</button>}
           />
@@ -7697,10 +7690,10 @@ function DashboardPlusView({
       {!laborSearching && currentSection === 'stats' && (
       <div className="dashboard-plus-grid">
         <section className="card dashboard-plus-card">
-          <SectionTitle eyebrow="Stats" title="Diese Woche" />
+          <SectionTitle eyebrow="Statistik" title="Diese Woche" />
           <div className="labor-live-stats">
             <div className="kpi-card"><span>Schnitt</span><strong>{liveStats.average}%</strong></div>
-            <div className="kpi-card"><span>Best</span><strong>{liveStats.best}%</strong></div>
+            <div className="kpi-card"><span>Bester Tag</span><strong>{liveStats.best}%</strong></div>
             <div className="kpi-card"><span>Rhythmus</span><strong>{liveStats.rhythm}</strong><small>Tage</small></div>
             <div className="kpi-card">
               <span>Gewicht</span>
@@ -8199,7 +8192,7 @@ function FocusModal({
     <div className="focus-overlay" role="dialog" aria-modal="true" aria-labelledby="focus-title">
       <div className="focus-noise" aria-hidden="true" />
       <div className="focus-topbar">
-        <div className="brand brand--focus"><div className="brand__mark"><span /></div><strong>Life OS</strong></div>
+        <div className="brand brand--focus"><Layers size={30} aria-hidden /><strong>LifeOS</strong></div>
         <IconButton label="Fokusmodus schließen" onClick={onClose}><X size={19} /></IconButton>
       </div>
       <div className="focus-content">
@@ -8598,7 +8591,7 @@ function SettingsModal({
     <div className="modal-backdrop" role="presentation" onMouseDown={event => event.target === event.currentTarget && onClose()}>
       <div className="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <div className="modal-header">
-          <div><span className="eyebrow">Life OS</span><h2 id="settings-title">Einstellungen</h2></div>
+          <div><h2 id="settings-title">Einstellungen</h2></div>
           <IconButton label="Schließen" onClick={onClose}><X size={18} /></IconButton>
         </div>
 
@@ -8652,7 +8645,7 @@ function SettingsModal({
 
         <div className="settings-section" hidden={category !== 'devices'}>
           <h3>Integrationen</h3>
-          <p style={{ margin: '-6px 0 12px', fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+          <p style={{ margin: '-6px 0 12px', fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5 }}>
             Connectoren, Webhooks und Outbound-Events. Die Startseite bleibt unverändert.
           </p>
           <button type="button" className="secondary-button" onClick={onOpenIntegrations}>
@@ -8662,7 +8655,7 @@ function SettingsModal({
 
         <div className="settings-section" hidden={category !== 'routine'}>
           <h3>Tägliche Gewohnheiten</h3>
-          <p style={{ margin: '-6px 0 12px', fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+          <p style={{ margin: '-6px 0 12px', fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5 }}>
             Aktive Habits erscheinen in der Routine. Wochentage steuern, an welchen Tagen sie fällig sind (leer = jeden Tag).
           </p>
           <div className="habit-settings-list">
@@ -8713,7 +8706,7 @@ function SettingsModal({
 
         <div className="settings-section" hidden={category !== 'dashboard'}>
           <h3>Dashboard+ Reiter</h3>
-          <p style={{ margin: '-6px 0 12px', fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+          <p style={{ margin: '-6px 0 12px', fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5 }}>
             Reihenfolge und Sichtbarkeit der Dashboard+ Bereiche anpassen. Mindestens ein Reiter bleibt sichtbar.
           </p>
           <ul className="reorder-list">
@@ -9234,7 +9227,7 @@ function SettingsModal({
         <div className="settings-section" hidden={category !== 'devices'}>
           <h3>iPhone · Kurzbefehle</h3>
           <p className="settings-help">
-            In Kurzbefehle → „URL öffnen“. Life OS als PWA auf dem Home Screen speichern (Teilen → Zum Home-Bildschirm), dann bleiben Daten stabiler.
+            In Kurzbefehle → „URL öffnen“. LifeOS als PWA auf dem Home Screen speichern (Teilen → Zum Home-Bildschirm), dann bleiben Daten stabiler.
             Ray-Ban / Meta AI ohne Sync: URL mit <code>?action=note&amp;text=…</code> öffnen. Mit Sync: Webhook unten.
           </p>
           <div className="shortcut-recipe-list">
@@ -9502,12 +9495,12 @@ function SettingsModal({
                 </div>
               </div>
               <div className="settings-help glasses-hook-help">
-                <p>Ray-Ban Meta → Life OS (ohne Native-App):</p>
+                <p>Ray-Ban Meta → LifeOS (ohne Native-App):</p>
                 <ol>
                   <li>Brille: „Hey Meta, schick mir per WhatsApp: …“ oder in die iPhone-Notizen.</li>
                   <li>Kurzbefehle → Automation: neue WhatsApp-Nachricht von dir selbst, oder Teilen-Sheet aus Notizen.</li>
                   <li>Aktion „URL-Inhalt abrufen“: POST auf die Webhook-URL, JSON-Typ <code>note</code>, Text = Diktat.</li>
-                  <li>Life OS holt die Notiz beim nächsten Sync — Journal + Kurznotiz.</li>
+                  <li>LifeOS holt die Notiz beim nächsten Sync — Journal + Kurznotiz.</li>
                 </ol>
               </div>
               <p className="settings-help">

@@ -1,6 +1,6 @@
 import type { FormEvent, ReactNode } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Leaf } from 'lucide-react'
 import {
   LIFE_AREAS,
   areaLabel,
@@ -16,7 +16,7 @@ export function LifeOsPage({
   action,
   children,
 }: {
-  eyebrow: string
+  eyebrow?: string
   title: string
   action?: ReactNode
   children: ReactNode
@@ -26,7 +26,7 @@ export function LifeOsPage({
     <motion.div className="view-stack lifeos-page" initial={reduced ? false : { opacity: .97 }} animate={{ opacity: 1 }} transition={{ duration: .18, ease: [.23, 1, .32, 1] }}>
       <div className="page-intro">
         <div>
-          <span className="eyebrow">{eyebrow}</span>
+          {eyebrow && <span className="eyebrow">{eyebrow}</span>}
           <h2>{title}</h2>
         </div>
         {action && <div className="lifeos-page__action">{action}</div>}
@@ -47,7 +47,7 @@ export function LifeOsEmpty({
 }) {
   return (
     <div className="empty-state">
-      <div className="empty-state__icon" />
+      <div className="empty-state__icon"><Leaf size={22} aria-hidden="true" /></div>
       <h3>{title}</h3>
       <p>{text}</p>
       {action}
@@ -116,18 +116,18 @@ export function LifeAreaSelect({
   const hint = !value && inherited
     ? `Geerbt: ${areaLabel(inherited)}${source && source !== 'unclassified' ? '' : ''}`
     : !value
-      ? 'Unclassified'
+      ? 'Ohne Bereich'
       : undefined
 
   return (
     <label className={compact ? 'life-area-select life-area-select--compact' : 'text-field life-area-select'}>
-      {!compact && <span>Area</span>}
+      {!compact && <span>Bereich</span>}
       <select
         aria-label="Life Area"
         value={value ?? ''}
         onChange={event => onChange(parseLifeArea(event.target.value))}
       >
-        <option value="">{inherited ? `Geerbt · ${areaLabel(inherited)}` : 'Unclassified'}</option>
+        <option value="">{inherited ? `Geerbt · ${areaLabel(inherited)}` : 'Ohne Bereich'}</option>
         {LIFE_AREAS.map(area => (
           <option key={area.key} value={area.key}>{area.name}</option>
         ))}
@@ -145,9 +145,9 @@ export function LifeAreaFilter({
   onChange: (next: AreaFilter) => void
 }) {
   const options: Array<{ id: AreaFilter; label: string }> = [
-    { id: 'all', label: 'All' },
+    { id: 'all', label: 'Alle' },
     ...LIFE_AREAS.map(area => ({ id: area.key as AreaFilter, label: area.name })),
-    { id: 'unclassified', label: 'Unclassified' },
+    { id: 'unclassified', label: 'Ohne Bereich' },
   ]
   return (
     <div className="life-area-filter" role="group" aria-label="Nach Life Area filtern">

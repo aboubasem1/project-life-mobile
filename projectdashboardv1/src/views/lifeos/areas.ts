@@ -12,7 +12,6 @@ import {
   CheckCheck,
   ChartNoAxesCombined,
   Wallet,
-  Brain,
   Goal,
   Package,
   PenTool,
@@ -28,8 +27,6 @@ import {
   Layers,
   Timer,
   GitBranch,
-  BookOpen,
-  CalendarCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -40,10 +37,10 @@ export const sections: { name: string; items: Item[] }[] = [
     items: [
       ["Start", House, 0],
       ["Chat", MessageCircle, 5, "YO"],
-      ["Agenten", Bot, 1, "Paperclip OpenCode Hermes"],
-      ["Tasks", SquareCheckBig, 3, "Aufgaben"],
-      ["Wissen", Library, 2, "Reels Notizen"],
-      ["Lernen", GraduationCap, 4, "DJ"],
+      ["Agenten", Bot, 1, "KI-Studio Paperclip OpenCode Hermes"],
+      ["Heute", SquareCheckBig, 3, "Aufgaben Tasks Morning Gate Abend Routine"],
+      ["Wissen", Library, 2, "Reels Notizen Wissensnetz"],
+      ["Lernen", GraduationCap, 4, "DJ Lernstudio"],
     ],
   },
   {
@@ -53,17 +50,13 @@ export const sections: { name: string; items: Item[] }[] = [
       ["Studios", Layers, "/studios"],
       ["Kreativ", PenTool, "/studios/kreativ", "Design Creative Studio"],
       ["Eingang", Inbox, "/inbox"],
-      ["Wissensnetz", BookOpen, "/knowledge"],
       ["Transkripte", Clapperboard, "/knowledge?tab=transcript", "Reels"],
-      ["Lernstudio", Brain, "/studios/lernen"],
-      ["KI-Studio", Bot, "/studios/agenten", "Agenten"],
       ["Integrationen", SlidersHorizontal, "/integrations", "Avenkin Brille"],
     ],
   },
   {
     name: "Alltag und Lab",
     items: [
-      ["Heute", CalendarCheck, "/heute", "Morning Gate Abend Routine"],
       ["Plan", CalendarDays, "/lab/plan"],
       ["Rückblick", Activity, "/lab"],
       ["Lab", LayoutGrid, "/lab/daten/overview"],

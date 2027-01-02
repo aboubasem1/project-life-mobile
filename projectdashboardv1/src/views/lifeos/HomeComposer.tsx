@@ -88,7 +88,7 @@ export function HomeComposer({ onCreate, onArea, onSearch, onOpenYo, query, chan
     {notice && <small role="status">{notice}</small>}
     <div className="quickIcons" role="group" aria-label="Schnellaktionen">
       {([
-        ['Task erstellen', 'Task', ListPlus, () => create('Task')],
+        ['Aufgabe erstellen', 'Aufgabe', ListPlus, () => create('Task')],
         ['Wissen hinzufügen', 'Wissen', BookPlus, () => create('Wissen')],
         ['Agent starten', 'Agent', Bot, () => onArea(1)],
         ['Werkstatt öffnen', 'Werkstatt', Boxes, () => onArea('werkstatt=')],
@@ -103,7 +103,7 @@ export function HomeComposer({ onCreate, onArea, onSearch, onOpenYo, query, chan
       <div>
         <button type="button" aria-label="Schließen" onClick={() => modal.current?.close()}><X /></button>
         <button type="button" onClick={() => {modal.current?.close(); onSearch()}}><Search />LifeOS durchsuchen</button>
-        {sources.map(([kind, Icon]) => <button key={kind} type="button" onClick={() => create(kind)}><Icon />{kind === 'Task' ? 'Task erstellen' : kind}</button>)}
+        {sources.map(([kind, Icon]) => <button key={kind} type="button" onClick={() => create(kind)}><Icon />{kind === 'Task' ? 'Aufgabe erstellen' : kind}</button>)}
       </div>
     </dialog>
   </motion.div>

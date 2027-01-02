@@ -58,7 +58,7 @@ export const LAB_DATA_AREAS: LabDataArea[] = [
   },
   {
     id: 'todos',
-    label: 'Todos',
+    label: 'Aufgaben',
     hint: 'Offene Aufgaben',
     icon: ListTodo,
     group: 'focus',
@@ -90,14 +90,14 @@ export const LAB_DATA_AREAS: LabDataArea[] = [
   },
   {
     id: 'stats',
-    label: 'Stats',
+    label: 'Statistik',
     hint: 'Woche',
     icon: BarChart3,
     group: 'growth',
   },
   {
     id: 'shopping',
-    label: 'Kaufliste',
+    label: 'Einkauf',
     hint: 'Offene Artikel',
     icon: ShoppingCart,
     group: 'org',

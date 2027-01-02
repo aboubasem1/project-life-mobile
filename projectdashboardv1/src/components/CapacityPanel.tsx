@@ -51,8 +51,8 @@ export function CapacityPanel({ result, onSettings, onMove }: {
         </div>
       )}
       {plannedOverMinutes > 0 && result.moves.length === 0 && <p className="field-hint">Kein passender Verschiebevorschlag. Prüfe feste Aufgaben oder passe ihre Dauer an.</p>}
-      <details style={{ marginTop: 8 }}>
-        <summary style={{ cursor: 'pointer', fontSize: 12 }}>Details zur Schätzung</summary>
+      <details style={{ marginTop: 0 }}>
+        <summary style={{ cursor: 'pointer', fontSize: 13, lineHeight: '44px' }}>Details zur Schätzung</summary>
         <p className="field-hint">20 % Puffer · {result.completedMinutes} Min. bereits verbraucht · {result.estimatedCount} offene Aufgaben automatisch geschätzt. Nicht terminierte Fokusaufgaben sind eine Vorschau, keine festen Termine. Nicht erfasste Termine werden nicht berücksichtigt.</p>
         {conflicts.slice(1).map((conflict, index) => <p key={index}>{conflict.first} / {conflict.second}: {conflict.minutes} Min.</p>)}
         {status !== 'ok' && <p className="field-hint">Verschiebe weniger wichtige Aufgaben oder passe ihre Dauer an. LifeOS ändert nichts ohne dich.</p>}

@@ -12,7 +12,7 @@
   --sidebar: #f4f2ec;
   --text: #171a1b;
   --text-soft: rgba(23, 26, 27, 0.72);
-  --text-muted: rgba(23, 26, 27, 0.46);
+  --text-muted: rgba(23, 26, 27, 0.65);
   --border: rgba(23, 26, 27, 0.08);
   --border-strong: rgba(23, 26, 27, 0.14);
   --ice: #cfecf3;
@@ -39,6 +39,10 @@
   --radius-lg: 28px;
   --radius-xl: 36px;
   --sidebar-width: 244px;
+  --radius-control: 14px;
+  --radius-inner: 10px;
+  /* Icons and small text on the pale accent. */
+  --accent-ink: color-mix(in srgb, var(--accent-strong) 45%, var(--text));
 }
 
 :root[data-theme='dark'] {
@@ -50,7 +54,7 @@
   --sidebar: #171a1b;
   --text: #f4f2ec;
   --text-soft: rgba(244, 242, 236, 0.72);
-  --text-muted: rgba(244, 242, 236, 0.46);
+  --text-muted: rgba(244, 242, 236, 0.62);
   --border: rgba(244, 242, 236, 0.08);
   --border-strong: rgba(244, 242, 236, 0.14);
   --ice: #cfecf3;
@@ -202,46 +206,17 @@ button:disabled {
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
-.brand__mark {
-  position: relative;
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.46);
-  border-radius: 13px;
-  background:
-    radial-gradient(circle at 30% 30%, #f8c1b5 0 12%, transparent 13%),
-    linear-gradient(140deg, #dd8f79, #c2abc9 54%, #829d90);
-  box-shadow: inset 0 1px rgba(255, 255, 255, 0.35), 0 8px 20px rgba(132, 94, 86, 0.20);
-}
-
-.brand__mark span {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.72);
-  box-shadow: 9px 7px 0 rgba(255, 255, 255, 0.30);
-}
-
-.brand > div:last-child {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.brand > svg {
+  flex: none;
+  color: #528fc4;
 }
 
 .brand strong {
-  font-size: 15px;
-  letter-spacing: -0.02em;
-}
-
-.brand span {
-  color: var(--text-muted);
-  font-size: 11px;
+  font-size: 21px;
+  letter-spacing: -0.05em;
 }
 
 .sidebar-nav,
@@ -257,7 +232,7 @@ button:disabled {
 .nav-group-label,
 .eyebrow {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -328,7 +303,7 @@ button:disabled {
 
 .sidebar-status p {
   margin: 9px 0 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -350,7 +325,7 @@ button:disabled {
 .level-caption {
   margin: 10px 0 0;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .breakdown-list {
@@ -369,7 +344,7 @@ button:disabled {
 .breakdown-row__head span {
   color: var(--text-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .app-stage {
@@ -408,12 +383,12 @@ button:disabled {
 
 .icon-button {
   display: inline-grid;
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
   place-items: center;
   border: 1px solid var(--border);
-  border-radius: 13px;
+  border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--text-soft);
   cursor: pointer;
@@ -447,7 +422,7 @@ button:disabled {
   border-radius: 999px;
   background: var(--surface);
   color: var(--text-soft);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
 }
 
@@ -522,7 +497,7 @@ button:disabled {
 }
 
 .date-chip span {
-  font-size: 10px;
+  font-size: 12px;
   text-transform: uppercase;
 }
 
@@ -538,7 +513,7 @@ button:disabled {
 
 .date-chip.is-selected {
   border-color: transparent;
-  background: var(--ice, var(--accent));
+  background: var(--accent-soft);
   color: var(--text);
   box-shadow: none;
 }
@@ -622,7 +597,7 @@ button:disabled {
   gap: 10px;
   margin-top: 24px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .hero-card__next strong {
@@ -649,9 +624,9 @@ button:disabled {
   justify-content: center;
   gap: 9px;
   padding: 0 17px;
-  border-radius: 14px;
-  font-size: 12px;
-  font-weight: 700;
+  border-radius: var(--radius-control);
+  font-size: 13px;
+  font-weight: 650;
   transition: transform 150ms ease, box-shadow 150ms ease, background 150ms ease;
 }
 
@@ -669,7 +644,7 @@ button:disabled {
 .primary-button span {
   margin-left: 5px;
   opacity: 0.62;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .primary-button:hover,
@@ -690,17 +665,14 @@ button:disabled {
 }
 
 .small-button {
-  min-height: 36px;
   padding: 0 12px;
-  border-radius: 12px;
-  font-size: 11px;
 }
 
 .text-button,
 .card-link {
   background: transparent;
   color: var(--text-soft);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
 }
 
@@ -742,7 +714,7 @@ button:disabled {
 
 .progress-ring__inner span {
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.2;
 }
 
@@ -892,7 +864,7 @@ button:disabled {
 
 .energy-option small {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
@@ -987,11 +959,11 @@ button:disabled {
 
 .task-check {
   display: grid;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
@@ -1026,7 +998,7 @@ button:disabled {
 .task-title span,
 .editable-task__content span {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .is-done .task-title strong,
@@ -1123,7 +1095,7 @@ button:disabled {
   display: grid;
   place-items: center;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .routine-item__icon {
@@ -1338,7 +1310,7 @@ button:disabled {
   gap: 4px;
   margin-top: 10px;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .strength-list {
@@ -1360,7 +1332,7 @@ button:disabled {
 
 .strength-row span {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .habit-settings-list {
@@ -1380,15 +1352,15 @@ button:disabled {
 }
 
 .weekday-chip {
-  min-width: 34px;
-  min-height: 30px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 6px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-inner);
   background: var(--surface-soft);
   color: var(--text-muted);
   cursor: pointer;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
 }
 
@@ -1421,7 +1393,7 @@ button:disabled {
 
 .routine-item.is-deferred .routine-item__copy small {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.3;
 }
@@ -1473,7 +1445,7 @@ button:disabled {
 
 .metric-summary-grid span {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .metric-summary-grid strong {
@@ -1590,7 +1562,7 @@ button:disabled {
 .editable-task {
   display: grid;
   min-height: 72px;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 10px;
@@ -1619,9 +1591,6 @@ button:disabled {
 }
 
 .editable-task__actions .icon-button {
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
   border: 0;
   background: transparent;
 }
@@ -1638,7 +1607,7 @@ button:disabled {
   background: color-mix(in srgb, var(--priority-color) 12%, transparent);
   color: var(--priority-color);
   cursor: pointer;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.02em;
   touch-action: manipulation;
@@ -1724,7 +1693,7 @@ button:disabled {
 }
 
 .duration-button span {
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .duration-button.is-active {
@@ -1878,9 +1847,9 @@ button:disabled {
 }
 
 .soft-duration-presets .choice-button {
-  min-height: 34px;
+  min-height: 44px;
   padding: 0 11px;
-  font-size: 10px;
+  font-size: 12px;
   opacity: 0.92;
 }
 
@@ -1891,20 +1860,20 @@ button:disabled {
 }
 
 .choice-button {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface-soft);
   color: var(--text-soft);
   cursor: pointer;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .choice-button.is-active {
   border-color: transparent;
   background: var(--accent-soft);
-  color: var(--accent-strong);
+  color: var(--accent-ink);
 }
 
 .reorder-list {
@@ -1944,9 +1913,6 @@ button:disabled {
 }
 
 .reorder-row .icon-button {
-  width: 32px;
-  min-width: 32px;
-  height: 32px;
   border: 0;
   background: transparent;
 }
@@ -2003,7 +1969,7 @@ button:disabled {
 .number-field strong {
   padding-right: 14px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .form-grid,
@@ -2033,7 +1999,7 @@ button:disabled {
 .form-actions > span {
   margin-right: auto;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .kpi-grid {
@@ -2053,7 +2019,7 @@ button:disabled {
 .kpi-card > span,
 .kpi-card small {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .kpi-card strong {
@@ -2073,7 +2039,7 @@ button:disabled {
   background: linear-gradient(180deg, color-mix(in srgb, var(--accent-soft) 55%, var(--surface)) 0%, var(--surface) 100%);
   color: var(--accent-strong);
   cursor: pointer;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.01em;
   touch-action: manipulation;
@@ -2087,7 +2053,7 @@ button:disabled {
 }
 
 .badge-button svg {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .badge-button--icon {
@@ -2146,7 +2112,7 @@ button:disabled {
   padding: 1px 7px;
   border-radius: 999px;
   background: rgba(127, 127, 127, 0.18);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -2157,7 +2123,7 @@ button:disabled {
   gap: 6px;
   padding: 4px 10px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.01em;
 }
@@ -2221,7 +2187,7 @@ button.status-chip.status-chip--good {
 .prog-sub {
   margin-top: 2px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .prog-sub + .status-chip {
@@ -2318,7 +2284,7 @@ button.status-chip.status-chip--good {
 
 .week-day {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -2329,7 +2295,7 @@ button.status-chip.status-chip--good {
 .heatmap-title {
   margin-bottom: 10px;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
 }
@@ -2446,7 +2412,7 @@ button.status-chip.status-chip--good {
   display: block;
   margin-top: 2px;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.35;
 }
 
@@ -2551,7 +2517,7 @@ button.status-chip.status-chip--good {
   .lab-data-mobile__eyebrow {
     margin: 0;
     color: var(--text-muted);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.12em;
     text-transform: uppercase;
@@ -2573,7 +2539,7 @@ button.status-chip.status-chip--good {
   }
 
   .lab-data-mobile__actions .icon-button.is-active {
-    background: color-mix(in srgb, #CFECF3 55%, var(--surface-solid));
+    background: var(--accent-soft);
   }
 
   .lab-data-mobile__more {
@@ -2619,7 +2585,7 @@ button.status-chip.status-chip--good {
     min-height: 48px;
     padding: 8px 12px;
     border: 1px solid var(--border-strong);
-    border-radius: 16px;
+    border-radius: var(--radius-control);
     background: color-mix(in srgb, var(--surface-solid) 88%, transparent);
     color: inherit;
     font: inherit;
@@ -2633,7 +2599,7 @@ button.status-chip.status-chip--good {
     width: 32px;
     height: 32px;
     border-radius: 10px;
-    background: color-mix(in srgb, #CFECF3 55%, var(--bg));
+    background: var(--accent-soft);
     color: var(--text);
   }
 
@@ -2659,8 +2625,8 @@ button.status-chip.status-chip--good {
     min-height: 44px;
     padding: 0 12px;
     border: 1px solid transparent;
-    border-radius: 999px;
-    background: color-mix(in srgb, #CFECF3 70%, var(--surface-solid));
+    border-radius: var(--radius-control);
+    background: var(--accent-soft);
     color: var(--text);
     font: inherit;
     font-size: 13px;
@@ -2771,8 +2737,8 @@ button.status-chip.status-chip--good {
 }
 
 .lab-data-sheet__row.is-active {
-  border-color: color-mix(in srgb, #CFECF3 70%, var(--border-strong));
-  background: color-mix(in srgb, #CFECF3 48%, var(--bg));
+  border-color: var(--accent-strong);
+  background: var(--accent-soft);
 }
 
 .lab-data-sheet__row-icon {
@@ -2781,7 +2747,7 @@ button.status-chip.status-chip--good {
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  background: color-mix(in srgb, #CFECF3 40%, var(--surface-solid));
+  background: var(--accent-soft);
 }
 
 .lab-data-sheet__row-copy {
@@ -2846,7 +2812,7 @@ button.status-chip.status-chip--good {
   background: var(--surface);
   color: var(--text-muted);
   cursor: pointer;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   text-align: center;
   touch-action: manipulation;
@@ -3013,13 +2979,13 @@ button.status-chip.status-chip--good {
 .dashboard-plus-input {
   width: 100%;
   min-width: 0;
-  height: 40px;
+  height: 44px;
   padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   background: var(--surface-soft);
   color: var(--text);
-  font-size: 12px;
+  font-size: 16px;
 }
 
 .dashboard-plus-input::placeholder {
@@ -3092,7 +3058,7 @@ button.status-chip.status-chip--good {
 }
 
 .dashboard-plus-supp-label {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -3109,7 +3075,7 @@ button.status-chip.status-chip--good {
   border-radius: 10px;
   background: color-mix(in srgb, var(--warning) 12%, var(--surface-soft));
   color: var(--warning);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
   font-weight: 500;
 }
@@ -3146,7 +3112,7 @@ button.status-chip.status-chip--good {
   color: var(--text-muted);
   cursor: pointer;
   touch-action: manipulation;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -3156,7 +3122,7 @@ button.status-chip.status-chip--good {
 .dashboard-plus-goal-eta {
   margin-top: 8px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .dashboard-plus-tabs {
@@ -3183,10 +3149,10 @@ button.status-chip.status-chip--good {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 10px 0 14px;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--radius-inner);
   background: transparent;
   color: var(--text-soft);
   cursor: pointer;
@@ -3219,15 +3185,15 @@ button.status-chip.status-chip--good {
   padding: 0 7px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--text) 7%, transparent);
-  color: var(--text-muted);
-  font-size: 11px;
+  color: var(--text-soft);
+  font-size: 12px;
   font-weight: 650;
   line-height: 1;
 }
 
 .project-tab.active .tab-count {
   background: var(--accent-soft);
-  color: var(--accent-strong);
+  color: var(--accent-ink);
 }
 
 .dashboard-plus-board-summary {
@@ -3265,13 +3231,6 @@ button.status-chip.status-chip--good {
   flex-shrink: 0;
 }
 
-.dashboard-plus-shop-actions .icon-button {
-  width: 32px;
-  min-width: 32px;
-  height: 32px;
-  border-radius: 10px;
-}
-
 .shop-item.is-done {
   opacity: 0.55;
 }
@@ -3283,7 +3242,7 @@ button.status-chip.status-chip--good {
   height: 38px;
   border-radius: 13px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   flex-shrink: 0;
 }
 
@@ -3387,7 +3346,7 @@ button.status-chip.status-chip--good {
 
 .finance-kpi__label {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -3403,7 +3362,7 @@ button.status-chip.status-chip--good {
 
 .finance-kpi__meta {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .finance-next {
@@ -3447,7 +3406,7 @@ button.status-chip.status-chip--good {
   border-radius: 12px;
   background: color-mix(in srgb, var(--warning) 10%, var(--surface-soft));
   color: var(--text-soft);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.45;
 }
 
@@ -3482,7 +3441,7 @@ button.status-chip.status-chip--good {
 }
 
 .fin-section-label svg {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .dashboard-plus-bill-list {
@@ -3562,7 +3521,7 @@ button.status-chip.status-chip--good {
   border-radius: 999px;
   padding: 6px 10px;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   cursor: pointer;
   white-space: nowrap;
@@ -3648,7 +3607,7 @@ button.status-chip.status-chip--good {
 .dashboard-plus-input--due {
   max-width: 160px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .bill-amount-field {
@@ -3676,7 +3635,7 @@ button.status-chip.status-chip--good {
   border-radius: 999px;
   background: var(--surface-solid);
   color: var(--text-soft);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
   cursor: pointer;
 }
@@ -3699,7 +3658,7 @@ button.status-chip.status-chip--good {
   border-radius: 999px;
   background: color-mix(in srgb, var(--text) 6%, transparent);
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
 }
 
@@ -3724,7 +3683,7 @@ button.status-chip.status-chip--good {
   gap: 12px;
   flex-wrap: wrap;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .bar-chart {
@@ -3745,7 +3704,7 @@ button.status-chip.status-chip--good {
 
 .bar-value {
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .bar-track {
@@ -3765,12 +3724,12 @@ button.status-chip.status-chip--good {
 }
 
 .bar-column strong {
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .bar-column small {
   color: var(--text-muted);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .rhythm-row {
@@ -3802,7 +3761,7 @@ button.status-chip.status-chip--good {
 
 .rhythm-row span {
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .radial-mini {
@@ -3869,7 +3828,7 @@ button.status-chip.status-chip--good {
 .field-hint {
   margin: -5px 0 0;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -3888,22 +3847,22 @@ button.status-chip.status-chip--good {
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   padding: 5px;
-  border-radius: 15px;
+  border-radius: var(--radius-control);
   background: var(--surface-soft);
 }
 
 .theme-segment button {
   display: flex;
-  min-height: 42px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
   gap: 8px;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--radius-inner);
   background: transparent;
   color: var(--text-soft);
   cursor: pointer;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .theme-segment button.is-active {
@@ -3924,7 +3883,7 @@ button.status-chip.status-chip--good {
 .settings-note p {
   margin: 0;
   color: var(--text-soft);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.55;
 }
 
@@ -4047,7 +4006,7 @@ button.status-chip.status-chip--good {
   margin-top: 7px;
   color: currentColor;
   opacity: 0.58;
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
   padding: 0 4px;
 }
@@ -4126,7 +4085,7 @@ button.status-chip.status-chip--good {
   background: rgba(255, 255, 255, 0.24);
   color: currentColor;
   cursor: pointer;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .focus-duration-row button.is-active {
@@ -4221,14 +4180,15 @@ button.status-chip.status-chip--good {
   background: var(--text);
   color: var(--surface-solid);
   box-shadow: var(--shadow-lg);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .toast button {
   margin-left: auto;
   border: 0;
   background: transparent;
-  color: var(--accent);
+  color: inherit;
+  text-decoration: underline;
   cursor: pointer;
   font-weight: 700;
 }
@@ -4289,7 +4249,6 @@ button.status-chip.status-chip--good {
     min-width: 44px;
     height: 44px;
   }
-  .brand--mobile .brand__mark { width: 32px; height: 32px; border-radius: 11px; }
   /* Clear fixed header + Dynamic Island (iPhone 17 Pro: sat≈62) so content never sits under chrome. */
   .app-main {
     min-width: 0;
@@ -4358,11 +4317,11 @@ button.status-chip.status-chip--good {
     grid-template-columns: 1fr;
   }
   .editable-task {
-    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-columns: 44px minmax(0, 1fr);
     align-items: start;
   }
   .editable-task__actions {
-    grid-column: 2;
+    grid-column: 1 / -1;
     justify-content: flex-start;
     flex-wrap: wrap;
   }
@@ -4374,7 +4333,7 @@ button.status-chip.status-chip--good {
      a plain task label, so the app-wide 2-row stack above leaves a large
      empty gap before the delete button. Keep them as a single aligned row. */
   .dashboard-plus-view .editable-task {
-    grid-template-columns: 36px minmax(0, 1fr) 76px;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
     align-items: start;
   }
   .dashboard-plus-view .editable-task .task-check {
@@ -4642,16 +4601,16 @@ button.status-chip.status-chip--good {
   .hero-card__actions .primary-button span {
     display: inline;
     margin-left: 4px;
-    font-size: 11px;
+    font-size: 12px;
     opacity: 0.8;
     white-space: nowrap;
   }
-  .date-chip { width: 44px; height: 56px; border-radius: 15px; flex: 0 0 auto; }
+  .date-chip { width: 44px; height: 56px; border-radius: var(--radius-control); flex: 0 0 auto; }
   .date-strip { gap: 4px; justify-content: flex-start; padding-inline: 2px; }
   .badge-button {
     min-height: 38px;
     padding-inline: 11px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .badge-button--icon {
     width: 38px;
@@ -4741,7 +4700,7 @@ button.status-chip.status-chip--good {
     scroll-snap-align: start;
   }
   .dashboard-plus-tab span {
-    font-size: 10px;
+    font-size: 12px;
   }
 }
 
@@ -4790,6 +4749,8 @@ button.status-chip.status-chip--good {
 .swipe-row__front {
   position: relative;
   z-index: 1;
+  border-radius: inherit;
+  background: var(--surface-solid);
   transition: transform 0.12s ease;
 }
 
@@ -4817,7 +4778,7 @@ button.status-chip.status-chip--good {
 .context-menu__title {
   padding: 8px 10px 6px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -4895,7 +4856,7 @@ button.status-chip.status-chip--good {
 
 .labor-search-hit span {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   flex-shrink: 0;
 }
 
@@ -4928,7 +4889,7 @@ button.status-chip.status-chip--good {
   gap: 4px;
   margin: 8px 0 6px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -5006,7 +4967,7 @@ button.status-chip.status-chip--good {
   border-radius: 999px;
   background: var(--surface-soft);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -5196,7 +5157,7 @@ button.status-chip.status-chip--good {
 
 .macro-ring small {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 @media (max-width: 720px) {
@@ -5270,13 +5231,13 @@ button.status-chip.status-chip--good {
 
 .labor-week-bar small {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .labor-stats-note {
   margin: 0 0 12px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
@@ -5369,17 +5330,9 @@ button.status-chip.status-chip--good {
 }
 
 .splash-screen__mark {
-  width: 62px;
-  height: 62px;
   margin-bottom: 8px;
-  border-radius: 20px;
+  color: #528fc4;
   animation: splash-mark 2.4s ease-in-out infinite;
-}
-
-.splash-screen__mark span {
-  width: 18px;
-  height: 18px;
-  box-shadow: 13px 10px 0 rgba(255, 255, 255, 0.30);
 }
 
 @keyframes splash-mark {
@@ -5441,7 +5394,7 @@ button.status-chip.status-chip--good {
   --mg-ink: #171a1b;
   --mg-ice: #cfecf3;
   --mg-pill: #ffffff;
-  --mg-muted: rgba(23, 26, 27, 0.48);
+  --mg-muted: rgba(23, 26, 27, 0.65);
   --mg-soft: rgba(23, 26, 27, 0.62);
   position: fixed;
   inset: 0;
@@ -5525,7 +5478,7 @@ button.status-chip.status-chip--good {
 
 .morning-gate__kicker {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -5745,7 +5698,7 @@ button.status-chip.status-chip--good {
 }
 
 .morning-gate__choice-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -5889,7 +5842,7 @@ button.status-chip.status-chip--good {
   display: block;
   margin-top: 2px;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -5961,7 +5914,7 @@ button.status-chip.status-chip--good {
 .heute-pill__copy em,
 .heute-next__row em {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -6051,14 +6004,13 @@ button.status-chip.status-chip--good {
   gap: 8px;
   margin-bottom: 8px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   background: #cfecf3;
   color: #171a1b;
   cursor: pointer;
   font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0;
 }
 
 .heute-range {
@@ -6244,13 +6196,7 @@ button.status-chip.status-chip--good {
   background: var(--bg);
 }
 
-.life-app--heute .brand--mobile strong {
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
-.life-app--heute .mobile-header .icon-button {
+.mobile-header .icon-button {
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -6273,7 +6219,7 @@ button.status-chip.status-chip--good {
   padding: 2px 7px;
   border-radius: 999px;
   background: var(--surface-soft);
-  font-size: 10px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -6602,7 +6548,7 @@ button.status-chip.status-chip--good {
   gap: 12px;
   margin-top: 8px;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .quick-note-card__actions {
@@ -6652,14 +6598,14 @@ button.status-chip.status-chip--good {
   display: block;
   margin-top: 2px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .shortcut-recipe code {
   display: block;
   margin-top: 6px;
   color: var(--text-soft);
-  font-size: 10px;
+  font-size: 12px;
   word-break: break-all;
 }
 
@@ -6746,7 +6692,7 @@ button.status-chip.status-chip--good {
 
 .sync-pair-code span {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* ---------- Stats polish: KPI trend + progress ---------- */
@@ -6763,7 +6709,7 @@ button.status-chip.status-chip--good {
   gap: 2px;
   padding: 3px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 640;
 }
 
@@ -6803,8 +6749,8 @@ button.status-chip.status-chip--good {
 
 .accent-swatch {
   display: grid;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   border: 2px solid transparent;
   border-radius: 50%;
@@ -7028,7 +6974,7 @@ button.status-chip.status-chip--good {
   display: block;
   margin-top: 2px;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.35;
 }
 
@@ -7143,7 +7089,7 @@ button.status-chip.status-chip--good {
   place-items: center;
   border-radius: 12px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 12px;
   font-weight: 750;
 }
@@ -7155,8 +7101,8 @@ button.status-chip.status-chip--good {
 }
 
 .ritual-config-card__title > span {
-  color: var(--accent);
-  font-size: 9px;
+  color: var(--accent-ink);
+  font-size: 12px;
   font-weight: 750;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -7170,19 +7116,12 @@ button.status-chip.status-chip--good {
 .ritual-config-card__title > small {
   margin-top: 2px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .ritual-config-card__actions {
   display: flex;
   gap: 3px;
-}
-
-.ritual-config-card__actions .icon-button {
-  width: 32px;
-  min-width: 32px;
-  height: 32px;
-  min-height: 32px;
 }
 
 .ritual-config-card__body {
@@ -7206,7 +7145,7 @@ button.status-chip.status-chip--good {
   display: block;
   margin-bottom: 7px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .ritual-duration,
@@ -7414,7 +7353,7 @@ button.status-chip.status-chip--good {
 .knowledge-detail__meta span,
 .knowledge-card__status,
 .knowledge-chip {
-  font-size: 0.72rem;
+  font-size: .75rem;
   color: var(--text-muted);
   padding: 4px 8px;
   border-radius: 999px;
@@ -7884,7 +7823,7 @@ button.status-chip.status-chip--good {
 }
 
 .knowledge-graph__edge.is-active {
-  stroke: var(--accent);
+  stroke: var(--accent-strong);
   stroke-width: 2.25;
 }
 
@@ -7898,11 +7837,11 @@ button.status-chip.status-chip--good {
 .knowledge-graph__node.is-goal { fill: color-mix(in srgb, #36b88c 28%, var(--surface)); }
 .knowledge-graph__node.is-project { fill: color-mix(in srgb, #d99a2b 24%, var(--surface)); }
 .knowledge-graph__node.is-decision { fill: color-mix(in srgb, #6a8cff 26%, var(--surface)); }
-.knowledge-graph__node.is-active { stroke: var(--accent); stroke-width: 2.5; }
+.knowledge-graph__node.is-active { stroke: var(--accent-strong); stroke-width: 2.5; }
 
 .knowledge-graph__label {
   fill: var(--text);
-  font-size: 8px;
+  font-size: 12px;
   pointer-events: none;
 }
 
@@ -8087,7 +8026,7 @@ button.status-chip.status-chip--good {
   border-radius: 999px;
   background: color-mix(in srgb, var(--text-muted) 14%, transparent);
   color: var(--text-muted);
-  font-size: .7rem;
+  font-size: .75rem;
   font-style: normal;
   white-space: nowrap;
 }
@@ -8113,7 +8052,7 @@ button.status-chip.status-chip--good {
 .reel-claim.is-supported { border-left-color: #36b88c; }
 .reel-claim.is-contradicted { border-left-color: #d65c5c; }
 .reel-claim div { display: grid; gap: 4px; }
-.reel-claim strong { font-size: .74rem; text-transform: uppercase; color: var(--text-muted); }
+.reel-claim strong { font-size: .75rem; text-transform: uppercase; color: var(--text-muted); }
 .reel-claim small { color: var(--text-muted); }
 .reel-claim ul { margin: 2px 0 0; padding-left: 18px; }
 .reel-transcript { max-height: 260px; overflow: auto; margin-top: 9px; padding: 11px; border-radius: 10px; background: color-mix(in srgb, var(--surface) 88%, black 12%); white-space: pre-wrap; line-height: 1.55; }
@@ -8154,7 +8093,7 @@ button.status-chip.status-chip--good {
 .lifeos-list-item span,
 .lifeos-palette-item span {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .lifeos-list-item.is-active {
@@ -8271,14 +8210,14 @@ button.status-chip.status-chip--good {
 }
 
 .life-area-chip {
-  min-height: 32px;
-  padding: 4px 10px;
+  min-height: 44px;
+  padding: 4px 14px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface-soft);
   color: var(--text-soft);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .life-area-chip.is-active {
@@ -8293,7 +8232,7 @@ button.status-chip.status-chip--good {
   gap: 6px;
   margin-top: 8px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .life-area-dot {
@@ -8325,10 +8264,10 @@ button.status-chip.status-chip--good {
 }
 
 .life-area-select--compact select {
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 8px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   background: var(--surface-soft);
   color: var(--text);
   font: inherit;
@@ -8343,9 +8282,10 @@ button.status-chip.status-chip--good {
 
 .life-area-group-toggle {
   display: flex;
+  min-height: 44px;
   align-items: center;
   gap: 8px;
-  margin: 0 0 12px;
+  margin: 0 0 4px;
   color: var(--text-soft);
   font-size: 12px;
 }
@@ -8480,8 +8420,8 @@ button.status-chip.status-chip--good {
 }
 
 .evening-gate__prep-list .icon-button {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   color: var(--mg-muted);
   background: transparent;
 }
@@ -8606,7 +8546,7 @@ button.status-chip.status-chip--good {
 
 .private-vault__field > span {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -8632,7 +8572,7 @@ button.status-chip.status-chip--good {
   border-radius: 13px;
   background: var(--surface-soft);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .private-vault__stack .private-vault__pending,
@@ -8736,12 +8676,12 @@ button.status-chip.status-chip--good {
   display: block;
   margin-top: 7px;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .private-vault__notes .icon-button {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   color: var(--text-muted);
   background: transparent;
 }
@@ -8859,7 +8799,7 @@ button.status-chip.status-chip--good {
   bottom: 0;
   left: 0;
   border-radius: 999px;
-  background: color-mix(in srgb, #CFECF3 72%, var(--surface-solid));
+  background: var(--accent-soft);
   box-shadow: 0 1px 2px rgba(17, 19, 18, 0.08);
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
@@ -8963,7 +8903,7 @@ button.status-chip.status-chip--good {
 
 .lab-status__grid span {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -9701,7 +9641,7 @@ button.status-chip.status-chip--good {
   padding: 10px;
   border-radius: 12px;
   background: var(--bg-deep);
-  font-size: 0.72rem;
+  font-size: .75rem;
   line-height: 1.35;
 }
 
@@ -9908,7 +9848,7 @@ button.status-chip.status-chip--good {
 }
 
 /* YO: quiet, one-tap entry; the existing chat unfolds without another screen. */
-.icon-button.yo-launcher {
+.icon-button.icon-button.yo-launcher {
   min-width: 44px;
   width: 44px;
   height: 44px;
@@ -9917,9 +9857,6 @@ button.status-chip.status-chip--good {
   color: var(--text);
   background: color-mix(in srgb, var(--ice) 42%, var(--surface-solid));
   transition: transform 180ms ease, background 180ms ease;
-}
-.life-app--heute .mobile-header .icon-button.yo-launcher {
-  background: color-mix(in srgb, var(--ice) 42%, var(--surface-solid));
 }
 .yo-launcher:active { transform: scale(0.9); }
 .yo-launcher:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
@@ -10146,7 +10083,7 @@ button.status-chip.status-chip--good {
   border-radius: 999px;
   background: var(--accent);
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 600;
 }
@@ -10198,7 +10135,7 @@ button.status-chip.status-chip--good {
   padding: 1px 8px;
   border-radius: 999px;
   background: var(--accent);
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 600;
 }

@@ -45,7 +45,7 @@ function StudiosHome({ dueCount, inboxCount, onOpenWerkstatt }: {
   onOpenWerkstatt: () => void
 }) {
   return (
-    <LifeOsPage eyebrow="Übersicht" title="Studios">
+    <LifeOsPage title="Studios">
       <div className="studios-grid">
         <button type="button" className="studios-tile" onClick={() => navigateHashWithSection('learning')}>
           <GraduationCap size={22} aria-hidden />
@@ -120,7 +120,7 @@ function LearningStudio({ items, reviews, onReviewsChange, onAskYo }: {
     .sort((a, b) => a - b)[0]
 
   return (
-    <LifeOsPage eyebrow="Studio" title="Lernen" action={
+    <LifeOsPage eyebrow="Studios" title="Lernen" action={
       <button type="button" className="small-button" onClick={navigateStudios}>Zur Übersicht</button>
     }>
       {due.length ? (
@@ -147,7 +147,7 @@ function LearningStudio({ items, reviews, onReviewsChange, onAskYo }: {
         <p className="field-hint">Stelle YO eine Frage mit dem Stil „Interaktiv“. Schätze zuerst deine Sicherheit ein und wähle dann eine Antwort. Das Feedback ist lokal. Eine Folgefrage wird erst beim Senden an YO übermittelt.</p>
         <div className="lifeos-actions">
           <button type="button" className="primary-button" onClick={onAskYo}>YO fragen</button>
-          <button type="button" className="secondary-button" onClick={() => navigateKnowledgeHash({})}>Wissen-Bibliothek</button>
+          <button type="button" className="secondary-button" onClick={() => navigateKnowledgeHash({})}>Wissen öffnen</button>
         </div>
       </section>
     </LifeOsPage>
@@ -158,7 +158,7 @@ function LearningStudio({ items, reviews, onReviewsChange, onAskYo }: {
 function CreativeStudio() {
   const [previewOpen, setPreviewOpen] = useState(false)
   return (
-    <LifeOsPage eyebrow="Studio" title="Kreativ & Design" action={
+    <LifeOsPage eyebrow="Studios" title="Kreativ & Design" action={
       <button type="button" className="small-button" onClick={navigateStudios}>Zur Übersicht</button>
     }>
       <section className="card">
@@ -168,7 +168,7 @@ function CreativeStudio() {
           <button type="button" className="primary-button" onClick={() => navigateKnowledgeHash({ surface: 'processing' })}>
             Reel-Verarbeitung öffnen
           </button>
-          <button type="button" className="secondary-button" onClick={() => navigateKnowledgeHash({})}>Zur Bibliothek</button>
+          <button type="button" className="secondary-button" onClick={() => navigateKnowledgeHash({})}>Zum Wissen</button>
         </div>
       </section>
 

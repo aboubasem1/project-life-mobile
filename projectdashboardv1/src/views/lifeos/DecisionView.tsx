@@ -32,8 +32,7 @@ export function DecisionView({
 
   return (
     <LifeOsPage
-      eyebrow="Decide"
-      title="Decision Journal"
+      title="Entscheidungen"
       action={(
         <button
           type="button"

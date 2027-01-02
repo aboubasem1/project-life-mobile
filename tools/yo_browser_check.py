@@ -143,7 +143,7 @@ def check(browser, root, width, height, shots=None):
     assert launcher.bounding_box()["height"] >= 44
     page.get_by_role("button", name="Navigation öffnen").click()
     areas = page.get_by_role("dialog", name="Alle Bereiche")
-    expect(areas.locator(".areaGrid button")).to_have_count(32)
+    expect(areas.locator(".areaGrid button")).to_have_count(28)
     areas.get_by_role("searchbox").fill("Reels")
     expect(areas.locator(".areaGrid button")).to_have_count(2)
     areas.get_by_role("button", name="Schließen").click()
@@ -155,7 +155,7 @@ def check(browser, root, width, height, shots=None):
     expect(focus_home.get_by_role("button", name="Diktieren")).to_be_visible()
     focus_home.get_by_role("button", name="Hinzufügen", exact=True).click()
     additions = page.get_by_role("dialog", name="Hinzufügen")
-    for item in ["Task erstellen", "Notiz", "Link", "Video", "Reel-Transkript", "Upload"]:
+    for item in ["Aufgabe erstellen", "Notiz", "Link", "Video", "Reel-Transkript", "Upload"]:
         expect(additions.get_by_role("button", name=item, exact=True)).to_be_visible()
     additions.get_by_role("button", name="Schließen").click()
     expect(dialog).not_to_be_visible()

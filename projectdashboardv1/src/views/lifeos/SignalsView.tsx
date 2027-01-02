@@ -48,7 +48,7 @@ export function SignalsView({
   }
 
   return (
-    <LifeOsPage eyebrow="Measure" title="Signale & Planned vs Actual">
+    <LifeOsPage title="Signale">
       <section className="card">
         <form onSubmit={submitSignal}>
           <div className="lifeos-chip-row">
@@ -80,7 +80,7 @@ export function SignalsView({
       </section>
 
       <section className="card">
-        <span className="eyebrow">Planned vs Actual</span>
+        <span className="eyebrow">Geplant und tatsächlich</span>
         <form onSubmit={submitActivity}>
           <Field label="Aktivität"><input value={title} onChange={event => setTitle(event.target.value)} placeholder="Projekt A / Training" required /></Field>
           <div className="lifeos-inline">
@@ -90,7 +90,7 @@ export function SignalsView({
           </div>
           <LifeAreaSelect value={activityArea} onChange={setActivityArea} />
           <p className="field-hint">Keine Werte erfinden. Leer lassen, wenn unbekannt.</p>
-          <button type="submit" className="secondary-button">Activity speichern</button>
+          <button type="submit" className="secondary-button">Aktivität speichern</button>
         </form>
       </section>
 
@@ -110,7 +110,7 @@ export function SignalsView({
 
       {activities.length > 0 && (
         <section className="card">
-          <span className="eyebrow">Activities</span>
+          <span className="eyebrow">Aktivitäten</span>
           {[...activities].reverse().slice(0, 20).map(item => (
             <div key={item.id} className="lifeos-list-item">
               <strong>{item.title}</strong>
