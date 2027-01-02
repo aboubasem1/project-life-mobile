@@ -212,6 +212,7 @@ import {
   relatedIds,
   refreshDecisionStatus,
   upsertRelation,
+  searchLifeOs,
   groupByResolvedArea,
   lifeAreaTransitionEvents,
   matchesAreaFilter,
@@ -226,6 +227,7 @@ import {
   type LifeAreaKey,
   type Review,
   type ReviewType,
+  type SearchHit,
 } from './lib/lifeos'
 import { applyConvertToDashboard } from './lib/lifeos/dashboardBridge'
 import {
@@ -3265,6 +3267,35 @@ function App() {
     return target != null && view === target
   })
 
+  const searchState = lifeOs.state
+  const searchProjects = dashboardPlus.boards
+  const searchGoals = dashboardPlus.goals
+  const searchTasks = [
+    ...dashboardPlus.focusTodos.map(task => ({ id: task.id, title: task.title, project: 'Fokus', lifeArea: task.lifeArea })),
+    ...dashboardPlus.boards.flatMap(board => board.tasks.map(task => ({ id: task.id, title: task.title, project: board.label, lifeArea: task.lifeArea ?? board.lifeArea }))),
+  ]
+  const searchLifeOsHits = (query: string) => searchLifeOs(searchState, query, { projects: searchProjects, goals: searchGoals, tasks: searchTasks })
+  const openSearchHit = (hit: SearchHit) => {
+    if (hit.kind === 'project') navigateTo('project', hit.id)
+    else if (hit.kind === 'goal') navigateTo('goal', hit.id)
+    else if (hit.kind === 'decision') navigateTo('decisions', hit.id)
+    else if (hit.kind === 'knowledge' || hit.kind === 'note') navigateTo('knowledge', hit.id)
+    else if (hit.kind === 'capture') navigateTo('inbox', hit.id)
+    else if (hit.kind === 'task') {
+      const board = dashboardPlus.boards.find(item => item.tasks.some(task => task.id === hit.id))
+      if (board) {
+        navigateTo('project', board.id)
+        setSearchTask({ id: hit.id })
+      } else if (dashboardPlus.focusTodos.some(task => task.id === hit.id)) {
+        navigateTo('dashboardPlus')
+        setLabDataSection('todos')
+        navigateLabDataSection('todos')
+        setSearchTask({ id: hit.id })
+      } else navigateTo('inbox')
+    }
+    else navigateTo('inbox')
+  }
+
   return (
     <div className={view === 'today' ? 'life-app life-app--heute' : 'life-app'}>
       <aside className="sidebar" aria-label="Hauptnavigation" inert={showMorningGate || eveningGateOpen || privateNotesOpen || captureOpen || routineSelectorOpen || paletteOpen || undefined}>
@@ -3441,6 +3472,8 @@ function App() {
               onOpenTask={(index, title) => openFocus(title, index, undefined, anchorMinutes[index])}
               onAddTask={() => setTaskEditor({ index: null, value: '', minutes: dayPolicy.focusMinutes })}
               onOverview={() => setFocusOverviewOpen(true)}
+              search={searchLifeOsHits}
+              onOpenHit={openSearchHit}
             >
               <WeightDailyCard date={today} today={today} entries={entries} goalKg={settings.weightGoalKg} startKg={settings.weightStartKg} hideEmpty />
             </FocusHome>
@@ -4119,13 +4152,10 @@ function App() {
           recentSearches={recentSearches}
           onRememberSearch={query => setRecentSearches(previous => [query, ...previous.filter(item => item !== query)].slice(0, 5))}
           onClearSearches={() => setRecentSearches([])}
-          state={lifeOs.state}
-          projects={dashboardPlus.boards}
-          goals={dashboardPlus.goals}
-          tasks={[
-            ...dashboardPlus.focusTodos.map(task => ({ id: task.id, title: task.title, project: 'Fokus', lifeArea: task.lifeArea })),
-            ...dashboardPlus.boards.flatMap(board => board.tasks.map(task => ({ id: task.id, title: task.title, project: board.label, lifeArea: task.lifeArea ?? board.lifeArea }))),
-          ]}
+          state={searchState}
+          projects={searchProjects}
+          goals={searchGoals}
+          tasks={searchTasks}
           onClose={() => setPaletteOpen(false)}
           onNavigate={(next, id) => {
             setPaletteOpen(false)
@@ -4141,24 +4171,7 @@ function App() {
           }}
           onOpenHit={hit => {
             setPaletteOpen(false)
-            if (hit.kind === 'project') navigateTo('project', hit.id)
-            else if (hit.kind === 'goal') navigateTo('goal', hit.id)
-            else if (hit.kind === 'decision') navigateTo('decisions', hit.id)
-            else if (hit.kind === 'knowledge' || hit.kind === 'note') navigateTo('knowledge', hit.id)
-            else if (hit.kind === 'capture') navigateTo('inbox', hit.id)
-            else if (hit.kind === 'task') {
-              const board = dashboardPlus.boards.find(item => item.tasks.some(task => task.id === hit.id))
-              if (board) {
-                navigateTo('project', board.id)
-                setSearchTask({ id: hit.id })
-              } else if (dashboardPlus.focusTodos.some(task => task.id === hit.id)) {
-                navigateTo('dashboardPlus')
-                setLabDataSection('todos')
-                navigateLabDataSection('todos')
-                setSearchTask({ id: hit.id })
-              } else navigateTo('inbox')
-            }
-            else navigateTo('inbox')
+            openSearchHit(hit)
           }}
         />
       )}

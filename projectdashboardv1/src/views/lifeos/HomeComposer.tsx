@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { AudioLines, BookPlus, Bot, Boxes, Clapperboard, FileUp, Link2, ListPlus, Mic, NotebookPen, Plus, Search, Send, Video, X } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { speechRecognitionCtor } from '../../lib/decision-engine/transcription'
+import { type SearchHit } from '../../lib/lifeos'
+import { moveHitSelection } from '../../lib/hitNavigation'
 import { touchFeedback } from './homeFeedback'
+import { KIND_LABELS } from './CommandPalette'
 
 const sources = [['Task', ListPlus], ['Notiz', NotebookPen], ['Link', Link2], ['Video', Video], ['Reel-Transkript', Clapperboard], ['Upload', FileUp]] as const
 export type HomeActions = {
@@ -10,9 +13,13 @@ export type HomeActions = {
   onArea: (target: string | number) => void
   onSearch: () => void
   onOpenYo: (raw: string) => void
+  search?: (query: string) => SearchHit[]
+  onOpenHit?: (hit: SearchHit) => void
 }
 
-export function HomeComposer({ onCreate, onArea, onSearch, onOpenYo, query, change, close }: HomeActions & {
+const HITS_ID = 'home-composer-hits'
+
+export function HomeComposer({ onCreate, onArea, onSearch, onOpenYo, search, onOpenHit, query, change, close }: HomeActions & {
   query: string; change: (text: string) => void; close: () => void
 }) {
   const reduced = useReducedMotion()
@@ -20,6 +27,10 @@ export function HomeComposer({ onCreate, onArea, onSearch, onOpenYo, query, chan
   const speech = useRef<InstanceType<NonNullable<ReturnType<typeof speechRecognitionCtor>>> | null>(null)
   const [listening, setListening] = useState(false)
   const [notice, setNotice] = useState('')
+  const [marked, setMarked] = useState<number | null>(null)
+  const trimmed = query.trim()
+  const hits = trimmed.length >= 2 ? (search?.(trimmed) ?? []).slice(0, 6) : []
+  const activeMark = marked !== null && marked < hits.length ? marked : null
   useEffect(() => () => {
     const active = speech.current
     if (active) {
@@ -68,14 +79,36 @@ export function HomeComposer({ onCreate, onArea, onSearch, onOpenYo, query, chan
     close()
   }
 
+  function openHit(hit: SearchHit) {
+    modal.current?.close()
+    touchFeedback()
+    onOpenHit?.(hit)
+    change('')
+    close()
+  }
+
   return <motion.div className="yo-compose" initial={{height:0, opacity:0}} animate={{height:'auto', opacity:1}}
     exit={{height:0, opacity:0}} transition={{duration:reduced ? 0 : .26, ease:[.22,1,.36,1]}}>
     <form className="composer" onSubmit={event => {event.preventDefault(); submit()}}>
       <button type="button" className="icon" aria-label="Hinzufügen" aria-haspopup="dialog"
         onClick={() => { touchFeedback(); modal.current?.showModal() }}><Plus /></button>
       <input autoFocus aria-label="Frag YO" placeholder="Frag YO …" value={query} maxLength={2000}
-        onChange={event => change(event.target.value)} onKeyDown={event => {
-          if (event.key === 'Escape') {
+        role="combobox" aria-expanded={hits.length > 0} aria-controls={hits.length > 0 ? HITS_ID : undefined}
+        aria-autocomplete="list" aria-activedescendant={activeMark !== null ? `${HITS_ID}-${activeMark}` : undefined}
+        onChange={event => { change(event.target.value); setMarked(null) }} onKeyDown={event => {
+          if (event.key === 'ArrowDown') {
+            event.preventDefault()
+            setMarked(current => moveHitSelection(current, hits.length, 1))
+          } else if (event.key === 'ArrowUp') {
+            event.preventDefault()
+            setMarked(current => moveHitSelection(current, hits.length, -1))
+          } else if (event.key === 'Enter') {
+            if (activeMark !== null && hits[activeMark]) {
+              event.preventDefault()
+              openHit(hits[activeMark])
+            }
+          } else if (event.key === 'Escape') {
+            setMarked(null)
             close()
             event.currentTarget.closest('.focus-home__hero')?.querySelector('button')?.focus()
           }
@@ -85,6 +118,17 @@ export function HomeComposer({ onCreate, onArea, onSearch, onOpenYo, query, chan
       </button>
       <button className="round" type="submit" disabled={listening} aria-label={query.trim() ? 'An YO senden' : 'Im YO-Chat öffnen'}><Send /></button>
     </form>
+    {hits.length > 0 && (
+      <div className="compose-hits" role="listbox" id={HITS_ID} aria-label="Suchtreffer">
+        {hits.map((hit, index) => (
+          <button key={`${hit.kind}-${hit.id}`} type="button" role="option" id={`${HITS_ID}-${index}`}
+            tabIndex={-1} aria-selected={activeMark === index} onClick={() => openHit(hit)}>
+            <span className="compose-hits__title">{hit.title}</span>
+            <span className="compose-hits__kind">{KIND_LABELS[hit.kind]}</span>
+          </button>
+        ))}
+      </div>
+    )}
     {notice && <small role="status">{notice}</small>}
     <div className="quickIcons" role="group" aria-label="Schnellaktionen">
       {([
