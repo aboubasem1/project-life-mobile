@@ -58,7 +58,7 @@ The owner works mostly from a phone. Do not ask for SSH, a console or a PC. Agen
 
 ```bash
 infrastructure/scripts/server.sh status             # containers, agents, voice link, memory, disk. Changes nothing
-infrastructure/scripts/server.sh cleanup-preview    # counts unused sync rooms and unfinished uploads. Changes nothing. cleanup-remove deletes them after a backup, only in the number the owner approved in cleanup-remove.sql
+infrastructure/scripts/server.sh cleanup-preview    # counts unused sync rooms and unfinished uploads. Changes nothing. cleanup-remove deletes the rooms after a backup, only in the number the owner approved in cleanup-remove.sql
 infrastructure/scripts/server.sh agents-check       # Orca command, sign-ins, which bot uses what. Changes nothing
 infrastructure/scripts/server.sh bots-check         # which agent each Orca bot uses, can it be switched. Changes nothing
 infrastructure/scripts/server.sh yo-claude          # Orca bot YO answers with Claude, for example when the ChatGPT limit is reached. Back: yo-codex
