@@ -2,6 +2,7 @@
 
 export const TAG_ACTIONS = [
   { id: 'inbox', label: 'Diktat in den Eingang', hint: 'Scannen, sprechen, fertig. Geht auch über die Aktionstaste.' },
+  { id: 'share', label: 'Teilen in den Eingang', hint: 'Links, Texte und Fotos über das Teilen-Menü schicken, auch Fotos der Brille.' },
   { id: 'focus', label: 'Fokus starten und beenden', hint: 'Erster Scan startet, der nächste beendet und zählt die Zeit.' },
   { id: 'water-250', label: 'Wasser +250 ml', hint: 'Jeder Scan zählt ein Glas dazu.' },
   { id: 'water-500', label: 'Wasser +500 ml', hint: 'Jeder Scan zählt eine Flasche dazu.' },

@@ -9264,7 +9264,7 @@ function SettingsModal({
         </div>
 
         <div className="settings-section" hidden={category !== 'devices'}>
-          <h3>NFC-Tags</h3>
+          <h3>NFC-Tags und Teilen</h3>
           {deviceSync
             ? <TagLinks credentials={deviceSync} />
             : <p className="settings-help">Zuerst Geräte-Sync koppeln. Danach gibt es hier Links für deine Tags.</p>}

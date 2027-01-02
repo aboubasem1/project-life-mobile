@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { makeTagToken, shakeAction, TAG_ACTIONS, type TagActionId } from '../projectdashboardv1/src/lib/tagLinks.js'
 import { summarizeDailyEvent, type DailyEvent } from '../projectdashboardv1/src/lib/dailyEvents.js'
 import { normalizeLifeOsState } from '../projectdashboardv1/src/lib/lifeos/store.js'
@@ -22,7 +25,7 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers() })
 
 const later = (minutes: number) => vi.setSystemTime(Date.now() + minutes * 60_000)
-const post = (token: string, method = 'POST', body?: string) =>
+const post = (token: string, method = 'POST', body?: BodyInit) =>
   handleSyncRequest(new Request(`https://example.org/api/tags/${token}`, { method, body }))
 async function scan(action: TagActionId) {
   const response = await post(await makeTagToken(room.roomId, room.deviceTokens[1], action))
@@ -45,7 +48,7 @@ it('runs only the signed action and never on GET', async () => {
 })
 
 it('supports every offered action', async () => {
-  for (const { id } of TAG_ACTIONS.filter(item => item.id !== 'inbox' && item.id !== 'shake')) expect(await scan(id)).toBeTruthy()
+  for (const { id } of TAG_ACTIONS.filter(item => item.id !== 'inbox' && item.id !== 'share' && item.id !== 'shake')) expect(await scan(id)).toBeTruthy()
 })
 
 it('checks a routine once', async () => {
@@ -132,4 +135,50 @@ it('checks the whole workout with one scan and adds only what is missing', async
   expect(day()).toMatchObject({ pushupsDone: true, squatsDone: true, wallsitDone: true, plankDone: true, coldShower: false })
   later(1)
   expect(await scan('workout')).toBe('Workout komplett: heute schon erledigt')
+})
+
+it('keeps a shared link once while it is open in the inbox', async () => {
+  const token = await makeTagToken(room.roomId, room.deviceTokens[0], 'share')
+  const share = async (text: string) => (await (await post(token, 'POST', JSON.stringify({ text }))).json()).message
+  for (const bad of ['', '{"text":" "}', 'GIF89a']) expect((await post(token, 'POST', bad)).status).toBe(400)
+  expect(room.snapshot).toBeNull()
+  const link = 'https://www.instagram.com/reel/abc/'
+  expect(await share(link)).toBe('Im Eingang gespeichert')
+  later(1)
+  expect(await share(link)).toBe('Liegt schon im Eingang')
+  const lifeOs = normalizeLifeOsState(room.snapshot!.lifeOs)
+  expect(lifeOs.captures).toMatchObject([{ url: link, source: 'Teilen', status: 'inbox' }])
+  expect(lifeOs.captures[0].lifeArea).toBeUndefined()
+  lifeOs.captures[0].status = 'archived'
+  room.snapshot!.lifeOs = lifeOs
+  later(1)
+  expect(await share(link)).toBe('Im Eingang gespeichert')
+})
+
+it('stores a shared photo as a file and keeps it once', async () => {
+  const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])
+  const token = await makeTagToken(room.roomId, room.deviceTokens[0], 'share')
+  vi.stubEnv('LOCAL_OBJECT_STORAGE_ROOT', '')
+  expect((await post(token, 'POST', jpeg)).status).toBe(503)
+  expect(room.snapshot).toBeNull()
+  const root = await mkdtemp(join(tmpdir(), 'share-'))
+  try {
+    vi.stubEnv('LOCAL_OBJECT_STORAGE_ROOT', root)
+    vi.stubEnv('OBJECT_STORAGE_SIGNING_SECRET', 'test')
+    const large = new Uint8Array(6 * 1024 * 1024 + 1)
+    large.set(jpeg)
+    expect((await post(token, 'POST', large)).status).toBe(413)
+    expect(await (await post(token, 'POST', jpeg)).json()).toEqual({ ok: true, message: 'Foto im Eingang gespeichert' })
+    later(1)
+    expect((await (await post(token, 'POST', jpeg)).json()).message).toBe('Liegt schon im Eingang')
+    const { captures } = normalizeLifeOsState(room.snapshot!.lifeOs)
+    expect(captures).toHaveLength(1)
+    expect(captures[0]).toMatchObject({ raw: 'Foto vom 02.01.2027, 10:00', fileName: 'foto-2027-01-02.jpg',
+      fileContentType: 'image/jpeg', fileSize: 7, source: 'Teilen' })
+    expect(captures[0].fileDataUrl).toBeUndefined()
+    expect((await readdir(root, { recursive: true })).some(name => name.endsWith(captures[0].fileStorageKey!))).toBe(true)
+  } finally {
+    vi.unstubAllEnvs()
+    await rm(root, { recursive: true, force: true })
+  }
 })

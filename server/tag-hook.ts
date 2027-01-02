@@ -3,7 +3,9 @@ import { createRitualStepEvent, mergeDailyEvents, normalizeDailyEvents } from '.
 import { makeTagToken, parseShake, tagAction, WORKOUT_HABITS } from '../projectdashboardv1/src/lib/tagLinks.js'
 import { addToInbox } from './avenkin.js'
 import { applyInboundHook, todayInBerlin } from './hook-core.js'
+import { objectStorageConfigured } from './object-storage.js'
 import { writeInOrder } from './room-writes.js'
+import { MAX_PHOTO_BYTES, photoType, sharePhoto, shareText } from './share-inbox.js'
 import { getRoom, saveRoom, type SyncRoom } from './sync-store.js'
 
 const FOCUS_STEP = 'tagFocus'
@@ -77,12 +79,27 @@ async function toggleFocus(room: SyncRoom, deviceToken: string, date: string): P
 }
 
 /** Dictated text from the shortcut, sent as JSON with the field "text". */
-async function dictation(request: Request): Promise<string | null> {
+function dictation(raw: string): string | null {
   try {
-    const body: unknown = JSON.parse(await request.text())
+    const body: unknown = JSON.parse(raw)
     const text = body && typeof body === 'object' ? (body as { text?: unknown }).text : null
     return typeof text === 'string' && text.trim() && text.length <= MAX_DICTATION && !text.includes('\0') ? text.trim() : null
   } catch { return null }
+}
+
+/** Share sheet: a link or text as JSON, or the photo itself as the request body. */
+async function share(request: Request, roomId: string): Promise<Response> {
+  const bytes = Buffer.from(await request.arrayBuffer())
+  const key = createHash('sha256').update(roomId).update(bytes).digest('hex')
+  const type = photoType(bytes)
+  if (!type) {
+    const text = dictation(bytes.toString('utf8'))
+    if (!text) return reply('Nichts Lesbares angekommen. Fotos im Kurzbefehl in JPEG umwandeln.', 400)
+    return reply(await writeInOrder(roomId, key, () => shareText(roomId, text)))
+  }
+  if (bytes.length > MAX_PHOTO_BYTES) return reply('Foto zu groß. Im Kurzbefehl die Bildgröße verkleinern.', 413)
+  if (!objectStorageConfigured()) return reply('Dateispeicher ist nicht eingerichtet.', 503)
+  return reply(await writeInOrder(roomId, key, () => sharePhoto(roomId, bytes, type)))
 }
 
 /** POST /api/tags/<token>: runs the one action the link was signed for. */
@@ -92,8 +109,9 @@ export async function handleTag(request: Request, token: string): Promise<Respon
   const auth = await authenticate(token)
   if (!auth) return reply('Link ungültig. Bitte in LifeOS neu kopieren.', 401)
   const { roomId, deviceToken, action } = auth
+  if (action.id === 'share') return share(request, roomId)
   if (action.id === 'inbox') {
-    const text = await dictation(request)
+    const text = dictation(await request.text())
     if (!text) return reply('Kein Text angekommen. Im Kurzbefehl das Feld text prüfen.', 400)
     const key = createHash('sha256').update(JSON.stringify([token, text])).digest('hex')
     return reply(await writeInOrder(roomId, key, async () => {

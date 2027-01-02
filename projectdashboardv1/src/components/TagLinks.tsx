@@ -31,7 +31,7 @@ export function TagLinks({ credentials }: { credentials: DeviceSyncCredentials }
 
   return (
     <div className="tag-links">
-      <label htmlFor="tag-action">Was soll der Tag tun?</label>
+      <label htmlFor="tag-action">Was soll der Link tun?</label>
       <select id="tag-action" value={action} onChange={event => {
         setAction(event.target.value as TagChoice)
         setStatus('')
@@ -51,19 +51,46 @@ export function TagLinks({ credentials }: { credentials: DeviceSyncCredentials }
       )}
       <button type="button" className="primary-button" onClick={() => void copyLink()}>Link kopieren</button>
       <p role="status" className="settings-help">{status}</p>
-      <details className="settings-help">
-        <summary>Tag auf dem iPhone einrichten</summary>
-        <ol>
-          <li>Kurzbefehle öffnen, „Automation“, neue Automation, „NFC“ wählen und den Tag scannen.</li>
-          <li>„Sofort ausführen“ wählen, damit keine Rückfrage kommt.</li>
-          {action === 'inbox' && <li>Aktion „Text diktieren“ hinzufügen.</li>}
-          <li>Aktion „Inhalte von URL abrufen“ hinzufügen, Link einsetzen, Methode auf POST stellen.</li>
-          {action === 'inbox' && <li>Anfragetext „JSON“, neues Textfeld mit dem Schlüssel text, als Wert den diktierten Text.</li>}
-          <li>Optional: „Wert aus Wörterbuch abrufen“ mit dem Schlüssel message und „Mitteilung anzeigen“.</li>
-        </ol>
-        <p>Der Tag selbst bleibt leer, das iPhone erkennt ihn wieder. Derselbe Link geht auch in Automationen für Fokus, Uhrzeit oder Ort.</p>
-        <p>Der Link kann nur diese eine Aktion auslösen. Als Antwort nennt er höchstens die Tagessumme von Wasser oder Shakes. Er gilt, solange dieser Geräte-Sync besteht. Nicht weitergeben.</p>
-      </details>
+      {action === 'share' ? <ShareSteps /> : (
+        <details className="settings-help">
+          <summary>Tag auf dem iPhone einrichten</summary>
+          <ol>
+            <li>Kurzbefehle öffnen, „Automation“, neue Automation, „NFC“ wählen und den Tag scannen.</li>
+            <li>„Sofort ausführen“ wählen, damit keine Rückfrage kommt.</li>
+            {action === 'inbox' && <li>Aktion „Text diktieren“ hinzufügen.</li>}
+            <li>Aktion „Inhalte von URL abrufen“ hinzufügen, Link einsetzen, Methode auf POST stellen.</li>
+            {action === 'inbox' && <li>Anfragetext „JSON“, neues Textfeld mit dem Schlüssel text, als Wert den diktierten Text.</li>}
+            <li>Optional: „Wert aus Wörterbuch abrufen“ mit dem Schlüssel message und „Mitteilung anzeigen“.</li>
+          </ol>
+          <p>Der Tag selbst bleibt leer, das iPhone erkennt ihn wieder. Derselbe Link geht auch in Automationen für Fokus, Uhrzeit oder Ort.</p>
+          <p>Der Link kann nur diese eine Aktion auslösen. Als Antwort nennt er höchstens die Tagessumme von Wasser oder Shakes. Er gilt, solange dieser Geräte-Sync besteht. Nicht weitergeben.</p>
+        </details>
+      )}
     </div>
+  )
+}
+
+function ShareSteps() {
+  return (
+    <details className="settings-help">
+      <summary>Teilen auf dem iPhone einrichten</summary>
+      <p>Lege zwei Kurzbefehle mit demselben Link an. Schalte bei beiden in den Details „Im Share-Sheet anzeigen“ ein.</p>
+      <p><strong>Link an LifeOS</strong></p>
+      <ol>
+        <li>Als Eingabe nur URLs und Text erlauben.</li>
+        <li>Aktion „Inhalte von URL abrufen“: Link einsetzen, Methode POST, Anfragetext „JSON“.</li>
+        <li>Neues Textfeld mit dem Schlüssel text, als Wert die Kurzbefehleingabe.</li>
+      </ol>
+      <p><strong>Foto an LifeOS</strong></p>
+      <ol>
+        <li>Als Eingabe nur Bilder erlauben.</li>
+        <li>Aktion „Bildgröße ändern“: Breite 2000.</li>
+        <li>Aktion „Bild konvertieren“: JPEG, Metadaten aus. So bleibt der Aufnahmeort auf dem iPhone.</li>
+        <li>Aktion „Inhalte von URL abrufen“: Link einsetzen, Methode POST, Anfragetext „Datei“, als Datei das konvertierte Bild.</li>
+      </ol>
+      <p>Zur Kontrolle bei beiden: „Wert aus Wörterbuch abrufen“ mit dem Schlüssel message und „Mitteilung anzeigen“.</p>
+      <p>Immer ein Foto auf einmal teilen. Videos gehen nicht, von Reels wird der Link gespeichert. Fotos der Brille erscheinen nach dem Import der Meta-AI-App in der Fotos-App.</p>
+      <p>Der Link kann nur in deinen Eingang schreiben und nichts daraus lesen. Er gilt, solange dieser Geräte-Sync besteht. Nicht weitergeben.</p>
+    </details>
   )
 }
