@@ -1,3 +1,4 @@
+import { COMMAND_SOURCE, HELP, localCommand, previewAnswer } from './jo-commands.js'
 import { swarmState } from './agent-swarm.js'
 import { STATUS_SOURCE, agentsAnswer, projectsOf, statusAnswer, statusCommand } from './jo-status.js'
 import { blindReview, skillInstruction } from '../projectdashboardv1/src/lib/jo-skills.js'
@@ -204,7 +205,8 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
 
   await closeInterrupted(room.roomId)
   const turns = await readTurns(room.roomId, chat, 20)
-  const statusName = body.provider === undefined ? statusCommand(question) : null
+  const command = body.provider === undefined ? localCommand(question) : null
+  const statusName = !command && body.provider === undefined ? statusCommand(question) : null
   const context = selectContext(knowledgeOf(room), question, body.newTopic !== true && (turns.at(-1)?.private ?? false))
   const explicitProvider = body.provider === 'venice' || body.provider === 'abliteration' ? body.provider : undefined
   if (body.provider !== undefined && explicitProvider === undefined) throw new SyncHttpError(422, 'Unbekannter Modellprovider.')
@@ -220,10 +222,32 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
     SELECT $1, $2, $3, $4, $5, $6::uuid
     WHERE NOT EXISTS (SELECT 1 FROM lifeos_jo_turns WHERE room_id = $2 AND status = 'pending')
     ON CONFLICT DO NOTHING
-  `, [id, room.roomId, question, statusName !== null || context.private, context.inherited, chat])
+  `, [id, room.roomId, question, command !== null || statusName !== null || context.private, context.inherited, chat])
   if (!inserted.rowCount) throw new SyncHttpError(409, 'YO beantwortet gerade schon eine Frage.')
 
   // Counted from the projects, without any model. The route `sources` also keeps it out of every later model call.
+  if (command) {
+    let answer: string
+    if (command.kind === 'help') answer = HELP
+    else if (command.kind === 'preview') answer = previewAnswer(room.roomId, command.category)
+    else if (command.kind === 'agents') {
+      const swarm = await swarmState(room.roomId)
+      const log = agentsAnswer(swarm.open, swarm.recent, '', new Date()) || 'Keine offenen oder kürzlich abgeschlossenen Aufträge im Protokoll.'
+      const euros = (amount: number) => amount.toLocaleString('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 4 })
+      answer = log + '\n\nYO-Monatsbudget · ' + euros(await paidSpentEur()) + ' von ' + euros(PAID_MONTHLY_EUR) + '\nExterne Agentenkosten sind nicht enthalten.'
+    } else {
+      const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date())
+      const projects = projectsOf(room.snapshot?.dashboardPlus)
+      if (command.kind === 'handoff') {
+        const swarm = await swarmState(room.roomId)
+        answer = ['**Übergabe** · Prüfe den Stand vor der Weiterarbeit. Es liegt keine Freigabe für Änderungen vor.',
+          statusAnswer(projects, command.name, today, null).answer, agentsAnswer(swarm.open, swarm.recent, command.name, new Date()),
+          'Tests, Freigaben und Deployment separat verifizieren.'].filter(Boolean).join('\n\n')
+      } else answer = statusAnswer(projects, command.name, today, null, command.kind).answer
+    }
+    await finish(id, { answer, route: 'sources', model: COMMAND_SOURCE, private: true, sources: [] })
+    return state(room.roomId, chat)
+  }
   if (statusName !== null) {
     const before = await databaseQuery<Row>(`
       SELECT * FROM lifeos_jo_turns WHERE room_id = $1 AND model = $2 AND id <> $3 ORDER BY created_at DESC LIMIT 1
@@ -375,7 +399,7 @@ async function askAgain(room: Room, request: Request, via: 'subscription' | 'pai
   const chat = place.rows[0]?.chat_id ?? null
   const turns = await readTurns(room.roomId, chat)
   const parent = turns.find(turn => turn.id === turnId && turn.status === 'done' && !turn.parentId && (turn.route === 'sources' || turn.route === 'free'))
-  if (!parent) throw new SyncHttpError(404, 'Die Frage ist nicht mehr vorhanden.')
+  if (!parent || parent.model === COMMAND_SOURCE || parent.model === STATUS_SOURCE) throw new SyncHttpError(404, 'Die Frage ist nicht mehr vorhanden.')
   if (subscription && parent.private && !subscription.privateOk) {
     if (body.allowPrivate !== true) throw new SyncHttpError(409, 'Private Inhalte sind für dein ChatGPT-Abo noch nicht erlaubt.')
     await setSubscriptionPrivate(room.roomId, true)

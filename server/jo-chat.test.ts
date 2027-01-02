@@ -377,6 +377,16 @@ describe.skipIf(!url)('YO chat', () => {
     expect(JSON.stringify(calls)).not.toContain('GEHEIM')
   })
 
+  it('keeps command results private and never calls a model or dispatches a job', async () => {
+    calls = []
+    for (const command of ['Befehle', 'Next Move', 'Was fehlt', 'Übergabe', 'Agenten', 'Übernimm Code']) {
+      const { status, body } = await ask(command)
+      expect(status).toBe(200)
+      expect(body.turns.at(-1)).toMatchObject({ status: 'done', route: 'sources', model: 'LifeOS-Befehle', costEur: 0, private: true })
+    }
+    expect(calls).toEqual([])
+  })
+
   describe('several chats', () => {
     const askIn = (chatId: string | undefined, question: string) => call('POST', '/ask', { id: randomUUID(), question, chatId })
 

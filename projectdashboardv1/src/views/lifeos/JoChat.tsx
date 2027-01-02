@@ -12,6 +12,8 @@ import { JoLearningAnswer } from './JoLearningAnswer'
 /** They only fill the field. Nothing is sent before the owner presses send. */
 const STARTERS = [
   { label: 'Status quo', text: 'Status quo' },
+  { label: 'Next Move', text: 'Next Move' },
+  { label: 'Befehle', text: 'Befehle' },
   { label: 'Wissen finden', text: 'Was habe ich gespeichert zu ' },
   { label: 'Idee prüfen', text: 'Idee: ' },
   { label: 'Einfach erklären', text: 'Erkläre mir einfach: ' },
