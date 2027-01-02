@@ -119,6 +119,7 @@ jobs:
       REEL_WORKER_CONCURRENCY: ${{ vars.REEL_WORKER_CONCURRENCY }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       VENICE_API_KEY: ${{ secrets.VENICE_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       JO_FREE_MODELS: ${{ vars.JO_FREE_MODELS }}
       JEV_API_KEY: ${{ secrets.JEV_API_KEY }}
       TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
@@ -224,6 +225,7 @@ jobs:
           append_optional COMPOSE_PROFILES "${COMPOSE_PROFILES:-default}"
           append_optional OPENROUTER_API_KEY "$OPENROUTER_API_KEY"
           append_optional VENICE_API_KEY "$VENICE_API_KEY"
+          append_optional ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY"
           append_optional JO_FREE_MODELS "$JO_FREE_MODELS"
           append_optional JEV_API_KEY "$JEV_API_KEY"
           append_optional TYPESAFE_API_KEY "$TYPESAFE_API_KEY"

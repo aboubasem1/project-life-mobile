@@ -9376,6 +9376,7 @@ button.status-chip.status-chip--good {
   background: var(--surface-solid); box-shadow: 0 -12px 44px rgba(0, 0, 0, 0.16);
   animation: jo-sheet-in 300ms var(--lifeos-ease-drawer) both;
 }
+.jo-limits__note { margin: 8px 16px 0; color: var(--text-soft); font-size: 12px; line-height: 1.4; }
 .jo-options h3 { margin: 0 0 6px 16px; color: var(--text-soft); font-size: 13px; font-weight: 600; }
 .jo-skills > summary { list-style: none; cursor: pointer; }
 .jo-skills > summary::-webkit-details-marker { display: none; }

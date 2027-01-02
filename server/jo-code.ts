@@ -74,6 +74,10 @@ const gateMessage = (error: unknown) => {
   return new SyncHttpError(503, 'Die Coding-Agents sind gerade nicht erreichbar.')
 }
 
+export type GateAgent = { name: string; installed: boolean; blockedUntil: number | null; near?: boolean; seenAt?: number | null }
+/** What the gate knows about the limits of its agents, or null when it does not answer. */
+export const gateAgents = () => gate<{ agents?: GateAgent[] }>('GET', '/health').then(health => Array.isArray(health.agents) ? health.agents : null, () => null)
+
 const clip = (value: unknown, length: number) => typeof value === 'string' ? value.replaceAll('\0', '').slice(0, length) : ''
 const runName = (turnId: string) => `yo-${turnId.slice(0, 8)}${turnId.slice(9, 13)}`
 

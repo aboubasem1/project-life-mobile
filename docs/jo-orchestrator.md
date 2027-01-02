@@ -55,6 +55,14 @@ Antwortstil: Präzise (Standard), ELI5, Interaktiv oder Deep Dive. Die Auswahl w
 
 „Status quo“, „Status quo LifeOS“ oder „Status quo alle“ beantwortet der Server selbst aus den Projekten (`server/jo-status.ts`). Kein Modell sieht die Projektdaten, auch nicht später über den Verlauf. Die Änderung bezieht sich auf die letzte solche Antwort, die noch im Verlauf steht.
 
+### Claude als Ersatz, Modellwahl, Kontingente
+
+- Claude antwortet im Chat nur über die offizielle API (`ANTHROPIC_API_KEY`), nie über die Anmeldung von Claude Code auf dem Host: Die ist für Claude Code gedacht, nicht für eigene Apps. Ohne Schlüssel fehlen die Schalter.
+- Zwei Schalter, beide zuerst aus: „Claude als Ersatz“ und „Auch für Privates“. „Kostenlos“ sperrt beide. Claude teilt sich das Monatslimit mit den anderen bezahlten Antworten.
+- Reihenfolge: ChatGPT-Abo, Claude, bezahltes Modell, Gratis-Modelle. Private Fragen: ChatGPT-Abo, Claude, sonst nur Fundstellen.
+- Die Schwierigkeit wählt Modell und Aufwand. Private Fragen beurteilt nur `judgeLocally`, kein Dienst.
+- „Kontingente“ (`server/jo-limits.ts`) zeigt nur, was ein Anbieter wirklich meldet. Ein Restwert ist nicht bekannt und wird nicht geschätzt.
+
 ### Coding aus YO
 
 Mit „Coding“ am Eingabefeld oder „Code: …“ wird die Nachricht ein Auftrag. `server/jo-code.ts` gibt ihn über einen lokalen Socket an die Schleuse auf dem Host (`infrastructure/gate/gate.py`). Dort arbeitet Claude, bei einem Limit Codex, abgeschottet in einer Kopie des Repos, immer nur ein Auftrag gleichzeitig.
