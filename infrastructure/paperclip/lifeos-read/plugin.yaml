@@ -1,0 +1,3 @@
+name: lifeos-read
+version: "1.0.0"
+description: Reads the public LifeOS repository and the LifeOS entries that are not private. Cannot write.

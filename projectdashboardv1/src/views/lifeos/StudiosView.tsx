@@ -144,7 +144,7 @@ function LearningStudio({ items, reviews, onReviewsChange, onAskYo }: {
 
       <section className="card">
         <h3>YO-Lernkarten</h3>
-        <p className="field-hint">Stelle YO eine Frage mit dem Stil „Interaktiv“. Die Antwort enthält dann einen Verständnischeck mit Auswahlantworten und sofortigem Feedback — ohne weitere Modellanfrage.</p>
+        <p className="field-hint">Stelle YO eine Frage mit dem Stil „Interaktiv“. Schätze zuerst deine Sicherheit ein und wähle dann eine Antwort. Das Feedback ist lokal. Eine Folgefrage wird erst beim Senden an YO übermittelt.</p>
         <div className="lifeos-actions">
           <button type="button" className="primary-button" onClick={onAskYo}>YO fragen</button>
           <button type="button" className="secondary-button" onClick={() => navigateKnowledgeHash({})}>Wissen-Bibliothek</button>

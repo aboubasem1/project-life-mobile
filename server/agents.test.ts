@@ -112,7 +112,7 @@ describe.skipIf(!url)('agents with database', () => {
 
     const token = tokens.access_token
     expect((await rpc(token, 'initialize', { protocolVersion: '2025-06-18' })).body.result.protocolVersion).toBe('2025-06-18')
-    expect((await rpc(token, 'tools/list')).body.result.tools.map((item: { name: string }) => item.name)).toEqual(['memory_search', 'memory_read', 'memory_propose'])
+    expect((await rpc(token, 'tools/list')).body.result.tools.map((item: { name: string }) => item.name)).toEqual(['memory_search', 'memory_read', 'memory_propose', 'tasks_propose'])
     const found = (await tool(token, 'memory_search', { query: 'Kühlkonzept' })).result.content[0].text
     expect(JSON.parse(found).map((item: { id: string }) => item.id).sort()).toEqual(['cool', 'song'])
     expect(found).not.toContain('GEHEIMWERT')
@@ -142,6 +142,23 @@ describe.skipIf(!url)('agents with database', () => {
     expect((await owner('/approve', { code: begun.code, ...rights })).status).toBe(404)
     expect((await send(`/api/oauth/authorize?client_id=${encodeURIComponent(begun.client)}&redirect_uri=https://evil.test/`)).status).toBe(400)
     expect((await send('/api/oauth/register', { method: 'POST', body: JSON.stringify({ redirect_uris: ['https://evil.test/'] }) })).status).toBe(400)
+  })
+
+  it('keeps proposed tasks with their steps until the owner decides', async () => {
+    const { key } = (await owner('/key', { name: 'Claude', ...rights })).body
+    const plan = { project: 'Health', goal: 'Werte automatisch', steps: [{ title: 'Waage\n testen', note: 'Play\u202E tippen', minutes: 5, evil: 1 }, { title: 'Schritte' }] }
+    expect((await tool(key, 'tasks_propose', plan)).result.content[0].text).toContain('wait')
+    expect((await tool(key, 'tasks_propose', plan)).result.content[0].text).toContain('already')
+    const { proposals } = (await owner('')).body
+    expect(proposals).toHaveLength(1)
+    expect(proposals[0]).toMatchObject({ title: 'Health', content: 'Werte automatisch' })
+    expect(proposals[0].steps).toEqual([{ title: 'Waage testen', note: 'Play tippen', minutes: 5 }, { title: 'Schritte' }])
+    for (const steps of [[], 'x', [{ note: 'ohne Titel' }], Array.from({ length: 13 }, () => ({ title: 'a' }))]) {
+      expect((await tool(key, 'tasks_propose', { project: 'P', steps })).result.isError).toBe(true)
+    }
+    const reader = (await owner('/key', { name: 'Leser', ...rights, canPropose: false })).body.key
+    expect((await tool(reader, 'tasks_propose', plan)).error.code).toBe(-32602)
+    expect((await owner('/decide', { id: proposals[0].id, decision: 'accepted' })).body.proposals).toEqual([])
   })
 
   it('keeps proposals waiting for the owner and never lets an agent decide', async () => {

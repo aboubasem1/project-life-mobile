@@ -1,0 +1,38 @@
+# Lets only the sandbox helper of Codex in Orca create user namespaces. Installed by fix-codex-sandbox.sh.
+# Follows AppArmor's own profile bwrap-userns-restrict: programs inside the sandbox get no capabilities.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile lifeos_codex_bwrap /opt/lifeos-orca-agents/codex/codex-resources/bwrap flags=(attach_disconnected,mediate_deleted) {
+  allow capability,
+  allow file rwlkm /{**,},
+  allow network,
+  allow unix,
+  allow ptrace,
+  allow signal,
+  allow mqueue,
+  allow io_uring,
+  allow userns,
+  allow mount,
+  allow umount,
+  allow pivot_root,
+  allow dbus,
+  allow pix /** -> &lifeos_codex_bwrap//&lifeos_codex_inner,
+}
+
+profile lifeos_codex_inner flags=(attach_disconnected,mediate_deleted) {
+  allow file rwlkm /{**,},
+  allow network,
+  allow unix,
+  allow ptrace,
+  allow signal,
+  allow mqueue,
+  allow io_uring,
+  allow userns,
+  allow mount,
+  allow umount,
+  allow pivot_root,
+  allow dbus,
+  allow pix /** -> &lifeos_codex_inner,
+  audit deny capability,
+}

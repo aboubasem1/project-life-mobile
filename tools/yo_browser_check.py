@@ -1,8 +1,9 @@
 """Offline browser regression for YO; no real API calls or credentials."""
 import argparse
 import json
+from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 ORIGIN = "https://lifeos.invalid"
@@ -10,11 +11,18 @@ STATE = {
     "freeOnly": True, "freeReady": True,
     "paid": {"ready": False, "model": "Test", "maxEur": 0, "monthEur": 0, "monthLimitEur": 0},
     "subscription": {"available": False, "connected": False, "needsLogin": False, "ready": False},
-    "turns": [],
+    "turns": [], "chats": [], "chatId": None,
 }
+FORMATTED = "**Kurz:** Sechs Stunden.\n\n1. Box vorkühlen\n2. Akkus laden\n\n```\nkuehlzeit = 6  # " + "lange Zeile " * 12 + "\n```\n<img src=x onerror=alert(1)>"
 
 
-def check(browser, root, width, height):
+def shot(page, folder, name):
+    if folder:
+        folder.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=folder / f"{name}.png")
+
+
+def check(browser, root, width, height, shots=None):
     context = browser.new_context(viewport={"width": width, "height": height},
                                   has_touch=width <= 860, service_workers="block",
                                   timezone_id="Europe/Berlin", locale="de-DE",
@@ -26,23 +34,35 @@ def check(browser, root, width, height):
         localStorage.setItem('project-life-entries', JSON.stringify([{date, anchors:['Test 1','Test 2','Test 3','Test 4','Test 5','Test 6'], anchorsDone:[false,false,false,false,false,false]}]));""")
     page = context.new_page()
     page.set_default_timeout(10000)
-    errors, asks = [], []
+    errors, asks, chats = [], [], {}
     page.on("pageerror", lambda error: errors.append(str(error)))
+
+    def view(chat):
+        """Same rules as the server: the latest chat without a name, an unknown one is empty."""
+        listed = [dict(id=key, title=turns[0]["question"], updatedAt=turns[-1]["createdAt"], private=False, pending=False)
+                  for key, turns in reversed(chats.items())]
+        shown = chat or (listed[0]["id"] if listed else None)
+        return {**STATE, "chats": listed, "chatId": shown, "turns": chats.get(shown, [])}
 
     def serve(route):
         request = route.request
         parsed = urlsplit(request.url)
         if parsed.path == "/api/jo" and request.method == "GET":
             assert request.headers.get("authorization") == "Bearer test-token"
-            return route.fulfill(json=STATE)
+            return route.fulfill(json=view(parse_qs(parsed.query).get("chat", [None])[0]))
+        if parsed.path == "/api/jo" and request.method == "DELETE":
+            chats.pop(parse_qs(parsed.query)["chat"][0])
+            return route.fulfill(json=view(None))
         if parsed.path == "/api/jo/ask":
             asks.append(request.post_data_json)
-            quiz = dict(kind="yo-learning-v1", answer="BPM misst das Tempo.", question="Was misst BPM?",
-                        options=["Tempo", "Lautstärke"], correctIndex=0, explanation="Schläge pro Minute.")
-            turn = dict(id="test-turn", parentId=None, question=request.post_data_json["question"],
-                        answer=json.dumps(quiz), status="done", route="free", model="test",
-                        costEur=0, private=False, inherited=False, sources=[], notice=None, createdAt="2026-12-26")
-            return route.fulfill(json={**STATE, "turns": [turn]})
+            body = request.post_data_json
+            quiz = json.dumps(dict(kind="yo-learning-v1", answer="BPM misst das Tempo.", question="Was misst BPM?",
+                        options=["Tempo", "Lautstärke"], correctIndex=0, explanation="Schläge pro Minute."))
+            answer = FORMATTED + "\n\nAbsatz" * 40 if body["question"] == "Format lang" else FORMATTED if body["question"].startswith("Format") else quiz
+            turn = dict(id=body["id"], parentId=None, question=body["question"], answer=answer, status="done", route="free", model="test",
+                        costEur=0, private=False, inherited=False, sources=[], notice=None, createdAt=datetime.now(timezone.utc).isoformat())
+            chats.setdefault(body["chatId"], []).append(turn)
+            return route.fulfill(json=view(body["chatId"]))
         if request.url.startswith(ORIGIN + "/") and request.method == "GET":
             asset = (root / (parsed.path.lstrip("/") or "index.html")).resolve()
             if asset.is_relative_to(root) and asset.is_file():
@@ -57,7 +77,18 @@ def check(browser, root, width, height):
     expect(composer).to_have_value("Testfrage")
     assert not asks, "Shortcut must not send automatically"
     assert "action=yo" not in page.url
+    options = dialog.get_by_role("button", name="Modell:", exact=False)
+    options.click()
     expect(dialog.get_by_role("switch", name="Kostenlos", exact=False)).to_be_checked()
+    assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    expect(dialog.locator("select")).to_have_count(0)
+    shot(page, shots, f"{width}-options")
+    page.evaluate("document.documentElement.dataset.theme = 'dark'")
+    shot(page, shots, f"{width}-options-dark")
+    page.evaluate("document.documentElement.dataset.theme = 'light'")
+    page.keyboard.press("Escape")
+    expect(dialog.get_by_role("switch")).to_have_count(0)
+    expect(dialog).to_be_visible()
     assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
     if width <= 860:
         bounds = dialog.bounding_box()
@@ -69,18 +100,27 @@ def check(browser, root, width, height):
     assert focus_home.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
     # Real daily priorities: completion is immediate, no backlog refill, undo restores the same row.
     expect(focus_home.locator(".focus-home__tasks li")).to_have_count(5)
+    period = focus_home.get_by_role("combobox", name="Tageszeit für Test 1", exact=True)
+    period.select_option("pm")
+    expect(focus_home.locator("li[data-priority='0']")).to_have_attribute("data-time", "pm")
+    expect(focus_home.get_by_role("textbox", name="Frag YO")).to_have_count(0)
+    brief = focus_home.get_by_role("button", name="Briefing & Projekte", exact=False)
+    brief.click()
+    expect(focus_home.get_by_text("Morning Briefing", exact=True)).to_be_visible()
+    brief.click()
     first = focus_home.get_by_role("button", name="Test 1 erledigen", exact=True)
     first.focus()
     page.keyboard.press("Enter")
     expect(focus_home.locator(".focus-home__tasks li")).to_have_count(4)
     expect(focus_home.get_by_role("button", name="Test 2 erledigen", exact=True)).to_be_focused()
     expect(focus_home.get_by_role("progressbar")).to_have_attribute("aria-valuenow", "1")
-    expect(focus_home.locator(".focus-home__priorities-head > span[aria-hidden=true]")).to_have_text("1 von 5")
+    expect(focus_home.locator(".focus-home__priorities-head > span[aria-hidden=true]")).to_have_text("4")
     focus_home.get_by_role("button", name="Abgeschlossen (1)").click()
     focus_home.get_by_role("button", name="Test 1 wieder öffnen").click()
     expect(focus_home.locator(".focus-home__tasks li")).to_have_count(5)
     expect(focus_home.get_by_role("progressbar")).to_have_attribute("aria-valuenow", "0")
-    expect(focus_home.locator(".focus-home__priorities-head > span[aria-hidden=true]")).to_have_text("0 von 5")
+    expect(focus_home.locator(".focus-home__priorities-head > span[aria-hidden=true]")).to_have_text("5")
+    expect(period).to_have_value("pm")
     routine = focus_home.get_by_role("button", name="Routine Mode öffnen")
     routine.click()
     selector = page.get_by_role("dialog", name="Welcher Modus?")
@@ -99,27 +139,101 @@ def check(browser, root, width, height):
     expect(selector).not_to_be_visible()
     launcher = page.get_by_role("button", name="YO öffnen", exact=True)
     expect(launcher).to_be_visible()
-    assert launcher.bounding_box()["width"] >= 44
+    assert launcher.bounding_box()["width"] == launcher.bounding_box()["height"] >= 94
     assert launcher.bounding_box()["height"] >= 44
+    page.get_by_role("button", name="Navigation öffnen").click()
+    areas = page.get_by_role("dialog", name="Alle Bereiche")
+    expect(areas.locator(".areaGrid button")).to_have_count(32)
+    areas.get_by_role("searchbox").fill("Reels")
+    expect(areas.locator(".areaGrid button")).to_have_count(2)
+    areas.get_by_role("button", name="Schließen").click()
+    expect(areas).not_to_be_visible()
     launcher.click()
+    field = focus_home.get_by_role("textbox", name="Frag YO")
+    expect(field).to_be_focused()
+    expect(focus_home.locator(".quickIcons button")).to_have_count(4)
+    expect(focus_home.get_by_role("button", name="Diktieren")).to_be_visible()
+    focus_home.get_by_role("button", name="Hinzufügen", exact=True).click()
+    additions = page.get_by_role("dialog", name="Hinzufügen")
+    for item in ["Task erstellen", "Notiz", "Link", "Video", "Reel-Transkript", "Upload"]:
+        expect(additions.get_by_role("button", name=item, exact=True)).to_be_visible()
+    additions.get_by_role("button", name="Schließen").click()
+    expect(dialog).not_to_be_visible()
+    focus_home.get_by_role("button", name="Im YO-Chat öffnen").click()
     expect(dialog).to_be_visible()
     expect(composer).to_have_value("")
-    dialog.get_by_label("Antwortstil").select_option("interactive")
+    options.click()
+    dialog.get_by_role("radio", name="Interaktiv").check()
+    page.keyboard.press("Escape")
+    expect(options).to_be_focused()
     composer.fill("Hallo YO")
     dialog.get_by_role("button", name="Frage senden").click()
     expect(composer).to_have_value("")
     assert len(asks) == 1 and asks[0]["question"] == "Hallo YO" and asks[0]["style"] == "interactive"
     expect(dialog.get_by_text("Verständnischeck")).to_be_visible()
+    dialog.get_by_role("button", name="Sicher", exact=True).click()
     dialog.get_by_role("button", name="Tempo", exact=True).click()
     expect(dialog.get_by_role("status")).to_contain_text("Richtig")
+    dialog.get_by_role("button", name="Praxisaufgabe vorbereiten").click()
+    assert "Praxisaufgabe" in composer.input_value() and len(asks) == 1
+    composer.fill("")
     dialog.get_by_role("button", name="Nochmal üben").click()
+    dialog.get_by_role("button", name="Unsicher", exact=True).click()
     expect(dialog.get_by_role("button", name="Tempo", exact=True)).to_be_enabled()
     dialog.get_by_role("button", name="Schließen").click()
     expect(dialog).not_to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     launcher.click()
-    expect(dialog.get_by_label("Antwortstil")).to_have_value("interactive")
-    expect(dialog.get_by_role("link", name="Coding")).to_have_attribute("href", "/developer/")
+    field = focus_home.get_by_role("textbox", name="Frag YO")
+    expect(field).to_be_focused()
+    expect(dialog).not_to_be_visible()
+    field.fill("Direkt vom Start")
+    focus_home.get_by_role("button", name="An YO senden").click()
+    # The first chat is still open, so wait for the second answer and not for any answer.
+    expect(dialog.get_by_text("Verständnischeck")).to_have_count(2)
+    assert len(asks) == 2 and asks[-1]["question"] == "Direkt vom Start"
+    options.click()
+    expect(dialog.get_by_role("radio", name="Interaktiv")).to_be_checked()
+    dialog.get_by_role("button", name="Einstellungen schließen").click()
+    # A new chat starts empty, its first question carries a new id, and the old one stays in the list.
+    assert asks[0]["chatId"] == asks[1]["chatId"]
+    dialog.get_by_role("button", name="Neuer Chat", exact=True).click()
+    expect(dialog.get_by_text("Womit kann ich helfen?")).to_be_visible()
+    expect(dialog.get_by_text("Hallo YO")).to_have_count(0)
+    shot(page, shots, f"{width}-empty")
+    dialog.get_by_role("button", name="Idee prüfen").click()
+    expect(composer).to_have_value("Idee: ")
+    assert len(asks) == 2, "A suggestion must not send"
+    composer.fill("Format bitte")
+    dialog.get_by_role("button", name="Frage senden").click()
+    expect(dialog.locator(".jo-text ol li")).to_have_count(2)
+    expect(dialog.locator(".jo-text strong")).to_have_text("Kurz:")
+    expect(dialog.locator(".jo-text img")).to_have_count(0)
+    assert asks[2]["chatId"] != asks[0]["chatId"]
+    assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    small = dialog.evaluate("el => [...el.querySelectorAll('button')].filter(b => b.offsetParent && b.offsetHeight < 44).map(b => b.textContent || b.ariaLabel)")
+    assert not small, small
+    shot(page, shots, f"{width}-answer")
+    composer.fill("Format lang")
+    dialog.get_by_role("button", name="Frage senden").click()
+    expect(dialog.get_by_text("Format lang")).to_be_in_viewport()
+    dialog.get_by_role("button", name="Chats anzeigen").click()
+    history = dialog.get_by_role("navigation", name="Chats")
+    expect(history.locator("li")).to_have_count(2)
+    expect(history.get_by_role("link", name="Coding")).to_have_attribute("href", "/developer/")
+    shot(page, shots, f"{width}-history")
+    history.get_by_role("button", name="Hallo YO", exact=True).click()
+    expect(history).to_have_count(0)
+    expect(dialog.get_by_text("Direkt vom Start")).to_be_visible()
+    dialog.get_by_role("button", name="Chats anzeigen").click()
+    history.get_by_role("button", name="Chat löschen: Hallo YO").click()
+    assert len(chats) == 2, "Deleting needs a confirmation"
+    history.get_by_role("button", name="Löschen", exact=True).click()
+    expect(history.locator("li")).to_have_count(1)
+    page.keyboard.press("Escape")
+    expect(history).to_have_count(0)
+    expect(dialog.get_by_text("Womit kann ich helfen?")).to_be_visible()
+    dialog.get_by_role("button", name="Chats anzeigen").click()
     dialog.get_by_role("button", name="Agenten", exact=True).click()
     expect(dialog).not_to_be_visible()
     assert "#/integrations" in page.url
@@ -148,9 +262,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("dist", type=Path)
     parser.add_argument("--chromium")
+    parser.add_argument("--shots", type=Path, help="folder for screenshots")
     args = parser.parse_args()
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=args.chromium)
         for size in [(320, 568), (390, 844), (1440, 900)]:
-            check(browser, args.dist.resolve(), *size)
+            check(browser, args.dist.resolve(), *size, args.shots)
         browser.close()

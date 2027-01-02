@@ -50,6 +50,14 @@ status() {
 
 case ${1:-} in
 status) status ;;
+agents-check) bash "$here/agents-check.sh" ;;
+bots-check) python3 "$here/bots-check.py" ;;
+yo-claude|yo-codex) python3 "$here/yo-switch.py" "${1#yo-}" ;;
+yo-auto-check|yo-auto-on|yo-auto-off) bash "$here/yo-auto.sh" "${1#yo-auto-}" ;;
+fix-codex-sandbox) bash "$here/fix-codex-sandbox.sh" ;;
+hermes-fallback)
+  lock_paperclip
+  python3 "$here/hermes-fallback.py" ;;
 restart-lifeos)
   docker restart "$(lifeos api)" "$(lifeos web)" >/dev/null
   wait_for api_ok && echo "LIFEOS=healthy" || { echo "LIFEOS=not_healthy"; exit 1; } ;;
@@ -62,5 +70,8 @@ connect-voice)
   LIFEOS_ENV_FILE="$deploy_root/shared/.env" python3 "$here/../paperclip/connect-voice.py" request ;;
 connect-voice-finish)
   LIFEOS_ENV_FILE="$deploy_root/shared/.env" python3 "$here/../paperclip/connect-voice.py" finish ;;
+# No restart and no lock: both only add own files and an own agent.
+connect-analysis|connect-analysis-finish)
+  python3 "$here/../paperclip/connect-analysis.py" "$([[ $1 == *-finish ]] && echo finish || echo request)" ;;
 *) echo "Unknown action"; exit 2 ;;
 esac

@@ -48,7 +48,10 @@ export type ParsedHealthIngest = {
 
 const MAX_MEASUREMENTS = 400
 const MAX_APPLIED_IDS = 4_000
-const MAX_SAMPLES = 500
+// Body values and steps have separate limits, so a long step export never pushes out a weight.
+const MAX_BODY_SAMPLES = 2_800
+const MAX_STEP_SAMPLES = 50_000
+const HOUR_MS = 3_600_000
 
 const WEIGHT_NAMES = new Set([
   'weight', 'body_mass', 'bodymass', 'weight_body_mass', 'body-mass',
@@ -128,8 +131,14 @@ export function parseMeasuredAt(raw: unknown): string | null {
     return `${value}T12:00:00+02:00`
   }
 
+  // UTC stamps, also our own stored ones. Without this they were read as local time.
+  if (/Z$/i.test(value)) {
+    const ms = Date.parse(value)
+    return Number.isFinite(ms) ? new Date(ms).toISOString() : null
+  }
+
   const hae = value.match(
-    /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\s*([+-]\d{2}):?(\d{2}))?/,
+    /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.\d+)?(?:\s*([+-]\d{2}):?(\d{2}))?/,
   )
   if (hae) {
     const offset = hae[3] ? `${hae[3]}:${hae[4] ?? '00'}` : ''
@@ -179,7 +188,8 @@ function convertValue(kind: MetricKind, value: number, unitRaw: unknown): number
   }
   if (kind === 'steps') {
     if (value < 0 || value > 200_000) return null
-    return Math.round(value)
+    // Short samples can hold fractions. The daily total is rounded instead.
+    return value
   }
   return value
 }
@@ -229,9 +239,9 @@ function recordDate(record: Record<string, unknown>): string | null {
     ?? parseMeasuredAt(record.endDate)
 }
 
-function pushSample(samples: LooseSample[], sample: LooseSample): void {
-  if (samples.length >= MAX_SAMPLES) return
-  samples.push(sample)
+function newestSamples(samples: LooseSample[], limit: number): LooseSample[] {
+  if (samples.length <= limit) return samples
+  return [...samples].sort((a, b) => Date.parse(b.measuredAt) - Date.parse(a.measuredAt)).slice(0, limit)
 }
 
 function collectFromSimple(record: Record<string, unknown>, samples: LooseSample[]): void {
@@ -245,7 +255,7 @@ function collectFromSimple(record: Record<string, unknown>, samples: LooseSample
   const sourceApp = inferSourceApp(source, sourceText(record.sourceApp ?? record.source_app))
   const sourceDevice = sourceText(record.sourceDevice ?? record.source_device)
   const externalId = String(record.externalId ?? record.id ?? `${kind}:${measuredAt}:${value}:${source ?? ''}`)
-  pushSample(samples, { externalId, kind, value, measuredAt, source, sourceApp, sourceDevice })
+  samples.push({ externalId, kind, value, measuredAt, source, sourceApp, sourceDevice })
 }
 
 function collectFromHaeMetric(metric: Record<string, unknown>, samples: LooseSample[]): void {
@@ -265,7 +275,7 @@ function collectFromHaeMetric(metric: Record<string, unknown>, samples: LooseSam
     const sourceApp = inferSourceApp(source, sourceText(record.sourceApp))
     const sourceDevice = sourceText(record.sourceDevice)
     const externalId = String(record.id ?? record.uuid ?? `${kind}:${measuredAt}:${value}:${source ?? ''}`)
-    pushSample(samples, { externalId, kind, value, measuredAt, source, sourceApp, sourceDevice })
+    samples.push({ externalId, kind, value, measuredAt, source, sourceApp, sourceDevice })
   }
 }
 
@@ -290,7 +300,7 @@ function collectFromMeasurementObject(record: Record<string, unknown>, samples: 
     const value = convertValue(kind, qty, record.unit)
     if (value === null) continue
     const externalId = String(record.externalId ?? record.id ?? `${kind}:${measuredAt}:${value}:${source ?? ''}`)
-    pushSample(samples, { externalId, kind, value, measuredAt, source, sourceApp, sourceDevice })
+    samples.push({ externalId, kind, value, measuredAt, source, sourceApp, sourceDevice })
   }
 }
 
@@ -361,7 +371,35 @@ function groupMeasurements(samples: LooseSample[]): BodyMeasurement[] {
   return [...groups.values()]
 }
 
-function groupDailyPatches(samples: LooseSample[]): HealthDailyPatch[] {
+/**
+ * Steps per day. Within an hour each source is added up and the highest source
+ * counts, so iPhone and Watch are not counted twice. The hours are then added.
+ */
+function sumDailySteps(samples: LooseSample[]): Map<string, number> {
+  const rows = new Map<string, { date: string; hour: string; source: string; value: number }>()
+  for (const sample of samples) {
+    const date = berlinDateFromIso(sample.measuredAt)
+    const source = sample.source ?? ''
+    const key = `${sample.measuredAt}|${source}`
+    const existing = rows.get(key)
+    if (existing && existing.value >= sample.value) continue
+    const hour = `${date}|${Math.floor(Date.parse(sample.measuredAt) / HOUR_MS)}`
+    rows.set(key, { date, hour, source, value: sample.value })
+  }
+  const hours = new Map<string, { date: string; bySource: Map<string, number> }>()
+  for (const row of rows.values()) {
+    const bucket = hours.get(row.hour) ?? { date: row.date, bySource: new Map<string, number>() }
+    bucket.bySource.set(row.source, (bucket.bySource.get(row.source) ?? 0) + row.value)
+    hours.set(row.hour, bucket)
+  }
+  const totals = new Map<string, number>()
+  for (const { date, bySource } of hours.values()) {
+    totals.set(date, (totals.get(date) ?? 0) + Math.max(...bySource.values()))
+  }
+  return new Map([...totals].map(([date, total]) => [date, Math.min(200_000, Math.round(total))]))
+}
+
+function groupDailyPatches(samples: LooseSample[], steps: Map<string, number>): HealthDailyPatch[] {
   const byDate = new Map<string, HealthDailyPatch>()
   for (const sample of samples) {
     const date = berlinDateFromIso(sample.measuredAt)
@@ -375,20 +413,27 @@ function groupDailyPatches(samples: LooseSample[]): HealthDailyPatch[] {
       if (!current.weightMeasuredAt || sample.measuredAt >= (current.weightMeasuredAt ?? '')) {
         current.bodyFatPercent = sample.value
       }
-    } else if (sample.kind === 'steps') {
-      current.steps = Math.max(current.steps ?? 0, sample.value)
     }
     byDate.set(date, current)
+  }
+  for (const [date, total] of steps) {
+    byDate.set(date, { ...(byDate.get(date) ?? { date }), steps: total })
   }
   return [...byDate.values()]
 }
 
 export function parseHealthIngestBody(body: unknown): ParsedHealthIngest {
-  const samples = collectSamples(body)
+  const all = collectSamples(body)
+  const samples = newestSamples(all.filter(sample => sample.kind !== 'steps'), MAX_BODY_SAMPLES)
+  const steps = sumDailySteps(newestSamples(all.filter(sample => sample.kind === 'steps'), MAX_STEP_SAMPLES))
   return {
     measurements: groupMeasurements(samples),
-    dailyPatches: groupDailyPatches(samples),
-    sampleIds: samples.map(sample => sample.externalId),
+    dailyPatches: groupDailyPatches(samples, steps),
+    // One ID per day for steps. Single step samples would push older IDs out of the stored list.
+    sampleIds: [
+      ...samples.map(sample => sample.externalId),
+      ...[...steps].map(([date, total]) => `steps:${date}:${total}`),
+    ],
   }
 }
 
