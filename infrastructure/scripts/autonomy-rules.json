@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "defaultMode": "default",
+    "disableBypassPermissionsMode": "disable",
+    "disableAutoMode": "disable",
+    "allow": ["Edit(./**)"],
+    "ask": ["Bash(git push *)", "Bash(npm publish *)"],
+    "deny": ["Read(~/.claude.json)", "Read(~/.claude/.credentials.json)", "Read(~/.codex/auth.json)", "Read(~/.codex/config.toml)", "Read(~/.config/lifeos-venice/**)", "Read(~/.local/share/opencode/auth.json)", "Read(~/.ssh/**)", "Read(~/.git-credentials)", "Read(~/.netrc)", "Read(~/.npmrc)"]
+  },
+  "env": { "DISABLE_AUTOUPDATER": "1" },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": false,
+    "autoAllowBashIfSandboxed": true,
+    "allowUnsandboxedCommands": true,
+    "enableWeakerNestedSandbox": false,
+    "enableWeakerNetworkIsolation": false,
+    "allowNestedUserNamespaces": false,
+    "excludedCommands": ["orca *"],
+    "bwrapPath": "/opt/lifeos-orca-sandbox/bwrap",
+    "filesystem": { "disabled": false, "denyRead": ["~/.codex", "~/.config/orca", "~/.config/gh"] },
+    "network": { "allowManagedDomainsOnly": true, "allowedDomains": ["registry.npmjs.org"], "allowAllUnixSockets": false, "allowLocalBinding": false }
+  }
+}

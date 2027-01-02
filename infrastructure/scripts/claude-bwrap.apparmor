@@ -1,0 +1,8 @@
+# Lets one copy of bubblewrap create user namespaces, for the sandbox of Claude Code in Orca. Only the Orca account can
+# start this copy. Installed and removed by autonomy.py. Same form as in the Claude Code documentation.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile lifeos_claude_bwrap /opt/lifeos-orca-sandbox/bwrap flags=(unconfined) {
+  userns,
+}
