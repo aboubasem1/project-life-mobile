@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Activity, ChevronDown, ChevronRight } from 'lucide-react'
 import { loadAgents, type AgentState } from '../../lib/agents'
+import { isLastNight } from '../../lib/lastNight'
 
 export type HomeProjects = {
   boards: readonly {id: string; label: string; nextAction?: string; tasks: readonly {done?: boolean}[]}[]
@@ -19,12 +20,9 @@ function AgentActivity({ onInbox }: Pick<HomeProjects, 'onInbox'>) {
     return () => { current = false }
   }, [])
   if (!snapshot) return <p role="status">{error || 'Agenten werden geladen …'}</p>
-  const since = new Date()
-  since.setDate(since.getDate() - 1)
-  since.setHours(18, 0, 0, 0)
-  const recent = snapshot.proposals.filter(item => Date.parse(item.createdAt) >= since.getTime())
+  const recent = snapshot.proposals.filter(item => isLastNight(item.createdAt))
   return <>
-    <p>{recent.length} neue Vorschläge seit gestern 18 Uhr</p>
+    <p>{recent.length} {recent.length === 1 ? 'neuer Vorschlag' : 'neue Vorschläge'} letzte Nacht (18–8 Uhr)</p>
     {recent.slice(0, 3).map(item => <p key={item.id}>{item.agent} · {item.title}</p>)}
     <button type="button" onClick={onInbox}>Eingang ({snapshot.proposals.length} offen) <ChevronRight size={16} /></button>
     <h3>Agenten · Letzter Zugriff</h3>
