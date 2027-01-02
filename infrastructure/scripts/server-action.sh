@@ -44,6 +44,11 @@ status() {
   docker exec "$(lifeos api)" node -e "const u=process.env.AVENKIN_PAPERCLIP_URL;if(!u)console.log('VOICE_LINK=not_configured');else fetch(u+'/api/companies/'+process.env.AVENKIN_PAPERCLIP_COMPANY_ID+'/agents',{headers:{Authorization:'Bearer '+process.env.AVENKIN_PAPERCLIP_TOKEN},signal:AbortSignal.timeout(8000)}).then(async r=>console.log('VOICE_LINK=http_'+r.status,'OPENCODE='+(r.ok?(await r.json()).find(a=>a.id===process.env.AVENKIN_OPENCODE_AGENT_ID)?.status:'unknown'))).catch(()=>console.log('VOICE_LINK=unreachable'))" || echo "VOICE_LINK=unreadable"
   # The repository is public, so reading proves little. A branch that does not exist gives 422 only to a token that may start jobs.
   docker exec "$(lifeos api)" node -e "const t=process.env.GITHUB_ADMIN_TOKEN,r='VOICE_ROOM='+(process.env.AVENKIN_AGENT_ROOM_ID?'set':'missing')+' CODING=';if(!t)console.log(r+'token_missing');else fetch('https://api.github.com/repos/aboubasem1/project-life-mobile/actions/workflows/ai-change.yml/runs?per_page=1',{headers:{Authorization:'Bearer '+t,'User-Agent':'lifeos'},signal:AbortSignal.timeout(8000)}).then(async x=>{const p=await fetch('https://api.github.com/repos/aboubasem1/project-life-mobile/actions/workflows/ai-change.yml/dispatches',{method:'POST',headers:{Authorization:'Bearer '+t,'User-Agent':'lifeos'},body:JSON.stringify({ref:'no-such-branch-probe'}),signal:AbortSignal.timeout(8000)});console.log(r+'http_'+x.status,'CAN_START='+(p.status===422?'yes':'no_http_'+p.status),'TOKEN_UNTIL='+(x.headers.get('github-authentication-token-expiration')||'unknown').slice(0,10))}).catch(()=>console.log(r+'unreachable'))" || echo "CODING=unreadable"
+  # Sizes and counts only. SYNC_FILL: largest room against MAX_SNAPSHOT_CHARS in server/sync-store.ts, a few percent high
+  # because Postgres prints JSON with spaces.
+  docker exec -i "$(lifeos db)" sh -c 'psql -XAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$here/data-size.sql" || echo "DATA_SIZE=unreadable"
+  awk -v n="$(nproc)" '{print "CPU_LOAD="$3" CORES="n}' /proc/loadavg
+  awk '/MemTotal:/{print "MEMORY_TOTAL_MB="int($2/1024)}' /proc/meminfo
   awk '/MemAvailable:/{print "MEMORY_FREE_MB="int($2/1024)}' /proc/meminfo
   df -Pm / | awk 'END{print "DISK_FREE_MB="$4}'
 }

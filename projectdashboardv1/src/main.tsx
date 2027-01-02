@@ -2,6 +2,7 @@ import './native-feel.css'
 import { Component, StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
+import { preloadViews } from './lib/lazyView'
 import './design-system.css'
 
 class AppErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
@@ -37,3 +38,6 @@ createRoot(document.getElementById('root')!).render(
     </AppErrorBoundary>
   </StrictMode>,
 )
+
+// After the start screen is done, so the other areas open without a loading text.
+window.addEventListener('load', () => window.setTimeout(() => void preloadViews(), 1_000), { once: true })

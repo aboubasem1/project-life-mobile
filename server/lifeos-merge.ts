@@ -1,4 +1,5 @@
 import { preserveReelKnowledgeItems } from '../projectdashboardv1/src/lib/reels/preserveKnowledge.js'
+import { MAX_EVENTS, MAX_INSIGHTS, MAX_WEBHOOK_LOGS } from '../projectdashboardv1/src/lib/lifeos/limits.js'
 import { mergeDeletions, withoutDeleted, type DeletableKind } from '../projectdashboardv1/src/lib/lifeos/deletions.js'
 
 /** Server-safe Life OS snapshot merge. Avoid importing the client store into Vercel functions. */
@@ -29,13 +30,13 @@ export function mergeLifeOsSnapshots(local: unknown, remote: unknown): unknown {
     decisions: kept('decisions'),
     signals: pick('signals'),
     reviews: pick('reviews'),
-    insights: pick('insights'),
+    insights: newest(pick('insights'), MAX_INSIGHTS),
     relations: pick('relations'),
     activities: pick('activities'),
-    events: pick('events'),
+    events: newest(pick('events'), MAX_EVENTS),
     connectors: pick('connectors'),
     outboundWebhooks: pick('outboundWebhooks'),
-    webhookLogs: pick('webhookLogs'),
+    webhookLogs: newest(pick('webhookLogs'), MAX_WEBHOOK_LOGS),
     areaIntentions: {
       ...(isRecord(local.areaIntentions) ? local.areaIntentions : {}),
       ...(isRecord(remote.areaIntentions) ? remote.areaIntentions : {}),
@@ -44,6 +45,13 @@ export function mergeLifeOsSnapshots(local: unknown, remote: unknown): unknown {
     knowledgeReviews: pick('knowledgeReviews'),
     deleted,
   }
+}
+
+/** Technical history needs the same limits as in the app. Without them every sync makes the room larger until it is refused. */
+function newest(items: unknown[], max: number): unknown[] {
+  if (items.length <= max) return items
+  const createdAt = (item: unknown) => isRecord(item) ? String(item.createdAt ?? '') : ''
+  return [...items].sort((a, b) => createdAt(a).localeCompare(createdAt(b))).slice(-max)
 }
 
 function pickNewerRecord(local: unknown, remote: unknown): unknown {

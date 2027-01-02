@@ -1,6 +1,6 @@
 # Handoff for a new session
 
-**Updated:** 2026-12-26. Read `AGENTS.md` first. Older handoffs are in the git history.
+**Updated:** 2027-01-02. Read `AGENTS.md` first. Older handoffs are in the git history.
 
 ## State
 
@@ -50,3 +50,4 @@ infrastructure/scripts/release.sh          # last commit goes live, with backup 
    - Today: three equally strong cards, navigation text only 10 px.
 9. NFC tags (`server/tag-hook.ts`, settings, devices): tested on the server only, not yet with a real tag and iPhone. A single link cannot be revoked. Water and shakes are stored as day totals: a value still unsynced on the phone can be replaced by a scan.
 10. Reminders reach the phone only while the app is open. There is no web push and no ntfy.
+11. Slimming, January 2027: views load after the start screen (`lib/lazyView.ts`, add new views there). The server merge limits technical history like the app (`lib/lifeos/limits.ts`). `server.sh status` shows sizes, `SYNC_FILL` above 80 % needs work. Not decided: unused sync rooms, and how long original videos stay in R2. Nothing deletes them today.
