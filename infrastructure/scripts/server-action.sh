@@ -88,6 +88,7 @@ cleanup-preview)
   { echo 'BEGIN;'; cat "$here/cleanup-candidates.sql" "$here/cleanup-preview.sql"; } | lifeos_psql
   upload_files ;;
 cleanup-remove) cleanup_remove ;;
+old-store-check) docker exec -i "$(lifeos api)" node --input-type=module - < "$here/old-store-check.mjs" ;;
 agents-check) bash "$here/agents-check.sh" ;;
 bots-check) python3 "$here/bots-check.py" ;;
 yo-claude|yo-codex) python3 "$here/yo-switch.py" "${1#yo-}" ;;
