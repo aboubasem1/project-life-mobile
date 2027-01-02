@@ -54,6 +54,7 @@ agents-check) bash "$here/agents-check.sh" ;;
 bots-check) python3 "$here/bots-check.py" ;;
 yo-claude|yo-codex) python3 "$here/yo-switch.py" "${1#yo-}" ;;
 yo-auto-check|yo-auto-on|yo-auto-off) bash "$here/yo-auto.sh" "${1#yo-auto-}" ;;
+autonomy-check|autonomy-on|autonomy-off) python3 "$here/autonomy.py" "${1#autonomy-}" ;;
 fix-codex-sandbox) bash "$here/fix-codex-sandbox.sh" ;;
 connect-swarm) LIFEOS_ENV_FILE="$deploy_root/shared/.env" python3 "$here/connect-swarm.py" ;;
 hermes-fallback)
