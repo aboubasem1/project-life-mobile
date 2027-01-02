@@ -13,6 +13,8 @@ import {
 } from '../../lib/lifeos'
 import type { CaptureDecisionPreview, CaptureDecisionPreviewItem } from '../../lib/lifeos/types'
 import { maxDocumentBytes, readDocumentText, reviewDocument } from '../../lib/lifeos/documentReview'
+import { extractPdfText, planFileImport, suggestDocumentMeta, type ImportMetaSuggestion } from '../../lib/lifeos/fileImport'
+import { SwitchRow } from '../../components/IosControls'
 import { uploadLifeOsFile } from '../../lib/objectStorage'
 import { memoText } from '../../lib/jo-chat'
 import { JoChat, JoTabs } from './JoChat'
@@ -132,6 +134,7 @@ export function CaptureSheet({
   initialClassifyAs,
   initialMode = 'default',
   inactive = false,
+  projects = [],
 }: {
   onClose: () => void
   homeAction?: string
@@ -139,6 +142,7 @@ export function CaptureSheet({
   initialTab?: 'capture' | 'ask'
   initialClassifyAs?: CaptureTargetType
   initialMode?: 'default' | 'shopping' | 'stock' | 'med-log' | 'goal' | 'finance' | 'list'
+  projects?: Array<{ id: string; label: string }>
   onOpenPrivateNotes?: (text: string) => void
   onOpenSource: (id: string) => void
   inactive?: boolean
@@ -148,6 +152,8 @@ export function CaptureSheet({
     url?: string
     fileName?: string
     fileKind?: 'file' | 'screenshot'
+    tags?: string[]
+    projectId?: string
     fileDataUrl?: string
     fileObjectId?: string
     fileStorageKey?: string
@@ -181,6 +187,10 @@ export function CaptureSheet({
   const [fileName, setFileName] = useState('')
   const [fileKind, setFileKind] = useState<'file' | 'screenshot' | undefined>(undefined)
   const [selectedFile, setSelectedFile] = useState<File | undefined>(undefined)
+  const [importMeta, setImportMeta] = useState<ImportMetaSuggestion | undefined>(undefined)
+  const [tagsDraft, setTagsDraft] = useState('')
+  const [importFile, setImportFile] = useState<File | undefined>(undefined)
+  const [attachOriginal, setAttachOriginal] = useState(false)
   const [error, setError] = useState('')
   const [step, setStep] = useState<CaptureStep>('input')
   const [seconds, setSeconds] = useState(0)
@@ -323,6 +333,8 @@ export function CaptureSheet({
         url: url.trim() || ((homeAction === 'Link' || homeAction === 'Video') && /^https?:\/\/\S+$/i.test(raw.trim()) ? raw.trim() : undefined),
         fileName: fileName || undefined,
         fileKind,
+        tags: importMeta?.tags.length ? importMeta.tags : undefined,
+        projectId: importMeta?.projectId || undefined,
         ...attachment,
         classifyAs: options?.classifyAs ?? target,
         lifeArea,
@@ -615,6 +627,50 @@ export function CaptureSheet({
   const clock = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
   const canGoBack = step !== 'input' && step !== 'processing' && step !== 'saving' && step !== 'saved'
 
+  // Local PDF import: the text layer is read on-device within hard limits on size,
+  // decoded bytes and time. Scans and photos are handed off to the existing local
+  // OCR toolchain (Poppler + Tesseract, tools/document_import.py) — no fake OCR here.
+  const discardImport = () => {
+    setRaw('')
+    setDocumentText(false)
+    setImportMeta(undefined)
+    setTagsDraft('')
+    setImportFile(undefined)
+    setAttachOriginal(false)
+    setSelectedFile(undefined)
+    setFileKind(undefined)
+    setFileName('')
+  }
+
+  const onImportFile = async (file: File | undefined) => {
+    if (!file) return
+    setError('')
+    setImportMeta(undefined)
+    setTagsDraft('')
+    setImportFile(undefined)
+    setAttachOriginal(false)
+    const plan = planFileImport(file)
+    if (plan.kind === 'unsupported') {
+      setError(plan.reason)
+      return
+    }
+    setStep('processing')
+    try {
+      const text = await extractPdfText(new Uint8Array(await file.arrayBuffer()))
+      setRaw(text)
+      setDocumentText(true)
+      setPreview(undefined)
+      setImportFile(file)
+      const meta = suggestDocumentMeta(text, projects)
+      setImportMeta(meta)
+      setTagsDraft(meta.tags.join(', '))
+    } catch (error) {
+      setError(error instanceof Error && error.message ? error.message : 'PDF konnte nicht gelesen werden.')
+    } finally {
+      setStep('input')
+    }
+  }
+
   const modeSuggestLabel = (() => {
     switch (captureMode) {
       case 'shopping':
@@ -801,12 +857,83 @@ export function CaptureSheet({
                     onChange={event => void importText(event.currentTarget.files?.[0])} />
                 </label>
               )}
+              {captureMode === 'default' && !raw && !fileName && !url && !audioRef && !documentText && (
+                <label className="text-field" style={{ minWidth: 0 }}>
+                  <span>PDF importieren · Text wird auf dem Gerät gelesen</span>
+                  <input type="file" accept="application/pdf,.pdf" style={{ width: '100%', minHeight: 44 }}
+                    onChange={event => void onImportFile(event.currentTarget.files?.[0])} />
+                </label>
+              )}
               {review && (
                 <div role="status" style={{ overflowWrap: 'anywhere' }}>
                   <strong>{review.kind} · Text prüfen</strong>
                   <p className="field-hint">{[...review.amounts, ...review.dates].join(' · ') || 'Keine Beträge oder Fristen erkannt.'}</p>
                   <p className="field-hint">Nur Text wird gespeichert und ggf. synchronisiert. Tabellen stehen als Text am Ende. Keine automatische Fristübernahme.</p>
-                  <button type="button" className="small-button" onClick={() => { setRaw(''); setDocumentText(false) }}>Import verwerfen</button>
+                  {importFile && (
+                    <SwitchRow
+                      label="Originaldatei mitspeichern"
+                      hint="Aus: nur der gelesene Text wird gespeichert."
+                      checked={attachOriginal}
+                      onChange={checked => {
+                        setAttachOriginal(checked)
+                        if (checked) {
+                          onFile(importFile)
+                        } else {
+                          setSelectedFile(undefined)
+                          setFileKind(undefined)
+                          setFileName('')
+                        }
+                      }}
+                    />
+                  )}
+                  <button type="button" className="small-button" onClick={discardImport}>Import verwerfen</button>
+                </div>
+              )}
+              {importMeta && step === 'input' && (
+                <div className="capture-adjust__stack" role="group" aria-label="Import-Vorschläge">
+                  <strong>{importMeta.kind} · Vorschläge prüfen</strong>
+                  <label className="text-field">
+                    <span>Tags (Komma)</span>
+                    <input
+                      className="capture-sheet__field"
+                      value={tagsDraft}
+                      onChange={event => {
+                        setTagsDraft(event.target.value)
+                        setImportMeta({
+                          ...importMeta,
+                          tags: event.target.value.split(',').map(tag => tag.trim()).filter(Boolean),
+                        })
+                      }}
+                    />
+                  </label>
+                  {projects.length > 0 && (
+                    <div className="capture-adjust__options" role="group" aria-label="Projekt">
+                      <button
+                        type="button"
+                        className={!importMeta.projectId ? 'capture-option is-active' : 'capture-option'}
+                        onClick={() => setImportMeta({ ...importMeta, projectId: undefined })}
+                      >
+                        Kein Projekt
+                      </button>
+                      {projects.map(project => (
+                        <button
+                          key={project.id}
+                          type="button"
+                          className={importMeta.projectId === project.id ? 'capture-option is-active' : 'capture-option'}
+                          onClick={() => setImportMeta({ ...importMeta, projectId: project.id })}
+                        >
+                          {project.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {importMeta.dates.length > 0 && (
+                    <p className="field-hint">Fristen erkannt: {importMeta.dates.join(', ')} · keine automatische Übernahme.</p>
+                  )}
+                  {importMeta.amounts.length > 0 && (
+                    <p className="field-hint">Beträge erkannt: {importMeta.amounts.join(', ')}</p>
+                  )}
+                  <button type="button" className="small-button" onClick={() => { setImportMeta(undefined); setTagsDraft('') }}>Vorschläge verwerfen</button>
                 </div>
               )}
 
