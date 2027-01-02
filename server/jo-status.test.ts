@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { projectsOf, statusAnswer, statusCommand } from './jo-status.js'
+import { agentsAnswer, projectsOf, statusAnswer, statusCommand } from './jo-status.js'
 
 const TODAY = '2027-01-02'
 const step = (title: string, done = false, more = {}) => ({ id: title, title, done, ...more })
@@ -40,6 +40,16 @@ describe('YO status quo', () => {
     expect(answer).toContain('🟢 Chat live\n🟢 Limit-Automatik\n🟡 Coding aus YO · bis 01.02.2027')
     expect(answer).toContain('1. Teil 2 freigeben\n2. egal')
     expect(answer).not.toContain('CoolPod')
+  })
+
+  it('adds what the agents are doing', () => {
+    const note = (project: string, task: string, kind: string, createdAt = '2027-01-02T09:00:00.000Z') => ({ agent: 'Codex', project, task, kind, text: 'x', createdAt })
+    const now = new Date('2027-01-02T12:00:00.000Z')
+    const open = [note('LifeOS', 'Suche', 'started'), note('CoolPod', 'Dichtung', 'blocked')]
+    const recent = [note('LifeOS', 'Chat', 'done'), note('LifeOS', 'Alt', 'done', '2026-12-30T09:00:00.000Z'), note('LifeOS', '', 'learned')]
+    expect(agentsAnswer(open, recent, '', now)).toBe('**Agenten**\n🟡 LifeOS: Suche · Codex\n🔴 CoolPod: Dichtung · Codex\n🟢 LifeOS: Chat · Codex')
+    expect(agentsAnswer(open, recent, 'coolpod', now)).toBe('**Agenten**\n🔴 CoolPod: Dichtung · Codex')
+    expect(agentsAnswer([], [], '', now)).toBe('')
   })
 
   it('names the projects when one is unknown, and says when there are none', () => {

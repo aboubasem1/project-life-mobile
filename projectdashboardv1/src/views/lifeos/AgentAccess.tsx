@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
-  approveAgent, createAgentKey, denyAgent, findAgentRequest, importMemories, loadAgents, removeAgent, splitMemories, updateAgent, setAgentDelegation,
+  approveAgent, createAgentKey, denyAgent, findAgentRequest, importMemories, loadAgents, removeAgent, splitMemories, updateAgent, setAgentDelegation, setAgentSharing, removeSwarmNote,
   type Agent, type AgentRights, type AgentState,
 } from '../../lib/agents'
 import { loadSyncCredentials } from '../../lib/deviceSync'
 import { SwitchRow } from '../../components/IosControls'
 import { LIFE_AREAS } from '../../lib/lifeos'
 
+const NOTE_KINDS = { started: 'Begonnen', done: 'Fertig', learned: 'Gelernt', blocked: 'Blockiert' }
 const START_RIGHTS: AgentRights = { canPropose: true, allowPrivate: false, areas: null }
 
 function codeFromHash(): string {
@@ -131,10 +132,27 @@ export function AgentAccess() {
           {state?.agents.map(agent => (
             <AgentRow key={agent.id} agent={agent} busy={busy} confirming={confirmRemove === agent.id}
               onDelegate={enabled => void run(() => setAgentDelegation(agent.id, enabled))}
+              onShare={enabled => void run(() => setAgentSharing(agent.id, enabled))}
               onRights={next => void run(() => updateAgent(agent.id, next))}
               onAskRemove={ask => setConfirmRemove(ask ? agent.id : '')}
               onRemove={() => void run(() => removeAgent(agent.id), () => { setConfirmRemove(''); setMessage(`${agent.name} ist getrennt.`) })} />
           ))}
+
+          {Boolean(state?.notes?.length || state?.agents.some(agent => agent.canShare)) && (
+            <details className="agent-item">
+              <summary>Schwarmwissen · {state?.notes?.length === 1 ? '1 Notiz' : `${state?.notes?.length ?? 0} Notizen`}</summary>
+              <p className="field-hint">Was deine Agenten sich gegenseitig mitteilen. Ungeprüft, kein bestätigtes Wissen. Notizen verschwinden nach 90 Tagen.</p>
+              {state?.notes?.map(note => (
+                <div key={note.id} className="agent-item">
+                  <strong>{NOTE_KINDS[note.kind]} · {note.project}{note.task && `: ${note.task}`}</strong>
+                  <p className="agent-item__text">{note.text}</p>
+                  <p className="field-hint">{note.agent}, {new Date(note.createdAt).toLocaleString('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
+                  <button type="button" className="secondary-button" disabled={busy} aria-label={`Notiz zu ${note.project} löschen`}
+                    onClick={() => void run(() => removeSwarmNote(note.id))}>Löschen</button>
+                </div>
+              ))}
+            </details>
+          )}
 
           <details className="agent-item">
             <summary>Eigenen Agenten mit Schlüssel verbinden</summary>
@@ -179,9 +197,10 @@ export function AgentAccess() {
   )
 }
 
-function AgentRow({ agent, busy, confirming, onDelegate, onRights, onAskRemove, onRemove }: {
+function AgentRow({ agent, busy, confirming, onDelegate, onShare, onRights, onAskRemove, onRemove }: {
   agent: Agent; busy: boolean; confirming: boolean
   onDelegate: (enabled: boolean) => void
+  onShare: (enabled: boolean) => void
   onRights: (next: AgentRights) => void; onAskRemove: (ask: boolean) => void; onRemove: () => void
 }) {
   return (
@@ -190,6 +209,12 @@ function AgentRow({ agent, busy, confirming, onDelegate, onRights, onAskRemove, 
         ? `zuletzt ${new Date(agent.lastUsedAt).toLocaleString('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
         : 'noch nicht genutzt'}</summary>
       <Rights value={agent} onChange={onRights} disabled={busy} />
+      <div className="ios-group">
+        <SwitchRow label="Schwarmwissen" checked={agent.canShare === true} disabled={busy} onChange={onShare}
+          hint={agent.allowPrivate || !agent.canPropose
+            ? 'Liest mit, was andere Agenten gerade tun. Schreiben geht nur mit „Darf Wissen vorschlagen“ und ohne private Einträge.'
+            : 'Liest und schreibt ohne Rückfrage Notizen, die alle Agenten mit dieser Freigabe sehen.'} />
+      </div>
       {typeof agent.canDelegate === 'boolean' && <div className="ios-group">
         <SwitchRow label="Aufträge delegieren" checked={agent.canDelegate} disabled={busy} onChange={onDelegate}
           hint="Darf Aufträge starten und den gemeinsamen Verlauf lesen. OpenCode veröffentlicht Auftrag und Ergebnis auf GitHub. Agenten können Kontingent verbrauchen." />

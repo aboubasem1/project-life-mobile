@@ -21,7 +21,7 @@ Save tokens: search with `grep -n`, then read only those lines. Never read `App.
 | `server/http.ts` | API start and routes. `sync-router.ts` serves most of `/api/*` |
 | `server/jo-*.ts` | chat "YO" (called `jo` in code), privacy rules in `jo-policy.ts`, see `docs/jo-orchestrator.md` |
 | `server/chatgpt-*.ts` | separate container for the ChatGPT plan |
-| `server/reel-*.ts`, `memory-mcp.ts`, `agent-*.ts` | reel processing, knowledge access for agents |
+| `server/reel-*.ts`, `memory-mcp.ts`, `agent-*.ts` | reel processing, knowledge access for agents, shared work log (`agent-swarm.ts`) |
 | `infrastructure/scripts/server.sh` | work on the host through GitHub, see below |
 | `infrastructure/scripts/`, `docker-compose.yml` | deployment and backups, see `docs/infrastructure/OPERATIONS.md` |
 
@@ -48,6 +48,7 @@ Database tests are skipped unless `JO_TEST_DATABASE_URL` points to an empty loca
 - One step, one decision in forms and flows: `.cursor/rules/progressive-disclosure-ui.mdc`. Check layouts at 390 px width.
 - When building or reviewing a screen, use `.agents/skills/lifeos-design/SKILL.md` and the checklist in `.agents/skills/design-check/SKILL.md`. The pinned external design sources are catalogued there; do not install unreviewed hooks or duplicate animation runtimes.
 - A push to `main` goes live. Only tested changes, through `infrastructure/scripts/release.sh`.
+- Other agents work here too. If you have the LifeOS tools `swarm_read` and `swarm_note`: read the notes for project `LifeOS` before you start, leave one when you start (with the branch) and one when you are done or blocked.
 - Call something done only after it was checked, and say what was not checked.
 
 ## Work on the host
@@ -61,6 +62,7 @@ infrastructure/scripts/server.sh bots-check         # which agent each Orca bot 
 infrastructure/scripts/server.sh yo-claude          # Orca bot YO answers with Claude, for example when the ChatGPT limit is reached. Back: yo-codex
 infrastructure/scripts/server.sh yo-auto-check      # usage limits Orca knows and what the automatic switch would do. Changes nothing. On and off: yo-auto-on, yo-auto-off
 infrastructure/scripts/server.sh fix-codex-sandbox  # AppArmor profile for the Codex sandbox in Orca, takes itself back on failure
+infrastructure/scripts/server.sh connect-swarm      # Codex and Claude Code in Orca get LifeOS access and the shared work log, again for new keys
 infrastructure/scripts/server.sh hermes-fallback    # OpenCode Go as spare provider of Hermes, with trial and backup
 infrastructure/scripts/server.sh restart-lifeos     # or restart-paperclip
 infrastructure/scripts/server.sh connect-voice      # prints a link for the owner to approve in Paperclip

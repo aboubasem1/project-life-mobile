@@ -1,4 +1,4 @@
-"""Hermes plugin with five reading tools for the agent "Hermes · Analyse".
+"""Hermes plugin with six reading tools for the agent "Hermes · Analyse".
 
 Code: the current main branch of one fixed public repository, kept in memory and never written to disk.
 LifeOS: search and read through the own key of this agent. LifeOS hides private entries from it.
@@ -102,6 +102,10 @@ def knowledge_read(args):
     return lifeos("memory_read", {"id": str(args.get("id") or "")[:200]})
 
 
+def agents_read(args):
+    return lifeos("swarm_read", {"project": str(args.get("project") or "")[:80]})
+
+
 def guarded(work):
     def handler(args, **_):
         try:
@@ -120,6 +124,7 @@ TOOLS = [
      {"path": ("string", "Path from code_list or code_search"), "start": ("integer", "First line"), "lines": ("integer", "Number of lines")}, ["path"]),
     (knowledge_search, "Search the LifeOS entries of the owner that are not private. Mostly German.", {"query": ("string", "Keywords")}, ["query"]),
     (knowledge_read, "Read one LifeOS entry by the id from knowledge_search.", {"id": ("string", "Id of the entry")}, ["id"]),
+    (agents_read, "What the other agents are working on now and what they finished or learned lately.", {"project": ("string", "Part of a project name")}, []),
 ]
 
 

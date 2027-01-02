@@ -1,4 +1,5 @@
-import { STATUS_SOURCE, projectsOf, statusAnswer, statusCommand } from './jo-status.js'
+import { swarmState } from './agent-swarm.js'
+import { STATUS_SOURCE, agentsAnswer, projectsOf, statusAnswer, statusCommand } from './jo-status.js'
 import { blindReview, skillInstruction } from '../projectdashboardv1/src/lib/jo-skills.js'
 import { askSubscription, readSubscription, setSubscriptionPrivate } from './chatgpt-client.js'
 import { databaseConfigured, databaseQuery } from './database.js'
@@ -230,7 +231,9 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
     const last = before.rows[0] ? turnOf(before.rows[0]) : null
     const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date())
     const result = statusAnswer(projectsOf(room.snapshot?.dashboardPlus), statusName, today, last)
-    await finish(id, { ...result, route: 'sources', model: STATUS_SOURCE, private: true, sources: [] })
+    const swarm = await swarmState(room.roomId)
+    const answer = [result.answer, agentsAnswer(swarm.open, swarm.recent, statusName, new Date())].filter(Boolean).join('\n\n')
+    await finish(id, { ...result, answer, route: 'sources', model: STATUS_SOURCE, private: true, sources: [] })
     return state(room.roomId, chat)
   }
 
