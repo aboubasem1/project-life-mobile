@@ -22,7 +22,7 @@ export function mergeLifeOsSnapshots(local: unknown, remote: unknown): unknown {
     ...local,
     ...remote,
     version: typeof remote.version === 'number' ? remote.version : local.version,
-    captures: kept('captures'),
+    captures: keepStoredFiles(Array.isArray(local.captures) ? local.captures : [], kept('captures')),
     knowledge: withoutDeleted('knowledge', preserveReelKnowledgeItems(
       Array.isArray(local.knowledge) ? local.knowledge : [],
       kept('knowledge'),
@@ -62,6 +62,18 @@ function pickNewerRecord(local: unknown, remote: unknown): unknown {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** The server moved an attachment from the entry to the file storage. A device that did not see that yet must not undo it. */
+function keepStoredFiles(stored: unknown[], captures: unknown[]): unknown[] {
+  const files = new Map(stored.filter(isRecord).filter(item => item.fileStorageKey).map(item => [item.id, item]))
+  return captures.map(item => {
+    if (!isRecord(item) || !item.fileDataUrl || item.fileStorageKey) return item
+    const file = files.get(item.id)
+    if (!file || file.fileName !== item.fileName) return item
+    const { fileObjectId, fileStorageKey, fileContentType, fileSize } = file
+    return { ...item, fileDataUrl: undefined, fileObjectId, fileStorageKey, fileContentType, fileSize }
+  })
 }
 
 function mergeById(local: unknown[], remote: unknown[]): unknown[] {

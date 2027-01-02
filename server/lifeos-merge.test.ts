@@ -5,6 +5,23 @@ const at = (n: number) => new Date(Date.UTC(2026, 0, 1) + n * 60_000).toISOStrin
 const list = (prefix: string, from: number, to: number) =>
   Array.from({ length: to - from }, (_, i) => ({ id: `${prefix}${from + i}`, createdAt: at(from + i) }))
 
+describe('mergeLifeOsSnapshots attachments', () => {
+  const stored = { id: 'c', updatedAt: at(1), fileName: 'a.png', fileObjectId: 'o', fileStorageKey: 'k', fileSize: 3 }
+  const device = { id: 'c', updatedAt: at(1), fileName: 'a.png', fileDataUrl: 'data:image/png;base64,AAAA' }
+  const merge = (incoming: object, current: object = stored) =>
+    (mergeLifeOsSnapshots({ captures: [current] }, { captures: [incoming] }) as { captures: Array<Record<string, unknown>> }).captures[0]
+
+  it('keeps the stored file when a device still sends the embedded one', () => {
+    expect(merge(device)).toMatchObject({ fileStorageKey: 'k', fileObjectId: 'o', fileDataUrl: undefined })
+    expect(merge({ ...device, title: 'Neu', updatedAt: at(2) })).toMatchObject({ title: 'Neu', fileStorageKey: 'k', fileDataUrl: undefined })
+  })
+
+  it('never drops an embedded file that is not stored', () => {
+    expect(merge(device, { id: 'c', updatedAt: at(0) })).toEqual(device)
+    expect(merge({ ...device, fileName: 'b.png' })).toMatchObject({ fileName: 'b.png', fileDataUrl: device.fileDataUrl })
+  })
+})
+
 describe('mergeLifeOsSnapshots history limits', () => {
   it('keeps only the newest technical history, like the app does', () => {
     const merged = mergeLifeOsSnapshots(

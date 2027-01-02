@@ -23,15 +23,16 @@ Create a **private** bucket `lifeos-production`. CORS for `https://vps-01d88277.
 Once R2 credentials exist, the API prefers R2 over local disk. Local storage remains the
 fallback when R2 is not configured.
 
-## Upstash Redis (sync bridge during cutover)
+## Upstash Redis (not used any more)
+
+The store no longer exists, the bridge is off since January 2027. Nothing to set up here.
 
 | Secret | Where to get it |
 |---|---|
 | `UPSTASH_REDIS_REST_URL` | Upstash console → Redis → REST URL |
 | `UPSTASH_REDIS_REST_TOKEN` | REST TOKEN |
 
-Keep the same values on **Vercel** while the bridge is active.
-Deploy keeps `SYNC_UPSTASH_BRIDGE=true` unless you set the repo variable to `false`.
+Deploy sets `SYNC_UPSTASH_BRIDGE=false`.
 
 ## OpenAI / LLM fallback
 
@@ -100,8 +101,7 @@ curl -sS -X POST https://vps-01d88277.vps.ovh.net/api/transcribe \
 ## Minimal “go live” set
 
 1. `OPENAI_API_KEY` → unlocks Whisper + LLM fallback  
-2. `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` → bridge  
-3. `R2_ACCOUNT_ID` + `R2_ACCESS_KEY_ID` + `R2_SECRET_ACCESS_KEY` → cloud files  
+2. `R2_ACCOUNT_ID` + `R2_ACCESS_KEY_ID` + `R2_SECRET_ACCESS_KEY` → cloud files  
 
 TypeSafe (`TYPESAFE_API_KEY`) is already in use for Jev.
 
@@ -112,5 +112,4 @@ curl -sS https://vps-01d88277.vps.ovh.net/api/health
 ```
 
 Expect `objectStorage.status: ok` and, with R2 configured, a real bucket name (not only
-`ovh-local`). Voice capture should transcribe when a key is present; sync bridge needs
-Upstash on both OVH and Vercel.
+`ovh-local`). Voice capture should transcribe when a key is present.

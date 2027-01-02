@@ -6,6 +6,10 @@ SELECT 'ROOMS_TOTAL=' || count(*)
     || ' NEVER_SYNCED=' || count(*) FILTER (WHERE snapshot IS NULL)
     || ' USED_LAST_30_DAYS=' || count(*) FILTER (WHERE updated_at > now() - interval '30 days')
   FROM lifeos_sync_rooms;
+-- Attachments still inside an entry. The API moves them to the file storage at the next sync.
+SELECT 'FILES_IN_ENTRIES=' || count(*)
+  FROM lifeos_sync_rooms, jsonb_path_query(snapshot, '$.lifeOs.captures[*] ? (@.fileDataUrl starts with "data:")') AS capture
+  WHERE capture->>'fileStorageKey' IS NULL;
 SELECT 'FILES=' || count(*) || ' FILES_MB=' || coalesce(sum(size_bytes), 0)::bigint / 1048576
     || ' UPLOADS_NOT_FINISHED=' || count(*) FILTER (WHERE status = 'pending' AND created_at < now() - interval '1 day')
   FROM lifeos_objects;
