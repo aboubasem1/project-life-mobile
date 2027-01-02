@@ -63,7 +63,7 @@ infrastructure/scripts/server.sh yo-claude          # Orca bot YO answers with C
 infrastructure/scripts/server.sh yo-auto-check      # usage limits Orca knows and what the automatic switch would do. Changes nothing. On and off: yo-auto-on, yo-auto-off
 infrastructure/scripts/server.sh autonomy-check     # rules of Claude in Orca and the permission mode of each bot. Changes nothing. autonomy-on: works in its project without asking, in a sandbox. Back: autonomy-off
 infrastructure/scripts/server.sh fix-codex-sandbox  # AppArmor profile for the Codex sandbox in Orca, takes itself back on failure
-infrastructure/scripts/server.sh connect-swarm      # Codex and Claude Code in Orca get LifeOS access and the shared work log, again for new keys
+infrastructure/scripts/server.sh connect-swarm      # Codex, Claude Code and OpenCode in Orca get LifeOS access and the shared work log. Keeps what works
 infrastructure/scripts/server.sh hermes-fallback    # OpenCode Go as spare provider of Hermes, with trial and backup
 infrastructure/scripts/server.sh restart-lifeos     # or restart-paperclip
 infrastructure/scripts/server.sh connect-voice      # prints a link for the owner to approve in Paperclip

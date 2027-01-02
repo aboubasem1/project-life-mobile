@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Runs on the host as action "connect-swarm": gives Codex and Claude Code in Orca access to LifeOS and the shared work log.
+"""Runs on the host as action "connect-swarm": gives Codex, Claude Code and OpenCode in Orca access to LifeOS and the shared work log.
 
 Each gets its own LifeOS access: read what is not private, propose, share work notes. The owner can disconnect it in LifeOS
 under Integrationen. The keys are made here, never leave the host and are never an argument of a command.
 Reading LifeOS and writing work notes no longer asks for approval, everything else asks as before.
-Run it again to replace the keys. If a step fails, the old settings come back and the new access is removed.
+Run it again at any time: an access that works stays as it is, a missing or disconnected one is made new. If a step fails, the old settings come back and the new access is removed.
 The log is public: states only.
 """
 import hashlib
@@ -32,13 +32,16 @@ analysis = load("connect_analysis", HERE.parent / "paperclip/connect-analysis.py
 bots_check = load("bots_check", HERE / "bots-check.py")
 need = analysis.need
 
-NAMES = {"codex": "Codex (Orca)", "claude": "Claude Code (Orca)"}
+NAMES = {"codex": "Codex (Orca)", "claude": "Claude Code (Orca)", "opencode": "OpenCode (Orca)"}
 TOOLS = "memory_propose,memory_read,memory_search,swarm_note,swarm_read,tasks_propose"
 BEGIN, END = "# lifeos-swarm begin, written by connect-swarm", "# lifeos-swarm end"
 QUIET = ("memory_read", "memory_search", "swarm_note", "swarm_read")  # never a tool that changes knowledge, files or the host
 GUIDE_BEGIN, GUIDE_END = "<!-- lifeos-swarm begin -->", "<!-- lifeos-swarm end -->"
 GUIDE = """Other agents work on the same projects. If you have the LifeOS tools: call `swarm_read` once before project work, then
 `swarm_note` with kind `started`. At the end call `swarm_note` with kind `done` or `blocked`. Skip this for plain questions."""
+# The rules of OpenCode belong to root and are read last, so no agent can loosen them. The key is in a file of the Orca account.
+RULES = Path("/etc/opencode/opencode.json")
+KEY_FILE = ".config/lifeos-swarm/opencode-key"
 # Runs as the Orca account. The new text comes on standard input, nothing is printed but the old text.
 READ = "import pathlib,sys; p=pathlib.Path.home()/sys.argv[1]; print(p.read_text() if p.is_file() else '', end='')"
 WRITE = """
@@ -129,6 +132,62 @@ def connect_claude(url, key):
         raise
 
 
+def rules_write(text):
+    """Replaces the rules in one step, owned by root like before."""
+    new = f"{RULES}.lifeos-new"
+    subprocess.run(["sudo", "-n", "install", "-m", "644", "-o", "root", "-g", "root", "/dev/stdin", new], input=text, text=True, check=True, capture_output=True)
+    subprocess.run(["sudo", "-n", "mv", "-f", new, str(RULES)], check=True, capture_output=True)
+
+
+def opencode_rules(old, url):
+    """The same rules plus the LifeOS server and an exception for the quiet tools. Everything else keeps asking."""
+    rules = json.loads(old)
+    need(isinstance(rules.get("permissions"), list) and {"action": "*", "resource": "*", "effect": "ask"} in rules["permissions"],
+         "OpenCode has no protected rules")
+    servers = rules.setdefault("mcp", {}).setdefault("servers", {})
+    need(servers.get("lifeos", {}).get("url", url) == url, "OpenCode has its own LifeOS entry")
+    servers["lifeos"] = {"type": "remote", "url": url, "headers": {"Authorization": "Bearer {file:~/" + KEY_FILE + "}"}}
+    quiet = [{"action": f"lifeos_{tool}", "resource": "*", "effect": "allow"} for tool in QUIET]
+    rules["permissions"] = [rule for rule in rules["permissions"] if rule not in quiet] + quiet  # the last matching rule wins
+    return json.dumps(rules, indent=2, ensure_ascii=False) + "\n"
+
+
+def connect_opencode(url, key):
+    need(RULES.is_file() and not RULES.is_symlink(), "OpenCode has no protected rules")
+    old, old_key = RULES.read_text(), orca("python3", "-c", READ, KEY_FILE)
+    new = opencode_rules(old, url)
+    try:
+        orca("python3", "-c", WRITE, KEY_FILE, stdin=key)
+        rules_write(new)
+        shown = json.loads(orca("opencode", "debug", "config", "--standalone"))
+        need(any(part.get("info", {}).get("mcp", {}).get("servers", {}).get("lifeos", {}).get("url") == url for part in shown), "OpenCode does not show the entry")
+    except BaseException:
+        rules_write(old)
+        orca("python3", "-c", WRITE, KEY_FILE, stdin=old_key)
+        raise
+
+
+def current_key(agent):
+    """The key that an earlier run stored, or nothing."""
+    if agent == "codex":
+        block = re.search(rf"^{re.escape(BEGIN)}$.*?^{re.escape(END)}$", orca("python3", "-c", READ, ".codex/config.toml"), re.M | re.S)
+        text = block.group() if block else ""
+    elif agent == "claude":
+        text = ((claude_entry() or {}).get("headers") or {}).get("Authorization", "")
+    else:
+        text = orca("python3", "-c", READ, KEY_FILE) if RULES.is_file() and KEY_FILE in RULES.read_text() else ""
+    found = re.search(r"lm_[A-Za-z0-9_-]{43}", text)
+    return found.group() if found else ""
+
+
+def offered(url, key):
+    """Names of the tools for this key, nothing when LifeOS refuses it."""
+    try:
+        return orca("python3", "-c", LIST_TOOLS, stdin=json.dumps({"url": url, "key": key})).strip() if key else ""
+    except SystemExit:
+        return ""
+
+
 def create_access(room, name):
     """Same rows as /api/agents/key and /api/agents/share in LifeOS. The database gets only the checksum of the key."""
     need(re.fullmatch(r"[A-Za-z0-9_-]{1,128}", room), "unexpected room")
@@ -144,11 +203,15 @@ def create_access(room, name):
 def main():
     room, url = analysis.paperclip.owner_room(), analysis.lifeos_url()
     failed = False
-    for agent, connect in (("codex", connect_codex), ("claude", connect_claude)):
+    for agent, connect in (("codex", connect_codex), ("claude", connect_claude), ("opencode", connect_opencode)):
         access = None
         try:
+            # Also with fewer rights: what the owner switched off in LifeOS stays off.
+            if offered(url, current_key(agent)):
+                print(f"SWARM_{agent.upper()}=already_connected", flush=True)
+                continue
             key, access = create_access(room, NAMES[agent])
-            need(orca("python3", "-c", LIST_TOOLS, stdin=json.dumps({"url": url, "key": key})).strip() == TOOLS, "LifeOS does not offer the expected tools")
+            need(offered(url, key) == TOOLS, "LifeOS does not offer the expected tools")
             connect(url, key)
             analysis.lifeos_sql(f"delete from lifeos_agents where room_id = '{room}' and name = '{NAMES[agent]}' and client_id is null and id <> '{access}'")
             print(f"SWARM_{agent.upper()}=connected", flush=True)
