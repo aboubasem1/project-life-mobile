@@ -168,7 +168,7 @@ export function SwipeableRow({
       onPointerCancel={finish}
       onContextMenu={onContextMenu}
     >
-      <div className="swipe-row__behind swipe-row__behind--left" aria-hidden="true" hidden={offset > 0}>
+      <div className="swipe-row__behind swipe-row__behind--left" aria-hidden="true" hidden={offset >= 0}>
         <span>{leftLabel}</span>
       </div>
       <div className="swipe-row__behind swipe-row__behind--right" aria-hidden="true" hidden={offset <= 0}>

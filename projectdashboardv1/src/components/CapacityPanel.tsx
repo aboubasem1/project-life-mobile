@@ -11,17 +11,10 @@ export function CapacityPanel({ result, onSettings, onMove }: {
   const { status, plannedOverMinutes, queueOverMinutes, conflicts, beyondMidnight } = result
   const color = status === 'conflict' ? 'var(--danger)' : status === 'warning' ? 'var(--warning)' : 'var(--text-muted)'
   return (
-    <section className="card" style={{ padding: 14, marginBottom: 10 }} aria-label="Zeitkapazität">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <strong style={{ display: 'flex', alignItems: 'center', gap: 8, color }}>
-          {status === 'ok' ? <Timer size={17} /> : <AlertCircle size={17} />}
-          {status === 'conflict' ? 'Zeitkonflikt im Tagesplan' : status === 'warning' ? 'Kapazität wird knapp' : 'Zeitkapazität'}
-        </strong>
-        <button type="button" className="small-button" onClick={onSettings}>Anpassen</button>
-      </div>
-      <p style={{ margin: '8px 0', fontSize: 13 }}>
-        {result.plannedMinutes} Min. fest geplant · {result.remainingMinutes} Min. verfügbar
-        {result.queueMinutes > 0 && <> · {result.queueMinutes} Min. offene Fokusliste</>}
+    <section className="card capacity" aria-label="Zeitkapazität">
+      <p className="capacity__line" style={{ color: status === 'ok' ? undefined : color }}>
+        {status === 'ok' ? <Timer size={17} aria-hidden="true" /> : <AlertCircle size={17} aria-hidden="true" />}
+        <strong>{status === 'conflict' ? 'Zeitkonflikt im Tagesplan' : status === 'warning' ? 'Die Zeit wird knapp' : `${result.plannedMinutes} von ${result.plannedMinutes + result.remainingMinutes} Min. geplant`}</strong>
       </p>
       <div className="mini-progress" aria-hidden="true">
         <span style={{ width: Math.min(100, result.utilization) + '%', background: color }} />
@@ -51,11 +44,13 @@ export function CapacityPanel({ result, onSettings, onMove }: {
         </div>
       )}
       {plannedOverMinutes > 0 && result.moves.length === 0 && <p className="field-hint">Kein passender Verschiebevorschlag. Prüfe feste Aufgaben oder passe ihre Dauer an.</p>}
-      <details style={{ marginTop: 0 }}>
-        <summary style={{ cursor: 'pointer', fontSize: 13, lineHeight: '44px' }}>Details zur Schätzung</summary>
+      <details>
+        <summary>So ist das geschätzt</summary>
+        <p className="field-hint">{result.plannedMinutes} Min. fest geplant · {result.remainingMinutes} Min. verfügbar{result.queueMinutes > 0 && ` · ${result.queueMinutes} Min. offene Fokusliste`}</p>
         <p className="field-hint">20 % Puffer · {result.completedMinutes} Min. bereits verbraucht · {result.estimatedCount} offene Aufgaben automatisch geschätzt. Nicht terminierte Fokusaufgaben sind eine Vorschau, keine festen Termine. Nicht erfasste Termine werden nicht berücksichtigt.</p>
         {conflicts.slice(1).map((conflict, index) => <p key={index}>{conflict.first} / {conflict.second}: {conflict.minutes} Min.</p>)}
         {status !== 'ok' && <p className="field-hint">Verschiebe weniger wichtige Aufgaben oder passe ihre Dauer an. LifeOS ändert nichts ohne dich.</p>}
+        <button type="button" className="small-button" onClick={onSettings}>Verfügbare Zeit anpassen</button>
       </details>
     </section>
   )

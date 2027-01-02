@@ -14,5 +14,8 @@
 
 **Not in part A:** the structure of the screens, new features, the names of the owner's own boards and lists.
 
-## Part B: Plan, Rückblick, Lab-Daten
-Needs its own design and the approval of the owner before anything is built.
+## Part B: Plan, Rückblick, Lab (approved on 2027-01-02)
+- **Plan:** week strip, the day's tasks, one button to add, then the time of the day in one line. Each task has a tick, swiping and one menu for everything else. The motto and the decorative card are gone.
+- **Rückblick:** week, month or year with one number, one chart, best day, sleep and weight. All former cards stay, grouped under "Mehr Details". The weekly review opens by itself on review days.
+- **Lab:** the phone shows one list of areas with their open numbers. An area has a way back and one add button. The second navigation bar and the area sheet are gone. The desktop keeps its side list, Plan is now in the sidebar.
+- No stored key, entry or calculation changes. Scores are only grouped by period (`lib/periodStats.ts`).

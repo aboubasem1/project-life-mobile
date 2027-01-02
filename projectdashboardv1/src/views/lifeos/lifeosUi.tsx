@@ -56,8 +56,8 @@ export function LifeOsEmpty({
 }
 
 /** Shared secondary content: native keyboard disclosure, no unmount or data loss. */
-export function LifeOsDisclosure({ title, children, className = '' }: { title: ReactNode; children: ReactNode; className?: string }) {
-  return <details className={`card lifeos-disclosure lifeos-disclosure--shared ${className}`}>
+export function LifeOsDisclosure({ title, children, className = '', defaultOpen = false }: { title: ReactNode; children: ReactNode; className?: string; defaultOpen?: boolean }) {
+  return <details open={defaultOpen} className={`card lifeos-disclosure lifeos-disclosure--shared ${className}`}>
     <summary><span>{title}</span><ChevronDown size={17} aria-hidden="true" /></summary>
     <div className="lifeos-disclosure__body">{children}</div>
   </details>
@@ -150,7 +150,7 @@ export function LifeAreaFilter({
     { id: 'unclassified', label: 'Ohne Bereich' },
   ]
   return (
-    <div className="life-area-filter" role="group" aria-label="Nach Life Area filtern">
+    <div className="life-area-filter" role="group" aria-label="Nach Bereich filtern">
       {options.map(option => (
         <button
           key={option.id}

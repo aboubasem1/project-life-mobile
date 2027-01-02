@@ -74,7 +74,7 @@ function StudiosHome({ dueCount, inboxCount, onOpenWerkstatt }: {
       <div className="studios-rows">
         <Row icon={<CalendarCheck size={18} aria-hidden />} label="Heute" onClick={() => navigateHash('today')} />
         <Row icon={<BookOpen size={18} aria-hidden />} label="Wissen" onClick={() => navigateHash('knowledge')} />
-        <Row icon={<CalendarDays size={18} aria-hidden />} label="Planung" onClick={() => navigateHash('dashboardPlus')} />
+        <Row icon={<CalendarDays size={18} aria-hidden />} label="Lab" onClick={() => navigateHash('dashboardPlus')} />
         <Row icon={<Inbox size={18} aria-hidden />} label="Eingang" badge={inboxCount > 0 ? inboxCount : undefined}
           onClick={() => navigateHash('inbox')} />
         <Row icon={<History size={18} aria-hidden />} label="Rückblick" onClick={() => navigateHash('progress')} />

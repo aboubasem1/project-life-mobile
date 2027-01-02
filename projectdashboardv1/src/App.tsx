@@ -13,8 +13,6 @@ import {
 } from 'react'
 import {
   AlertCircle,
-  ArrowDownRight,
-  ArrowUpRight,
   Bell,
   BookOpen,
   Brain,
@@ -46,7 +44,7 @@ import {
   Leaf,
   Moon,
   Pause,
-  Pencil,
+  CalendarDays,
   Pill,
   Play,
   Plus,
@@ -82,12 +80,14 @@ import { createDefaultEntry } from './types/DashboardEntry'
 import { getDayPolicy } from './lib/dayPolicy'
 import { assessCapacity, parsePlanningTime, suggestCapacityMoves, taskDuration, type CapacityAssessment, type CapacityMove } from './lib/timeCapacity'
 import { CapacityPanel } from './components/CapacityPanel'
+import { PlanTasks } from './views/PlanTasks'
+import { ReviewSummary } from './views/ReviewSummary'
 import { WeightSparkline } from './components/WeightSparkline'
 import { buildWeekInsights } from './lib/insights'
 import { deriveLaborOverview, deriveLaborStats, smartLaborHints } from './lib/laborLive'
 import { searchLabor } from './lib/laborSearch'
 import { buildMonthGrid, monthLabel } from './lib/calendarGrid'
-import { hashFromView, hashPathOnly, isProgressHubView, labDataSectionFromHash, navigateHash, navigateHashWithId, navigateLabDataSection, studiosSectionFromHash, takeAppActionFromLocation, viewFromHash, entityIdFromHash, buildActionUrl, SHORTCUT_RECIPES, VIEW_LABELS, type AppAction, type AppView, type LabDataSection, type StudiosSection } from './lib/routing'
+import { hashFromView, hashPathOnly, labDataSectionFromHash, navigateHash, navigateHashWithId, navigateLabDataSection, studiosSectionFromHash, takeAppActionFromLocation, viewFromHash, entityIdFromHash, buildActionUrl, SHORTCUT_RECIPES, VIEW_LABELS, type AppAction, type AppView, type LabDataSection, type StudiosSection } from './lib/routing'
 import {
   PHONE_MAX_WIDTH_PX,
   readDeviceRole,
@@ -259,13 +259,12 @@ import { applyPublishedKnowledge } from './lib/reels'
 import { ProjectDetailView } from './views/lifeos/ProjectDetailView'
 import { ReviewView } from './views/lifeos/ReviewView'
 import { SignalsView } from './views/lifeos/SignalsView'
-import { LIFE_AREAS } from './lib/lifeos/areas'
+import { LIFE_AREAS, areaLabel } from './lib/lifeos/areas'
 import { deleteLifeOsItem } from './lib/lifeos/deletions'
-import { LifeAreaFilter, LifeAreaMark, LifeAreaSelect } from './views/lifeos/lifeosUi'
+import { LifeAreaFilter, LifeAreaMark, LifeAreaSelect, LifeOsDisclosure } from './views/lifeos/lifeosUi'
 import { MorningGate } from './components/MorningGate'
 import { EveningGate } from './components/EveningGate'
-import { ProgressHubNav } from './components/ProgressHubNav'
-import { LabDataMobileChrome } from './components/lab/LabDataMobileChrome'
+import { LabAreaList, LabDataMobileChrome } from './components/lab/LabDataMobileChrome'
 import { RoutineModeSelector } from './components/RoutineModeSelector'
 import { PrivateNotesSheet } from './components/PrivateNotesSheet'
 import {
@@ -347,6 +346,7 @@ import {
   type EntryPatchEvent,
 } from './lib/dailyEvents'
 import './launch.css'
+import './views/workspace.css'
 
 type View = AppView
 type ThemePreference = 'light' | 'dark' | 'system'
@@ -1371,19 +1371,6 @@ function formatLongDate(key: string): string {
   }).format(fromDateKey(key))
 }
 
-function formatShortDate(key: string): string {
-  return new Intl.DateTimeFormat('de-DE', {
-    day: '2-digit',
-    month: '2-digit',
-  }).format(fromDateKey(key))
-}
-
-function formatShortWeekday(key: string): string {
-  return new Intl.DateTimeFormat('de-DE', { weekday: 'short' })
-    .format(fromDateKey(key))
-    .replace('.', '')
-}
-
 function greeting(): string {
   const hour = new Date().getHours()
   if (hour < 11) return 'Guten Morgen'
@@ -1483,13 +1470,16 @@ function SectionTitle({
   eyebrow,
   title,
   action,
+  desktopOnly = false,
 }: {
   eyebrow?: string
   title: string
   action?: ReactNode
+  /** The phone header already shows this title. */
+  desktopOnly?: boolean
 }) {
   return (
-    <div className="section-title">
+    <div className={desktopOnly ? 'section-title section-title--desktop' : 'section-title'}>
       <div>
         {eyebrow && <span className="eyebrow">{eyebrow}</span>}
         <h2>{title}</h2>
@@ -2652,7 +2642,7 @@ function App() {
       return
     }
     if (surface === 'arrangement') {
-      navigateLabDataSection('todos')
+      navigateLabDataSection('overview')
       return
     }
     const next = viewForSurface(surface)
@@ -3304,6 +3294,9 @@ function App() {
               </button>
             )
           })}
+          <button type="button" className={view === 'plan' ? 'nav-item is-active' : 'nav-item'} aria-current={view === 'plan' ? 'page' : undefined} onClick={() => navigateTo('plan')}>
+            <CalendarDays size={18} /><span>Plan</span>
+          </button>
           <button type="button" className="nav-item" onClick={() => navigateHash('studios')}>
             <Blocks size={18} /><span>Studios</span>
           </button>
@@ -3385,9 +3378,6 @@ function App() {
             </div>
           </div>
 
-          {isProgressHubView(view) && (
-            <ProgressHubNav view={view} onNavigate={navigateTo} />
-          )}
 
           {focusHomeVisible && (
             <FocusHome
@@ -5616,120 +5606,49 @@ function PlanView({
 }) {
   const done = anchors.filter((_, index) => Boolean(anchorsDone[index])).length
   const availableSuggestions = DEF_TASKS.filter(t => !anchors.includes(t))
+  const full = anchors.length >= maxAnchors
+  const hint = energy === 'low' ? `Bei wenig Energie höchstens ${maxAnchors} Aufgaben.`
+    : energy === 'okay' ? `Für einen machbaren Tag höchstens ${maxAnchors} Aufgaben.`
+      : full ? `Mit ${anchors.length} Aufgaben ist der Tag voll.` : ''
   return (
-    <div className="view-stack">
+    <div className="view-stack plan-view">
       <DateStrip selected={date} today={today} onChange={onDateChange} />
-      <section className="page-intro">
-        <div>
-          <span className="eyebrow">Plan</span>
-          <h2>Ein klarer Tag braucht wenig.</h2>
-          <p>
-            {energy === 'low'
-              ? `Bei niedriger Energie maximal ${maxAnchors} Anker.`
-              : energy === 'okay'
-                ? `Machbarer Tag: maximal ${maxAnchors} Anker.`
-                : `Ordne nur die Aufgaben, die heute wirklich zählen. Maximal ${maxAnchors}.`}
-          </p>
+      <section className="card" aria-labelledby="plan-title">
+        <div className="section-title">
+          <h2 id="plan-title">{formatLongDate(date)}</h2>
+          {anchors.length > 0 && <span className="counter-pill" aria-label={`${done} von ${anchors.length} erledigt`}>{done}/{anchors.length}</span>}
         </div>
-        <button type="button" className="primary-button" onClick={onAddTask} disabled={anchors.length >= maxAnchors}>
-          <Plus size={17} /> Neue Aufgabe
-        </button>
-      </section>
-
-      <CapacityPanel result={capacity} onSettings={onCapacitySettings} onMove={onCapacityMove} />
-      <div className="plan-layout">
-        <section className="card plan-list-card">
-          <SectionTitle
-            eyebrow={formatLongDate(date)}
-            title="Tagesanker"
-            action={<span className="counter-pill">{done}/{anchors.length}</span>}
+        {anchors.length === 0 ? (
+          <EmptyState
+            title="Noch nichts geplant"
+            text="Beginne mit einer Aufgabe, die den Tag spürbar besser macht."
+            action={
+              <div className="plan-suggestions">
+                {availableSuggestions.slice(0, maxAnchors).map(t => (
+                  <button key={t} type="button" className="small-button" onClick={() => onAddSuggestion(t)}>
+                    <Plus size={14} /> {t}
+                  </button>
+                ))}
+              </div>
+            }
           />
-          {anchors.length === 0 ? (
-            <EmptyState
-              title="Der Plan ist noch leer"
-              text="Beginne mit einer einzigen Aufgabe, die den Tag spürbar besser macht."
-              action={
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', maxWidth: 400 }}>
-                  <button type="button" className="primary-button" onClick={onAddTask} disabled={anchors.length >= maxAnchors}><Plus size={16} /> Eigene Aufgabe</button>
-                  <p style={{ margin: '8px 0 6px', fontSize: 12, color: 'var(--text-muted)', textAlign: 'left' }}>Schnell hinzufügen:</p>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {availableSuggestions.slice(0, 5 - anchors.length).map(t => (
-                      <button key={t} type="button" className="small-button" onClick={() => onAddSuggestion(t)}>
-                        <Plus size={12} /> {t}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              }
-            />
-          ) : (
-            <div className="editable-task-list">
-              {anchors.map((task, index) => {
-                const isDone = Boolean(anchorsDone[index])
-                const taskMinutes = anchorMinutes[index] ?? focusMinutes
-                return (
-                  <SwipeableRow
-                    key={`${task}-${index}`}
-                    leftLabel={isDone ? 'Offen' : 'Erledigt'}
-                    rightLabel="Nach unten"
-                    onSwipeLeft={() => onToggleTask(index)}
-                    onSwipeRight={index < anchors.length - 1 ? () => onMoveTask(index, 1) : undefined}
-                  >
-                    <div className={isDone ? 'editable-task is-done' : 'editable-task'}>
-                      <button
-                        type="button"
-                        className="task-check"
-                        onClick={() => onToggleTask(index)}
-                        aria-pressed={isDone}
-                        aria-label={isDone ? `${task} als offen markieren` : `${task} erledigen`}
-                      >
-                        {isDone ? <Check size={17} /> : <Circle size={17} />}
-                      </button>
-                      <div className="editable-task__content">
-                        <strong>{task}</strong>
-                        <span>{taskMinutes} Min. Fokus · Position {index + 1}</span>
-                      </div>
-                      <div className="editable-task__actions">
-                        <IconButton label="Nach oben" onClick={() => onMoveTask(index, -1)} disabled={index === 0}>
-                          <ChevronUp size={15} />
-                        </IconButton>
-                        <IconButton label="Nach unten" onClick={() => onMoveTask(index, 1)} disabled={index === anchors.length - 1}>
-                          <ChevronDown size={15} />
-                        </IconButton>
-                        <IconButton label="Fokus starten" onClick={() => onOpenFocus(task, index, undefined, taskMinutes)}>
-                          <Play size={15} />
-                        </IconButton>
-                        {!isDone && (
-                          <IconButton
-                            label="In Kalender"
-                            onClick={() => { void onExportToCalendar(task, taskMinutes) }}
-                          >
-                            <CalendarPlus size={15} />
-                          </IconButton>
-                        )}
-                        <IconButton label="Bearbeiten" onClick={() => onEditTask(index, task)}>
-                          <Pencil size={15} />
-                        </IconButton>
-                        <IconButton label="Löschen" onClick={() => onDeleteTask(index)} className="icon-button--danger">
-                          <Trash2 size={15} />
-                        </IconButton>
-                      </div>
-                    </div>
-                  </SwipeableRow>
-                )
-              })}
-            </div>
-          )}
-        </section>
-
-        <aside className="plan-side">
-          <section className="card calming-note">
-            <div className="calming-note__art" aria-hidden="true"><span /></div>
-            <h3>Weniger Reibung</h3>
-            <p>Eine Aufgabe darf klein formuliert sein. „10 Minuten anfangen“ zählt. Standard-Fokus stellst du in den Einstellungen ein.</p>
-          </section>
-        </aside>
-      </div>
+        ) : (
+          <PlanTasks
+            tasks={anchors.map((title, index) => ({ title, done: Boolean(anchorsDone[index]), minutes: anchorMinutes[index] ?? focusMinutes }))}
+            onToggle={onToggleTask}
+            onMove={onMoveTask}
+            onFocus={index => onOpenFocus(anchors[index], index, undefined, anchorMinutes[index] ?? focusMinutes)}
+            onCalendar={index => { void onExportToCalendar(anchors[index], anchorMinutes[index] ?? focusMinutes) }}
+            onEdit={index => onEditTask(index, anchors[index])}
+            onDelete={onDeleteTask}
+          />
+        )}
+        <button type="button" className="primary-button plan-add" onClick={onAddTask} disabled={full}>
+          <Plus size={17} /> Aufgabe
+        </button>
+        {hint && <p className="field-hint">{hint}</p>}
+      </section>
+      <CapacityPanel result={capacity} onSettings={onCapacitySettings} onMove={onCapacityMove} />
     </div>
   )
 }
@@ -6142,9 +6061,9 @@ function MonthCalendar({
   }
 
   return (
-    <section className="card calendar-card">
+    <div className="calendar-card">
       <div className="calendar-card__head">
-        <SectionTitle eyebrow="Kalender" title={monthLabel(year, monthIndex)} />
+        <h4>{monthLabel(year, monthIndex)}</h4>
         <div className="calendar-card__nav">
           <IconButton label="Vorheriger Monat" onClick={() => shiftMonth(-1)}>
             <ChevronLeft size={16} />
@@ -6180,8 +6099,8 @@ function MonthCalendar({
           </button>
         ))}
       </div>
-      <p className="field-hint">Tippe einen Tag an, um ihn im Tageskern zu öffnen.</p>
-    </section>
+      <p className="field-hint">Tippe einen Tag an, um ihn zu öffnen.</p>
+    </div>
   )
 }
 
@@ -6206,22 +6125,10 @@ function ProgressView({
 }) {
   const [habitDetail, setHabitDetail] = useState<{ key: HabitKey; label: string } | null>(null)
   const moodLine = moodHabitLine(entries, today, scoreGoals.activeHabits)
-  const lastSeven = Array.from({ length: 7 }, (_, index) => addDays(today, index - 6)).map(date => {
-    const entry = entries.find(item => item.date === date) ?? createDefaultEntry(date)
-    return { date, score: clampNumber(calculateScore(entry, scoreGoals), 0, 100), entry }
-  })
-  const recordedDates = new Set(entries.filter(item => !item.dayShield).map(item => item.date))
-  const scoredSeven = lastSeven.filter(item => recordedDates.has(item.date))
-  const average = scoredSeven.length === 0
-    ? 0
-    : Math.round(scoredSeven.reduce((sum, item) => sum + item.score, 0) / scoredSeven.length)
-  const best = Math.max(0, ...scoredSeven.map(item => item.score))
-  const previousSeven = Array.from({ length: 7 }, (_, index) => addDays(today, index - 13)).filter(date => recordedDates.has(date)).map(date => {
-    const entry = entries.find(item => item.date === date) ?? createDefaultEntry(date)
-    return clampNumber(calculateScore(entry, scoreGoals), 0, 100)
-  })
-  const previousAverage = previousSeven.length === 0 ? 0 : Math.round(previousSeven.reduce((sum, value) => sum + value, 0) / previousSeven.length)
-  const weekDelta = average - previousAverage
+  const lastSeven = Array.from({ length: 7 }, (_, index) => addDays(today, index - 6))
+    .map(date => entries.find(item => item.date === date) ?? createDefaultEntry(date))
+  const scores = new Map(entries.filter(item => !item.dayShield)
+    .map(item => [item.date, Math.round(clampNumber(calculateScore(item, scoreGoals), 0, 100))]))
   const insights = buildWeekInsights(entries, today)
 
   const xp = loadXP()
@@ -6237,10 +6144,10 @@ function ProgressView({
   })()
 
   const habitStats = [
-    { label: 'Proteinshake', count: lastSeven.filter(item => item.entry.proteinShake).length, streak: calculateStreakForHabit(entries, 'proteinShake'), icon: Coffee },
-    { label: 'Dankbarkeit', count: lastSeven.filter(item => item.entry.gratitudeDone).length, streak: calculateStreakForHabit(entries, 'gratitudeDone'), icon: Sparkles },
-    { label: 'Fokus', count: lastSeven.filter(item => item.entry.focusDone).length, streak: calculateStreakForHabit(entries, 'focusDone'), icon: Focus },
-    { label: 'Bewegung', count: lastSeven.filter(item => item.entry.pushupsDone || item.entry.squatsDone).length, streak: movementStreak, icon: Dumbbell },
+    { label: 'Proteinshake', count: lastSeven.filter(item => item.proteinShake).length, streak: calculateStreakForHabit(entries, 'proteinShake'), icon: Coffee },
+    { label: 'Dankbarkeit', count: lastSeven.filter(item => item.gratitudeDone).length, streak: calculateStreakForHabit(entries, 'gratitudeDone'), icon: Sparkles },
+    { label: 'Fokus', count: lastSeven.filter(item => item.focusDone).length, streak: calculateStreakForHabit(entries, 'focusDone'), icon: Focus },
+    { label: 'Bewegung', count: lastSeven.filter(item => item.pushupsDone || item.squatsDone).length, streak: movementStreak, icon: Dumbbell },
   ]
 
   const todayEntry = entries.find(item => item.date === today) ?? createDefaultEntry(today)
@@ -6252,9 +6159,9 @@ function ProgressView({
     e.dayShield ? 20 : calculateScore(e, scoreGoals)
   ))
   const review = buildWeeklyReview(entries, today, scoreGoals)
-  const weightSeries = buildWeightSeries(entries, today, 30, loadBodyMeasurements())
+  const measurements = loadBodyMeasurements()
+  const weightSeries = buildWeightSeries(entries, today, 30, measurements)
   const weightInsights = buildWeightInsights(entries, today, heightCm)
-  const sleepAvg = averageSleepHours(entries, today, 7)
   const strengthStats = (['proteinShake', 'gratitudeDone', 'focusDone', 'breathingDone'] as const).map(key => {
     const strength = calculateHabitStrength(entries, key, today)
     const habit = DAILY_HABITS.find(item => item.id === key)
@@ -6270,70 +6177,39 @@ function ProgressView({
   })
 
   return (
-    <div className={`view-stack lab-page ${labClassName}`.trim()}>
-      <section className="page-intro lab-intro">
-        <div>
-          <span className="eyebrow">{areaGlance ? 'Übersicht' : 'Lab'}</span>
-          <h2>{areaGlance ? 'Rückblick' : 'Muster sehen. Klarer steuern.'}</h2>
-          <p>{areaGlance ? 'Die Bereiche im Blick, darunter die Woche.' : 'Signale, Trends und Plan an einem Ort — ohne doppelte Eingaben.'}</p>
-        </div>
-      </section>
+    <div className={`view-stack lifeos-page lab-page ${labClassName}`.trim()}>
+      <h2 className="page-title">Rückblick</h2>
+      <ReviewSummary
+        scores={scores}
+        today={today}
+        sleepHours={days => averageSleepHours(entries, today, days)}
+        weight={days => buildWeightSeries(entries, today, days, measurements)}
+      />
 
-      {areaGlance && areaGlance.length > 0 && (
-        <section className="card" aria-labelledby="area-glance-title">
-          <SectionTitle eyebrow="Bereiche" title="Überblick" />
-          <div className="kpi-grid">
-            {areaGlance.map(area => (
-              <div className="kpi-card" key={area.key}>
-                <span>{area.name}</span>
-                <strong>{area.count}</strong>
-                <small>{area.count === 1 ? 'Eintrag' : 'Einträge'}</small>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section className="lab-status" aria-labelledby="lab-status-title">
-        <div className="lab-status__head">
-          <div>
-            <span className="eyebrow">Heute</span>
-            <h3 id="lab-status-title">Deine Signale</h3>
-          </div>
-          <span className="lab-status__date">{formatShortDate(today)}</span>
-        </div>
+      <h3 className="review-more">Mehr Details</h3>
+      <LifeOsDisclosure title="Heute">
         <div className="lab-status__grid">
           <div><span>Stimmung</span><strong>{todayEntry.mood || '—'}</strong></div>
           <div><span>Erholung</span><strong>{todayEntry.sleepQuality || '—'}</strong></div>
           <div><span>Morgenenergie</span><strong>{energyLabel(todayEntry.energyLevel)}</strong></div>
           <div><span>Abendenergie</span><strong>{energyLabel(todayEntry.eveningGate?.energyLevel)}</strong></div>
         </div>
-      </section>
-
-      <div className="kpi-grid">
-        <div className="kpi-card kpi-card--trend">
-          <span>Wochenschnitt</span>
-          <div className="kpi-card__value-row">
-            <strong>{scoredSeven.length ? `${average}%` : '—'}</strong>
-            {scoredSeven.length > 0 && previousSeven.length > 0 && weekDelta !== 0 && (
-              <span className={weekDelta > 0 ? 'trend-chip trend-chip--up' : 'trend-chip trend-chip--down'}>
-                {weekDelta > 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
-                {Math.abs(weekDelta)}%
-              </span>
-            )}
-          </div>
-          <div className="kpi-progress" aria-hidden="true"><span style={{ width: `${average}%` }} /></div>
-          <small>{previousSeven.length ? `Vorwoche ${previousAverage}%` : 'Keine Einträge in der Vorwoche'}</small>
+        <div className="breakdown-list">
+          {breakdown.map(category => (
+            <div className="breakdown-row" key={category.category}>
+              <div className="breakdown-row__head">
+                <strong>{category.category}</strong>
+                <span>{category.achieved} / {category.max}</span>
+              </div>
+              <div className="mini-progress" aria-hidden="true">
+                <span style={{ width: `${category.max ? Math.round((category.achieved / category.max) * 100) : 0}%` }} />
+              </div>
+            </div>
+          ))}
         </div>
-        <div className="kpi-card">
-          <span>Bester Tag</span>
-          <strong>{scoredSeven.length ? `${best}%` : '—'}</strong>
-          <div className="kpi-progress" aria-hidden="true"><span style={{ width: `${best}%` }} /></div>
-          <small>diese Woche</small>
-        </div>
-        <div className="kpi-card"><span>Rhythmus</span><strong>{xp.streakDays}</strong><small>{plural(xp.streakDays, 'Tag', 'Tage')} · {levelName(xp.level)}</small></div>
-      </div>
+      </LifeOsDisclosure>
 
+      <LifeOsDisclosure title="Kalender">
       <MonthCalendar
         today={today}
         selected={selectedDate}
@@ -6341,59 +6217,7 @@ function ProgressView({
         scoreGoals={scoreGoals}
         onSelect={onSelectDate}
       />
-
-      <section className={`card weekly-review-card${review.isReviewDay ? ' is-review-day' : ''}`}>
-        <SectionTitle
-          eyebrow={review.isReviewDay ? 'Ritual · So / Mo' : 'Woche'}
-          title="Weekly Review"
-        />
-        <p className="field-hint" style={{ marginTop: -8, marginBottom: 12 }}>
-          {review.weekLabel} · {scoredSeven.length ? `Schnitt ${average}%` : 'Noch keine Einträge'}
-          {review.bestScore > 0 ? ` · Best ${review.bestDay} (${review.bestScore}%)` : ''}
-        </p>
-        <div className="weekly-review-grid">
-          <div className="weekly-review-block">
-            <span className="eyebrow">Win</span>
-            <p>{review.win}</p>
-          </div>
-          <div className="weekly-review-block">
-            <span className="eyebrow">Behalten</span>
-            <p>{review.keep}</p>
-          </div>
-        </div>
-        <div className="weekly-review-anchors">
-          <span className="eyebrow">Nächste Woche</span>
-          <ul>
-            {review.nextAnchors.map(item => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section className="card insight-card">
-        <SectionTitle eyebrow="Muster" title="Was die Woche dir sagt" />
-        <div className="insight-list">
-          {moodLine && (
-            <div className="insight-row">
-              <strong>Stimmung × Habit</strong>
-              <p>{moodLine.text}</p>
-            </div>
-          )}
-          {insights.map(insight => (
-            <div className="insight-row" key={insight.id}>
-              <strong>{insight.title}</strong>
-              <p>{insight.text}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="card heatmap-card">
-        <SectionTitle eyebrow="Jahr" title="Beitrag ohne Streak-Druck" />
-        <p className="field-hint" style={{ marginTop: -8, marginBottom: 14 }}>
-          Helle Felder sind ruhige Tage — kein Reset, nur Rhythmus.
-        </p>
+        <h4>Das ganze Jahr</h4>
         <div className="year-heatmap" role="img" aria-label="Jahres-Heatmap der Tages-Scores">
           {heatmap.map(cell => (
             <span
@@ -6412,10 +6236,46 @@ function ProgressView({
           <span className="year-heatmap__cell level-4" />
           <span>Mehr</span>
         </div>
-      </section>
+      </LifeOsDisclosure>
 
-      <section className="card">
-        <SectionTitle eyebrow="Stärke" title="Habit Strength" />
+      <LifeOsDisclosure title="Wochenreview und Muster" defaultOpen={review.isReviewDay}>
+        <p className="field-hint">{review.weekLabel}{review.bestScore > 0 ? ` · Bester Tag ${review.bestDay} (${review.bestScore} %)` : ''}</p>
+        <div className="weekly-review-grid">
+          <div className="weekly-review-block">
+            <span className="eyebrow">Gelungen</span>
+            <p>{review.win}</p>
+          </div>
+          <div className="weekly-review-block">
+            <span className="eyebrow">Behalten</span>
+            <p>{review.keep}</p>
+          </div>
+        </div>
+        <div className="weekly-review-anchors">
+          <span className="eyebrow">Nächste Woche</span>
+          <ul>
+            {review.nextAnchors.map(item => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+        <h4>Muster</h4>
+        <div className="insight-list">
+          {moodLine && (
+            <div className="insight-row">
+              <strong>Stimmung × Habit</strong>
+              <p>{moodLine.text}</p>
+            </div>
+          )}
+          {insights.map(insight => (
+            <div className="insight-row" key={insight.id}>
+              <strong>{insight.title}</strong>
+              <p>{insight.text}</p>
+            </div>
+          ))}
+        </div>
+      </LifeOsDisclosure>
+
+      <LifeOsDisclosure title="Gewohnheiten">
         <div className="strength-list">
           {entries.length === 0 && <p>Noch keine Einträge</p>}
           {entries.length > 0 && strengthStats.map(item => {
@@ -6442,45 +6302,7 @@ function ProgressView({
             )
           })}
         </div>
-      </section>
-
-      <section className="card weight-spark-card">
-        <SectionTitle eyebrow="Körper" title="Gewicht · 30 Tage" />
-        <WeightSparkline points={weightSeries} insights={weightInsights} />
-      </section>
-
-      <section className="card">
-        <SectionTitle eyebrow="Schlaf" title="Wochenrhythmus" />
-        <div className="sleep-week-summary">
-          <div>
-            <strong>{sleepAvg !== null ? `${sleepAvg}h` : '—'}</strong>
-            <span>Schnitt · 7 Tage</span>
-          </div>
-          <p className="field-hint">
-            Bettzeit und Aufstehen werden im Morning Gate zusammengeführt.
-          </p>
-        </div>
-      </section>
-
-      <div className="progress-layout">
-        <section className="card chart-card">
-          <SectionTitle eyebrow="Woche" title="Tagesverlauf" />
-          <div className="bar-chart" role="img" aria-label="Tageswerte der letzten sieben Tage">
-            {lastSeven.map(item => (
-              <div className="bar-column" key={item.date}>
-                <span className="bar-value">{item.score}</span>
-                <div className="bar-track">
-                  <span style={{ height: `${Math.max(item.score, 4)}%` }} />
-                </div>
-                <strong>{formatShortWeekday(item.date)}</strong>
-                <small>{formatShortDate(item.date)}</small>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="card">
-          <SectionTitle eyebrow="Rhythmus" title="Habit-Wochen" />
+        <h4>Diese Woche</h4>
           <div className="rhythm-list">
             {habitStats.map(item => {
               const Icon = item.icon
@@ -6498,11 +6320,13 @@ function ProgressView({
               )
             })}
           </div>
-        </section>
-      </div>
+      </LifeOsDisclosure>
 
-      <section className="card">
-        <SectionTitle eyebrow="Gamification" title="Level & Fortschritt" />
+      <LifeOsDisclosure title="Gewicht über 30 Tage">
+        <WeightSparkline points={weightSeries} insights={weightInsights} />
+      </LifeOsDisclosure>
+
+      <LifeOsDisclosure title="Level und Bereiche">
         <div className="progress-ring-wrap">
           <div>
             <div className="prog-label">Level {xp.level} · {levelName(xp.level)}</div>
@@ -6517,24 +6341,19 @@ function ProgressView({
           Noch {xpToNextLevel(xp)} XP bis Level {xp.level + 1}
           {xp.streakDays > 0 ? ` · ${xp.streakDays} ${plural(xp.streakDays, 'Tag', 'Tage')} Serie (Score ≥ 50)` : ''}
         </p>
-      </section>
-
-      <section className="card">
-        <SectionTitle eyebrow="Heute" title="Score im Detail" />
-        <div className="breakdown-list">
-          {breakdown.map(category => (
-            <div className="breakdown-row" key={category.category}>
-              <div className="breakdown-row__head">
-                <strong>{category.category}</strong>
-                <span>{category.achieved} / {category.max}</span>
+        {areaGlance && areaGlance.length > 0 && <>
+          <h4>Einträge je Bereich</h4>
+          <div className="kpi-grid">
+            {areaGlance.map(area => (
+              <div className="kpi-card" key={area.key}>
+                <span>{area.name}</span>
+                <strong>{area.count}</strong>
+                <small>{area.count === 1 ? 'Eintrag' : 'Einträge'}</small>
               </div>
-              <div className="mini-progress" aria-hidden="true">
-                <span style={{ width: `${category.max ? Math.round((category.achieved / category.max) * 100) : 0}%` }} />
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+            ))}
+          </div>
+        </>}
+      </LifeOsDisclosure>
       {habitDetail && (
         <HabitDetailSheet
           habitKey={habitDetail.key}
@@ -6587,9 +6406,7 @@ function DashboardPlusView({
   onSectionChange: (section: LabDataSection) => void
   onQuickAction: (action: LabDataQuickAction) => void
 }) {
-  const [headerCollapsed, setHeaderCollapsed] = useState(false)
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
-  const scrollRef = useRef<HTMLDivElement | null>(null)
   const activeSection = section
 
   const tabsToRender = useMemo(() => {
@@ -6600,12 +6417,13 @@ function DashboardPlusView({
     return visible.length > 0 ? visible : [...DASHBOARD_PLUS_TABS]
   }, [layout])
 
-  const currentSection = tabsToRender.some(tab => tab.id === activeSection)
+  // The overview lists the areas on the phone, so it stays reachable even if its tab is hidden.
+  const currentSection = activeSection === 'overview' || tabsToRender.some(tab => tab.id === activeSection)
     ? activeSection
     : tabsToRender[0].id
 
   useEffect(() => {
-    if (tabsToRender.some(tab => tab.id === section)) return
+    if (section === 'overview' || tabsToRender.some(tab => tab.id === section)) return
     onSectionChange(tabsToRender[0].id)
   }, [section, tabsToRender, onSectionChange])
 
@@ -7014,28 +6832,18 @@ function DashboardPlusView({
   }
 
   return (
-    <div
-      className="view-stack dashboard-plus-view"
-      ref={scrollRef}
-      onScroll={event => {
-        setHeaderCollapsed(event.currentTarget.scrollTop > 28)
-      }}
-    >
+    <div className="view-stack dashboard-plus-view">
       <LabDataMobileChrome
         section={currentSection}
         contextLine={contextLineForSection(currentSection, sectionContextCounts)}
-        onSectionChange={setActiveSection}
+        onBack={() => { setMobileSearchOpen(false); setSearchQuery(''); setActiveSection('overview') }}
         searchOpen={mobileSearchOpen}
         onSearchToggle={() => {
-          setMobileSearchOpen(current => {
-            const next = !current
-            if (!next) setSearchQuery('')
-            return next
-          })
+          setMobileSearchOpen(!mobileSearchOpen)
+          if (mobileSearchOpen) setSearchQuery('')
         }}
         onOpenSettings={onOpenSettings}
         onQuickAction={onQuickAction}
-        collapsed={headerCollapsed}
       />
       <div className="labor-shell">
         <nav className="labor-nav labor-nav--desktop" role="tablist" aria-label="Lab-Daten">
@@ -7113,6 +6921,9 @@ function DashboardPlusView({
           )}
 
       {!laborSearching && currentSection === 'overview' && (
+        <LabAreaList visible={tabsToRender.map(tab => tab.id)} counts={sectionContextCounts} onOpen={setActiveSection} />
+      )}
+      {!laborSearching && currentSection === 'overview' && (
         <section className="card dashboard-plus-hero">
           <div className="dashboard-plus-hero__meta">
             <div>
@@ -7150,15 +6961,18 @@ function DashboardPlusView({
         <section className="dashboard-plus-card--wide"><CapacityPanel result={capacity} onSettings={onOpenSettings} onMove={onCapacityMove} /></section>
         <section className="card dashboard-plus-card dashboard-plus-card--wide">
           <SectionTitle
-            eyebrow="Aufgaben"
             title="Fokus"
             action={<button type="button" className="small-button labor-inline-create" onClick={() => onQuickAction('capture-task')}><Plus size={14} /> Aufgabe</button>}
           />
-          <LifeAreaFilter value={todoAreaFilter} onChange={setTodoAreaFilter} />
-          <label className="life-area-group-toggle">
-            <input type="checkbox" checked={groupTodosByArea} onChange={event => setGroupTodosByArea(event.target.checked)} />
-            <span>Nach Bereich gruppieren</span>
-          </label>
+          <details className="lab-filter">
+            <summary>{todoAreaFilter === 'all' ? 'Filtern' : `Filter: ${areaLabel(todoAreaFilter === 'unclassified' ? null : todoAreaFilter)}`}</summary>
+            <LifeAreaFilter value={todoAreaFilter} onChange={setTodoAreaFilter} />
+            <label className="life-area-group-toggle">
+              <input type="checkbox" checked={groupTodosByArea} onChange={event => setGroupTodosByArea(event.target.checked)} />
+              <span>Nach Bereich gruppieren</span>
+            </label>
+          </details>
+          {openFocusTodos === 0 && dashboard.focusTodos.length === 0 && <p className="dashboard-plus-empty-hint">Noch keine Aufgaben.</p>}
           <div className="editable-task-list">
             {(() => {
               const rows = dashboard.focusTodos
@@ -7234,7 +7048,6 @@ function DashboardPlusView({
 
         <section className="card dashboard-plus-card dashboard-plus-card--wide">
           <SectionTitle
-            eyebrow="Projekte"
             title="Boards"
             action={activeBoard && onOpenProject ? (
               <button type="button" className="small-button" onClick={() => onOpenProject(activeBoard.id)}>Öffnen</button>
@@ -7339,10 +7152,9 @@ function DashboardPlusView({
       <div className="dashboard-plus-grid">
         <section className="card dashboard-plus-card dashboard-plus-card--wide">
           <SectionTitle
-            eyebrow="Listen"
             title={activeList?.title || 'Listen'}
             action={(
-              <button type="button" className="small-button" onClick={() => onQuickAction('capture-list')}>
+              <button type="button" className="small-button labor-inline-create" onClick={() => onQuickAction('capture-list')}>
                 <Plus size={14} /> Liste
               </button>
             )}
@@ -7440,7 +7252,8 @@ function DashboardPlusView({
       {!laborSearching && currentSection === 'stock' && (
       <div className="dashboard-plus-grid">
         <section className="card dashboard-plus-card dashboard-plus-card--wide">
-          <SectionTitle eyebrow="Supplements" title="Bestände" action={<button type="button" className="small-button" onClick={() => onQuickAction('capture-stock')}><Plus size={14} /> Produkt</button>} />
+          <SectionTitle desktopOnly title="Bestände" action={<button type="button" className="small-button" onClick={() => onQuickAction('capture-stock')}><Plus size={14} /> Produkt</button>} />
+          {dashboard.supplements.length === 0 && <p className="dashboard-plus-empty-hint">Noch keine Produkte.</p>}
           <div className="dashboard-plus-supplements">
             {dashboard.supplements.map((item, index) => {
               const daysLeft = supplementDaysRemaining(item.stock, item.dailyUse)
@@ -7537,7 +7350,8 @@ function DashboardPlusView({
       {!laborSearching && currentSection === 'medications' && (
       <div className="dashboard-plus-grid">
         <section className="card dashboard-plus-card dashboard-plus-card--wide">
-          <SectionTitle eyebrow="Gesundheit" title="Medikamente" action={<button type="button" className="small-button" onClick={() => onQuickAction('capture-med-log')}><Plus size={14} /> Einnahme</button>} />
+          <SectionTitle desktopOnly title="Medikamente" action={<button type="button" className="small-button" onClick={() => onQuickAction('capture-med-log')}><Plus size={14} /> Einnahme</button>} />
+          {dashboard.medications.length === 0 && <p className="dashboard-plus-empty-hint">Noch keine Medikamente.</p>}
           <div className="dashboard-plus-supplements">
             {dashboard.medications.map((item, index) => {
               const takenToday = isMedicationTakenToday(item, today)
@@ -7591,8 +7405,13 @@ function DashboardPlusView({
       {!laborSearching && currentSection === 'goals' && (
       <div className="dashboard-plus-grid">
         <section className="card dashboard-plus-card dashboard-plus-card--wide">
-          <SectionTitle eyebrow="Planung" title="Ziele" action={<button type="button" className="small-button" onClick={() => onQuickAction('capture-goal')}><Plus size={14} /> Ziel</button>} />
-          <LifeAreaFilter value={goalAreaFilter} onChange={setGoalAreaFilter} />
+          <SectionTitle desktopOnly title="Ziele" action={<button type="button" className="small-button" onClick={() => onQuickAction('capture-goal')}><Plus size={14} /> Ziel</button>} />
+          {dashboard.goals.length === 0 ? <p className="dashboard-plus-empty-hint">Noch keine Ziele.</p> : (
+            <details className="lab-filter">
+              <summary>{goalAreaFilter === 'all' ? 'Filtern' : `Filter: ${areaLabel(goalAreaFilter === 'unclassified' ? null : goalAreaFilter)}`}</summary>
+              <LifeAreaFilter value={goalAreaFilter} onChange={setGoalAreaFilter} />
+            </details>
+          )}
           <div className="dashboard-plus-supplements">
             {dashboard.goals
               .map((goal, index) => ({ goal, index }))
@@ -7648,8 +7467,8 @@ function DashboardPlusView({
       <div className="dashboard-plus-grid">
         <section className="card dashboard-plus-card dashboard-plus-card--wide">
           <SectionTitle
-            eyebrow="Einkauf"
-            title="Offen"
+            desktopOnly
+            title="Einkauf"
             action={<button type="button" className="small-button" onClick={() => onQuickAction('capture-shopping')}><Plus size={14} /> Artikel</button>}
           />
           <div className="shopping-list dashboard-plus-shopping-list">
@@ -7690,7 +7509,7 @@ function DashboardPlusView({
       {!laborSearching && currentSection === 'stats' && (
       <div className="dashboard-plus-grid">
         <section className="card dashboard-plus-card">
-          <SectionTitle eyebrow="Statistik" title="Diese Woche" />
+          <SectionTitle title="Diese Woche" />
           <div className="labor-live-stats">
             <div className="kpi-card"><span>Schnitt</span><strong>{liveStats.average}%</strong></div>
             <div className="kpi-card"><span>Bester Tag</span><strong>{liveStats.best}%</strong></div>
@@ -7748,7 +7567,7 @@ function DashboardPlusView({
       {!laborSearching && currentSection === 'finance' && (
       <div className="dashboard-plus-grid">
         <section className="card dashboard-plus-card dashboard-plus-card--wide">
-          <SectionTitle eyebrow="Finanzen" title="Verpflichtungen" />
+          <SectionTitle desktopOnly title="Finanzen" />
 
           <div className="finance-kpi-row">
             <div className="finance-kpi">
@@ -7801,7 +7620,7 @@ function DashboardPlusView({
                   <CreditCard size={14} aria-hidden="true" />
                   <span>Fixkosten</span>
                 </div>
-                <button type="button" className="small-button" onClick={() => onQuickAction('capture-finance')}>
+                <button type="button" className="small-button labor-inline-create" onClick={() => onQuickAction('capture-finance')}>
                   <Plus size={14} /> Fixkosten
                 </button>
               </div>
@@ -7824,7 +7643,7 @@ function DashboardPlusView({
                   <Receipt size={14} aria-hidden="true" />
                   <span>Offene Posten</span>
                 </div>
-                <button type="button" className="small-button" onClick={() => onQuickAction('capture-finance')}>
+                <button type="button" className="small-button labor-inline-create" onClick={() => onQuickAction('capture-finance')}>
                   <Plus size={14} /> Rechnung
                 </button>
               </div>
@@ -7845,7 +7664,7 @@ function DashboardPlusView({
       </div>
       )}
 
-          {!laborSearching && (currentSection === 'todos' || currentSection === 'lists') && (
+          {!laborSearching && (currentSection === 'todos' ? dashboard.focusTodos.length > 0 : currentSection === 'lists' && Boolean(activeList?.items.length)) && (
             <p className="dashboard-plus-footer">Wischen: links erledigen, rechts verschieben · lange drücken: Menü</p>
           )}
         </div>

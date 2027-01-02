@@ -27,7 +27,7 @@ export type DeviceSurfaceSpec = {
 const SURFACES: readonly DeviceSurfaceSpec[] = [
   { id: 'tracking', label: 'Heute', placement: 'primary' },
   { id: 'files', label: 'Eingang', placement: 'primary' },
-  { id: 'arrangement', label: 'Planung', placement: 'primary' },
+  { id: 'arrangement', label: 'Lab', placement: 'primary' },
   { id: 'knowledge', label: 'Wissen', placement: 'primary' },
   { id: 'overview', label: 'Rückblick', placement: 'secondary' },
   { id: 'run', label: 'Run', placement: 'secondary' },
