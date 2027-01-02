@@ -128,6 +128,7 @@ class Gate:
         self.lock = threading.RLock()
         self.wake = threading.Event()
         self.blocked = {}  # agent -> end of its usage limit
+        self.seen = {}  # agent -> (when it last answered, whether its limit is near)
         self.stopping = set()
         (ROOT / "jobs").mkdir(parents=True, exist_ok=True)
         self.jobs = {}
@@ -217,7 +218,8 @@ class Gate:
         now = time.time()
         return {"ok": True, "waiting": sum(job["state"] in ACTIVE for job in self.jobs.values()),
                 "agents": [{"name": agent, "installed": shutil.which(agent, path=PATH) is not None,
-                            "blockedUntil": int(self.blocked[agent]) if self.blocked.get(agent, 0) > now else None} for agent in ORDER]}
+                            "blockedUntil": int(self.blocked[agent]) if self.blocked.get(agent, 0) > now else None,
+                            "near": self.seen.get(agent, (0, False))[1], "seenAt": int(self.seen[agent][0]) if agent in self.seen else None} for agent in ORDER]}
 
     # One job at a time: the memory of the host is enough for one agent.
     def work(self):
@@ -332,7 +334,10 @@ class Gate:
                 if code == 0 and answer and not problem:
                     return self.finish(job, work, answer)
                 if LIMIT.search(problem or answer or ""):
-                    self.blocked[agent] = time.time() + LIMIT_SECONDS
+                    now = time.time()
+                    # Claude Code names the end. Without one, or with an odd one, the next try is in an hour.
+                    end = job.pop("reset", None)
+                    self.blocked[agent] = end if end and now < end < now + 8 * 86_400 else now + LIMIT_SECONDS
                     print(f"AGENT={agent} limit", flush=True)
                     tried.append(agent)
                     continue
@@ -348,6 +353,8 @@ class Gate:
 
     def ask(self, job, agent, work, goes_on):
         found = {"answer": "", "problem": ""}
+        if agent in self.seen:  # an old warning counts only until the next run
+            self.seen[agent] = (self.seen[agent][0], False)
 
         def line(raw):
             try:
@@ -357,6 +364,12 @@ class Gate:
             if not isinstance(event, dict):
                 return
             kind, item = event.get("type"), event.get("item") or {}
+            if kind == "rate_limit_event":
+                info = event.get("rate_limit_info") or {}
+                if info.get("status") == "rejected" and isinstance(info.get("resetsAt"), (int, float)):
+                    job["reset"] = info["resetsAt"]
+                self.seen[agent] = (time.time(), info.get("status") == "allowed_warning")
+                return
             if kind == "result":
                 found["problem" if event.get("is_error") else "answer"] = str(event.get("result") or event.get("errors") or "error")
             elif kind == "item.completed" and item.get("type") == "agent_message":
@@ -373,6 +386,8 @@ class Gate:
         if goes_on:
             text += "\nAnother agent started and had to stop. Look at `git status` and `git diff` and go on from there.\n"
         code, errors = self.call(job, command_of(agent, work), work, RUN_SECONDS, text, line)
+        if found["answer"] and not code:
+            self.seen[agent] = (time.time(), self.seen.get(agent, (0, False))[1])
         if code and not found["problem"]:
             found["problem"] = errors or "error"
         return code, found["answer"].strip(), found["problem"]

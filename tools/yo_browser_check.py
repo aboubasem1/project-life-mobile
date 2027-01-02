@@ -1,7 +1,7 @@
 """Offline browser regression for YO; no real API calls or credentials."""
 import argparse
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import expect, sync_playwright
@@ -36,6 +36,7 @@ def check(browser, root, width, height, shots=None):
     page = context.new_page()
     page.set_default_timeout(10000)
     errors, asks, chats, codes = [], [], {}, []
+    settings = {"freeOnly": True, "claude": {"ready": True, "on": False, "privateOk": False}}
     page.on("pageerror", lambda error: errors.append(str(error)))
 
     def view(chat):
@@ -43,7 +44,7 @@ def check(browser, root, width, height, shots=None):
         listed = [dict(id=key, title=turns[0]["question"], updatedAt=turns[-1]["createdAt"], private=False, pending=False)
                   for key, turns in reversed(chats.items())]
         shown = chat or (listed[0]["id"] if listed else None)
-        return {**STATE, "chats": listed, "chatId": shown, "turns": chats.get(shown, [])}
+        return {**STATE, **settings, "chats": listed, "chatId": shown, "turns": chats.get(shown, [])}
 
     def serve(route):
         request = route.request
@@ -53,6 +54,20 @@ def check(browser, root, width, height, shots=None):
             return route.fulfill(json=view(parse_qs(parsed.query).get("chat", [None])[0]))
         if parsed.path == "/api/jo" and request.method == "DELETE":
             chats.pop(parse_qs(parsed.query)["chat"][0])
+            return route.fulfill(json=view(None))
+        if parsed.path == "/api/jo/limits":
+            soon = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+            return route.fulfill(json=dict(ok=True, limits=[
+                dict(id="chatgpt", label="ChatGPT · Chat", state="out", text="Limit erreicht, nächster Versuch", until=soon),
+                dict(id="claude", label="Claude · Coding", state="ok", text="Kein Limit bekannt", until=None),
+                dict(id="paid", label="Claude und bezahlte Modelle · Chat", state="near", text="1,70 € von 2 € im Monat", until=None)]))
+        if parsed.path == "/api/jo/settings":
+            body = request.post_data_json
+            if "freeOnly" in body:
+                settings["freeOnly"] = body["freeOnly"]
+            for key, name in (("claudeOn", "on"), ("claudePrivate", "privateOk")):
+                if key in body:
+                    settings["claude"][name] = body[key]
             return route.fulfill(json=view(None))
         if parsed.path.startswith("/api/jo/code/"):
             body, action = request.post_data_json, parsed.path.rsplit("/", 1)[1]
@@ -98,6 +113,20 @@ def check(browser, root, width, height, shots=None):
     expect(dialog.get_by_role("switch", name="Kostenlos", exact=False)).to_be_checked()
     assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
     expect(dialog.locator("select")).to_have_count(0)
+    # Claude needs its own yes, and private questions a second one.
+    claude = dialog.get_by_role("switch", name="Claude als Ersatz")
+    expect(claude).to_be_disabled()
+    expect(dialog.get_by_text("Limit erreicht, nächster Versuch ab")).to_be_visible()
+    dialog.get_by_role("switch", name="Kostenlos", exact=False).click()
+    expect(claude).to_be_enabled()
+    expect(dialog.get_by_role("switch", name="Auch für Privates")).to_have_count(0)
+    claude.click()
+    private = dialog.get_by_role("switch", name="Auch für Privates")
+    expect(private).not_to_be_checked()
+    private.click()
+    expect(private).to_be_checked()
+    assert settings == {"freeOnly": False, "claude": {"ready": True, "on": True, "privateOk": True}}
+    dialog.locator(".jo-options").evaluate("el => el.scrollTo(0, 0)")
     shot(page, shots, f"{width}-options")
     page.evaluate("document.documentElement.dataset.theme = 'dark'")
     shot(page, shots, f"{width}-options-dark")

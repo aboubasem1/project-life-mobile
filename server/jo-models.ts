@@ -95,6 +95,16 @@ export async function assessQuestion(question: string, fetchImpl: typeof fetch =
   }
 }
 
+const HARD = /\b(?:plan\w*|strateg\w*|konzept\w*|vergleich\w*|analys\w*|bewert\w*|abwäg\w*|wäge|prüf\w*|entscheid\w*|widerleg\w*|gegenargument\w*|architektur|algorithm\w*|code|debug\w*|warum|wieso|weshalb|idee|deep dive)(?![\p{L}])/iu
+const SIMPLE = /^(?:was (?:ist|sind|heißt|bedeutet)|wer (?:ist|war)|wann|wo (?:ist|liegt)|wie (?:viel|viele|hoch|groß|lange|heißt)|übersetze?|formulier\w*|korrigier\w*)(?![\p{L}])/iu
+
+/** The same judgement without sending anything away. The only one for private questions. */
+export function judgeLocally(question: string): Assessment['difficulty'] {
+  const text = question.trim()
+  if (text.length > 400 || HARD.test(text)) return 'hard'
+  return text.length <= 90 && SIMPLE.test(text) ? 'simple' : 'medium'
+}
+
 /* ---------- Free: OpenRouter, zero price and no training on the data ---------- */
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1'
@@ -277,6 +287,60 @@ export async function askPaid(messages: JoMessage[], roomId: string, fetchImpl: 
         inputTokens,
         outputTokens,
       }
+    },
+  })
+}
+
+/* ---------- Claude: the official API with a key of its own, never the sign-in of Claude Code on the host ---------- */
+
+const CLAUDE_URL = 'https://api.anthropic.com/v1/messages'
+/** Anthropic price list, checked 2027-01-02. Haiku costs more above 100,000 tokens, which the input limit keeps out of reach. Change model and prices together. */
+export const CLAUDE_MODELS = {
+  quick: { id: 'claude-haiku-5-5', inputUsdPerMTok: 0.1, outputUsdPerMTok: 0.5, effort: 'low', maxOutput: 4_000 },
+  hard: { id: 'claude-sonnet-5-6', inputUsdPerMTok: 2, outputUsdPerMTok: 10, effort: 'medium', maxOutput: 6_000 },
+} as const
+
+export function claudeConfigured(): boolean {
+  return Boolean(env('ANTHROPIC_API_KEY'))
+}
+
+/** Shares the monthly limit of the other paid answers, so a key can never cost more than the owner allowed. */
+export async function askClaude(messages: JoMessage[], roomId: string, difficulty: Assessment['difficulty'], fetchImpl: typeof fetch = fetch): Promise<{ content: string; model: string; costEur: number }> {
+  if (!claudeConfigured()) throw new SyncHttpError(503, 'Claude ist nicht eingerichtet.')
+  const model = CLAUDE_MODELS[difficulty === 'hard' ? 'hard' : 'quick']
+  const usd = (input: number, output: number) => (input * model.inputUsdPerMTok + output * model.outputUsdPerMTok) / 1_000_000
+  const bytes = messages.reduce((sum, message) => sum + Buffer.byteLength(message.content) + 16, 0)
+  if (bytes > PAID_MAX_INPUT_BYTES) throw new SyncHttpError(413, 'Die Frage ist mit ihrem Kontext zu lang.')
+  return withReservation({
+    ctx: { roomId, step: 'jo', kind: 'interactive' },
+    provider: 'anthropic', model: model.id, estimatedUsd: usd(PAID_MAX_INPUT_BYTES, model.maxOutput), stepLimitEur: PAID_MONTHLY_EUR,
+    inputTokens: bytes, outputTokens: model.maxOutput,
+    run: async () => {
+      const { status, payload } = await request(CLAUDE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': env('ANTHROPIC_API_KEY'), 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({
+          model: model.id, max_tokens: model.maxOutput, output_config: { effort: model.effort },
+          system: messages.filter(message => message.role === 'system').map(message => message.content).join('\n'),
+          messages: messages.filter(message => message.role !== 'system'),
+        }),
+      }, 120_000, fetchImpl)
+      if (status === 429) throw new SyncHttpError(429, 'Claude nimmt gerade keine weiteren Fragen an.')
+      if (status === 401 || status === 403) throw new SyncHttpError(502, 'Claude nimmt den Schlüssel nicht an.')
+      if (status !== 200) {
+        // Only this one known reason is told apart. Text of the provider never reaches the chat.
+        const empty = String(record(payload.error).message ?? '').toLowerCase().includes('credit balance')
+        throw new SyncHttpError(502, empty ? 'Das Claude-API-Guthaben ist aufgebraucht.' : 'Claude hat die Anfrage abgelehnt.')
+      }
+      const usage = record(payload.usage)
+      const inputTokens = Number(usage.input_tokens) || bytes
+      const outputTokens = Number(usage.output_tokens) || model.maxOutput
+      const actualUsd = usd(inputTokens, outputTokens)
+      const text = (Array.isArray(payload.content) ? payload.content : []).map(record).filter(part => part.type === 'text').map(part => String(part.text ?? '')).join('').trim()
+      // A paid answer without text is booked all the same, so it is an answer here and no error.
+      const content = payload.stop_reason === 'refusal' ? text || 'Claude möchte darauf nicht antworten.'
+        : payload.stop_reason === 'max_tokens' && text ? `${text}\n\n(Gekürzt, die Antwort war zu lang.)` : text || 'Claude hat keinen Text geliefert.'
+      return { value: { content, model: model.id, costEur: usdToBudgetEur(actualUsd) }, actualUsd, requestId: typeof payload.id === 'string' ? payload.id : null, inputTokens, outputTokens }
     },
   })
 }

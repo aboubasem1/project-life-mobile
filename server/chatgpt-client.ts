@@ -1,4 +1,4 @@
-import type { ChatGptStatus } from './chatgpt-service.js'
+import type { ChatGptStatus, Effort } from './chatgpt-service.js'
 import { databaseQuery } from './database.js'
 import { SyncHttpError } from './http-error.js'
 import type { JoMessage } from './jo-models.js'
@@ -43,11 +43,12 @@ export async function setSubscriptionPrivate(roomId: string, allowed: boolean): 
   `, [roomId, allowed])
 }
 
-export function askSubscription(roomId: string, messages: JoMessage[]): Promise<{ content: string; model: string }> {
+export function askSubscription(roomId: string, messages: JoMessage[], effort?: Effort): Promise<{ content: string; model: string }> {
   return call('/ask', {
     room: roomId,
     instructions: messages.filter(message => message.role === 'system').map(message => message.content).join('\n'),
     input: messages.filter(message => message.role !== 'system'),
+    effort,
   }, 200_000)
 }
 

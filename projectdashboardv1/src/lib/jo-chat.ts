@@ -32,6 +32,8 @@ export type JoState = {
   venice?: { ready: boolean; model: string; maxEur: number }
   abliteration?: { ready: boolean; model: string; maxEur: number }
   subscription: Subscription
+  /** Claude over the API: set up, switched on, allowed for private questions. */
+  claude?: { ready: boolean; on: boolean; privateOk: boolean }
   /** The coding agents on the server can be reached. */
   codeReady?: boolean
   turns: JoTurn[]
@@ -77,6 +79,18 @@ export const loadJo = (chatId?: string) => call(inChat(chatId))
 export const clearJo = () => call('', 'DELETE')
 export const deleteJoChat = (chatId: string) => call(inChat(chatId), 'DELETE')
 export const setJoFreeOnly = (freeOnly: boolean, chatId?: string) => call(`/settings${inChat(chatId)}`, 'PUT', { freeOnly })
+export const setJoClaude = (change: { claudeOn?: boolean; claudePrivate?: boolean }, chatId?: string) => call(`/settings${inChat(chatId)}`, 'PUT', change)
+
+export type JoLimit = { id: string; label: string; state: 'ok' | 'near' | 'out' | 'off' | 'unknown'; text: string; until: string | null }
+export const loadJoLimits = () => callJo('/limits', 'GET', undefined, (value): value is { limits: JoLimit[] } => Array.isArray((value as { limits?: unknown } | null)?.limits)).then(value => value.limits)
+
+/** „ab 16:30“, with the day when it is not today. */
+export function joLimitUntil(until: string | null, now = new Date()): string {
+  const at = until ? new Date(until) : null
+  if (!at || Number.isNaN(at.getTime()) || at <= now) return ''
+  const time = at.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+  return at.toDateString() === now.toDateString() ? `ab ${time}` : `ab ${at.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })} ${time}`
+}
 export const askJo = (question: string, newTopic = false, style = DEFAULT_JO_STYLE, chatId?: string) => call('/ask', 'POST', { id: crypto.randomUUID(), question, newTopic, style, chatId })
 export const askJoVenice = (question: string, style = DEFAULT_JO_STYLE, chatId?: string) => call('/ask', 'POST', { id: crypto.randomUUID(), question, provider: 'venice', style, chatId })
 export const askJoAbliteration = (question: string, style = DEFAULT_JO_STYLE, chatId?: string) => call('/ask', 'POST', { id: crypto.randomUUID(), question, provider: 'abliteration', style, chatId })
