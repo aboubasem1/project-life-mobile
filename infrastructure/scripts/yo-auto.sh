@@ -19,8 +19,8 @@ case ${1:-} in
 check)
   as_orca check
   timer_state
-  [[ -e $unit.service ]] && echo "LAST_RUN=$(systemctl show lifeos-yo-auto.service -p Result --value)"
-  sudo -n journalctl -u lifeos-yo-auto.service --since -2d --no-pager -o cat 2>/dev/null | grep -E '^BOT=[A-Za-z]+ (switched|refused)' | tail -5
+  if [[ -e $unit.service ]]; then echo "LAST_RUN=$(systemctl show lifeos-yo-auto.service -p Result --value)"; fi
+  sudo -n journalctl -u lifeos-yo-auto.service --since -2d --no-pager -o cat 2>/dev/null | grep -E '^BOT=[A-Za-z]+ (switched|refused)' | tail -5 || true
   ;;
 on)
   report=$(as_orca check)

@@ -60,8 +60,8 @@ def limits_of(payload, record):
 
 
 def read_limits(now):
-    """({agent: limited until}, readable databases, notes). Databases are opened read-only."""
-    limited, sources, notes = {}, 0, 0
+    """({agent: limited until}, readable databases, [(seen, [(agent, until)])]). Databases are opened read-only."""
+    limited, sources, notes = {}, 0, []
     for path in sorted(glob.glob(HOME + "/.config/orca/**/*.db", recursive=True)):
         try:
             db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
@@ -72,9 +72,10 @@ def read_limits(now):
         except sqlite3.Error:
             continue
         sources += 1
-        notes += len(rows)
         for payload, record in rows:
-            for agent, until in limits_of(payload, record):
+            found = limits_of(payload, record)
+            notes.append((seconds(load(payload).get("observedAt")) or 0, found))
+            for agent, until in found:
                 if until + GRACE > now:
                     limited[agent] = max(until, limited.get(agent, 0))
     return limited, sources, notes
@@ -140,6 +141,10 @@ def stamp(value):
     return time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(value))
 
 
+def word(value):
+    return re.sub(r"[^a-z0-9]", "", str(value).lower())[:20] or "-"
+
+
 def main(mode, now=None):
     now = now or time.time()
     limited, sources, notes = read_limits(now)
@@ -147,9 +152,11 @@ def main(mode, now=None):
     homes = dict(state.get("homes") or {})
     refused = {agent: until for agent, until in (state.get("refused") or {}).items() if until > now}
     if mode != "run":
-        print(f"LIMIT_SOURCE={'ok' if sources else 'missing'} databases={sources} notes={notes}")
+        print(f"LIMIT_SOURCE={'ok' if sources else 'missing'} databases={sources} notes={len(notes)}")
+        for seen, found in sorted(notes)[-5:]:
+            print(f"NOTE seen={stamp(seen)} " + (" ".join(f"{word(agent)} until={stamp(until)}" for agent, until in found) or "unclear"))
         for agent, until in sorted(limited.items()):
-            print(f"LIMIT={re.sub(r'[^a-z0-9]', '', str(agent))[:20]} until={stamp(until)}")
+            print(f"LIMIT={word(agent)} until={stamp(until)}")
     # A healthy minute costs one database read and no Orca call.
     if mode == "run" and (not sources or not (limited or homes)):
         return 0
