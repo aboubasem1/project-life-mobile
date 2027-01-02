@@ -44,6 +44,27 @@ export function agentToolsFor(roomId: string) {
     : { ...tool, inputSchema: { ...tool.inputSchema, properties: { ...tool.inputSchema.properties, target: { ...targetSchema, enum: targets } } } })
 }
 
+// Classification is supplied by the calling assistant. This preview never sends the brief or starts a job.
+export function planAgentTask(roomId: string, args: Record<string, unknown>) {
+  if (!agentAccessConfigured(roomId)) return { error: 'Agentensteuerung nicht freigegeben.' }
+  const { kind, visibility } = args
+  if (typeof kind !== 'string' || typeof visibility !== 'string' || !['small_code', 'knowledge', 'architecture', 'recurring', 'quality_check', 'other'].includes(kind) ||
+      !['public', 'non_sensitive', 'private', 'unknown'].includes(visibility)) return { error: 'Aufgabentyp und Sichtbarkeit erforderlich.' }
+  const manual = (recommendation: string, reason: string) => ({ recommendation, reason, can_submit: false, dispatched: false })
+  if (visibility === 'private' || visibility === 'unknown') return manual('current_session', 'Private oder ungeklärte Daten nicht delegieren. Erst den Datenschutz klären.')
+  if (kind === 'small_code') {
+    if (visibility !== 'public') return manual('current_session', 'OpenCode-Aufträge und Ergebnisse sind öffentlich. Erst einen öffentlichen, bereinigten Auftrag formulieren.')
+    return { recommendation: 'opencode', target: 'opencode', can_submit: true, dispatched: false, confirm_required: true, reason: 'Kleine, klar abgegrenzte Änderung im bestehenden LifeOS-Frontend. Verfügbarkeit und Tageslimit vor dem Versand prüfen.' }
+  }
+  if (kind === 'knowledge') {
+    if (!paperclipConfig()) return manual('current_session', 'Hermes ist nicht eingerichtet.')
+    return { recommendation: 'hermes', target: 'hermes', can_submit: true, dispatched: false, confirm_required: true, reason: 'Nicht sensible Wissensaufbereitung. Verfügbarkeit und Tageslimit vor dem Versand prüfen.' }
+  }
+  if (kind === 'recurring') return manual('n8n', 'Bestehenden Workflow prüfen und deterministische Automatisierung bevorzugen.')
+  if (kind === 'quality_check') return manual('github_actions', 'Bestehende CI und Tests nutzen.')
+  return manual('current_session', 'Komplexe Planung, Architektur oder unklaren Auftrag zuerst selbst prüfen und zerlegen.')
+}
+
 function obj(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v)
 }
@@ -114,8 +135,8 @@ async function runDetails(run: Run) {
 
 async function codingStatus(job: Job, load: () => Promise<Run[]>, withAnswer: boolean) {
   const name = voiceRequest.exec(job.issue_id ?? '')?.[1].replace(/-/g, ' ')
-  const result = (status: string, message: string, answer = '') => ({ job_id: job.id, target: job.target, status, message: `${name}: ${message}`, ...(answer ? { answer } : {}) })
   let run: Run | undefined
+  const result = (status: string, message: string, answer = '') => ({ job_id: job.id, target: job.target, status, message: `${name}: ${message}`, ...(run && Number.isSafeInteger(run.id) && run.id > 0 ? { run_url: `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/actions/runs/${run.id}` } : {}), ...(answer ? { answer } : {}) })
   try { run = (await load()).find(item => item.display_title === 'AI change ' + job.issue_id) } catch (error) { return result('unavailable', githubProblem(error).text) }
   if (!run) {
     const age = Date.now() - new Date(job.created_at ?? 0).getTime()

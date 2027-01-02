@@ -1,0 +1,32 @@
+name: LifeOS public health check
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lifeos-public-health
+  cancel-in-progress: false
+
+jobs:
+  public-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check public API and web assets
+        run: |
+          for attempt in 1 2; do
+            if node tools/lifeos-monitor.mjs; then exit 0; fi
+            if [ "$attempt" -eq 1 ]; then sleep 10; fi
+          done
+          exit 1

@@ -71,6 +71,12 @@ jobs:
         run: |
           npm test -- ../server/jo-chat.test.ts ../server/avenkin-agent-db.test.ts
           npm test -- ../server/agents.test.ts -t "gates shared delegation"
+      - name: Restore disposable test database in isolated PostgreSQL 17
+        working-directory: .
+        run: |
+          set -eo pipefail
+          docker exec "${{ job.services.postgres.id }}" pg_dump -U lifeos_test -d lifeos_test -Fc --no-owner --no-privileges |
+            bash infrastructure/scripts/check-restore.sh
       - run: npm run build
       - name: Test offline document import at mobile widths
         working-directory: .
