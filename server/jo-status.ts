@@ -93,7 +93,7 @@ function nextSteps(project: ProjectLike): string[] {
 
 const numbered = (rows: string[]) => rows.map((row, index) => `${index + 1}. ${row}`).join('\n')
 
-export function statusAnswer(projects: ProjectLike[], name: string, today: string, before: Before): { answer: string; notice?: string } {
+export function statusAnswer(projects: ProjectLike[], name: string, today: string, before: Before, view: 'status' | 'next' | 'gaps' = 'status'): { answer: string; notice?: string } {
   const open = projects.filter(project => project.status !== 'archived')
   if (!open.length) return { answer: 'In LifeOS sind noch keine Projekte angelegt. Sag „Pack LifeOS“ in einem Chat mit Claude oder lege unter Planung eines an.' }
   const title = (label: string) => `**${label} · ${german(today)}**`
@@ -103,7 +103,7 @@ export function statusAnswer(projects: ProjectLike[], name: string, today: strin
     const found = open.filter(project => plain(project.label) === wanted)
     const matches = found.length ? found : open.filter(project => wanted.length > 2 && (plain(project.label).includes(wanted) || wanted.includes(plain(project.label))))
     if (!matches.length) return { answer: `„${text(name, 60)}“ finde ich nicht in deinen Projekten. Vorhanden sind:\n\n${open.slice(0, 20).map(project => `- ${project.label}`).join('\n')}` }
-    if (matches.length === 1) {
+    if (matches.length === 1 && view === 'status') {
       const project = matches[0]
       const steps = nextSteps(project)
       const milestones = (project.milestones ?? []).slice(0, 12).map(item => `${item.done ? '🟢' : item.due && item.due < today ? '🔴' : '🟡'} ${item.title}${!item.done && item.due ? ` · bis ${german(item.due)}` : ''}`)
@@ -121,6 +121,19 @@ export function statusAnswer(projects: ProjectLike[], name: string, today: strin
     return `${now.late ? 0 : now.percent === null ? 2 : 1}${project.priority}${String(100 - (now.percent ?? 0)).padStart(3, '0')}`
   }
   const active = open.filter(project => project.status === 'active' && measure(project, today).percent !== 100).sort((a, b) => rank(a).localeCompare(rank(b)))
+  if (view === 'gaps') {
+    const rows = active.flatMap(project => {
+      const gaps = [!nextSteps(project).length && 'nächster Schritt', !project.targetDate && 'Zieldatum'].filter(Boolean)
+      return gaps.length ? [project.label + ' · ' + gaps.join(', ')] : []
+    })
+    return { answer: [title('Was fehlt'), numbered(rows.slice(0, MAX_PROJECTS)) || 'Keine offenen Planungslücken gefunden.'].join('\n\n'),
+      notice: 'Geprüft wurden nächste Schritte und Zieldaten aktiver Projekte.' }
+  }
+  if (view === 'next') {
+    const perProject = active.map(project => nextSteps(project).map(step => project.label + ' · ' + step))
+    const rows = [0, 1, 2].flatMap(index => perProject.flatMap(steps => steps.slice(index, index + 1)))
+    return { answer: [title('Next Move'), numbered(rows.slice(0, 3)) || 'Keine nächsten Schritte in aktiven Projekten hinterlegt.'].join('\n\n') }
+  }
   const shown = active.slice(0, MAX_PROJECTS)
   const steps = active.flatMap(project => nextSteps(project).slice(0, 1).map(step => `${project.label}: ${step}`)).slice(0, 3)
   const count = (label: string, test: (project: ProjectLike) => boolean) => { const n = open.filter(test).length; return n ? `${n} ${label}` : '' }
