@@ -2,7 +2,7 @@ import { blindReview, detectSkill } from '../../lib/jo-skills'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowUp, Check, Copy, LockKeyhole, Menu, Mic, SlidersHorizontal, Sparkles, SquarePen, X } from 'lucide-react'
 import {
-  askJo, askJoVenice, askJoAbliteration, askJoPaid, askJoSubscription, clearJo, deleteJoChat, formatEur, joChatPaired, loadJo, loadJoStyle, routeLabel, saveJoStyle, setJoFreeOnly, type JoState, type JoTurn,
+  askJo, askJoVenice, askJoAbliteration, askJoPaid, askJoSubscription, clearJo, deleteJoChat, formatEur, isStatusTurn, joChatPaired, loadJo, loadJoStyle, routeLabel, saveJoStyle, setJoFreeOnly, type JoState, type JoTurn,
 } from '../../lib/jo-chat'
 import { joAnswerText } from '../../lib/jo-style'
 import { JoChatHistory } from './JoChatHistory'
@@ -11,10 +11,10 @@ import { JoLearningAnswer } from './JoLearningAnswer'
 
 /** They only fill the field. Nothing is sent before the owner presses send. */
 const STARTERS = [
+  { label: 'Status quo', text: 'Status quo' },
   { label: 'Wissen finden', text: 'Was habe ich gespeichert zu ' },
   { label: 'Idee prüfen', text: 'Idee: ' },
   { label: 'Einfach erklären', text: 'Erkläre mir einfach: ' },
-  { label: 'Entscheidung abwägen', text: 'Wäge ab: ' },
 ]
 
 /** The open chat survives closing the sheet and a voice recording, until the app is reloaded. */
@@ -242,7 +242,7 @@ export function JoChat({ externalOnly = false, sendOnce, tabs, question, onQuest
   }
 
   const better = (turn: JoTurn) => {
-    if (!state || turn.parentId || turn.route === 'paid' || turn.route === 'subscription' || state.turns.some(item => item.parentId === turn.id)) return null
+    if (!state || turn.parentId || isStatusTurn(turn) || turn.route === 'paid' || turn.route === 'subscription' || state.turns.some(item => item.parentId === turn.id)) return null
     if (state.subscription.ready) {
       const askPlan = (allowPrivate: boolean) => void run('paid', () => askJoSubscription(turn.id, allowPrivate, style)).then(ok => { if (ok) setConfirmPaid('') })
       if (confirmPaid !== turn.id) {
@@ -357,7 +357,7 @@ export function JoChat({ externalOnly = false, sendOnce, tabs, question, onQuest
                     {turn.notice && <p className="jo-chat__notice">{turn.notice}</p>}
                     <p className="jo-chat__meta">{routeLabel(turn)}</p>
                     {!externalOnly && <div className="jo-chat__actions">
-                      {turn.answer && turn.route !== 'sources' && (
+                      {turn.answer && (turn.route !== 'sources' || isStatusTurn(turn)) && (
                         <button type="button" className="jo-chat__link" onClick={() => copy(turn)}>
                           {copied === turn.id ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />} {copied === turn.id ? 'Kopiert' : 'Kopieren'}
                         </button>

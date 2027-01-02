@@ -90,9 +90,12 @@ export function formatEur(value: number): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value)
 }
 
+/** „Status quo“ is counted on the server from the projects, see server/jo-status.ts. */
+export const isStatusTurn = (turn: JoTurn) => turn.route === 'sources' && turn.model === 'LifeOS-Projekte'
+
 export function routeLabel(turn: JoTurn): string {
   switch (turn.route) {
-    case 'sources': return 'Nur Fundstellen · 0 €'
+    case 'sources': return isStatusTurn(turn) ? 'Aus deinen LifeOS-Projekten · ohne KI-Modell' : 'Nur Fundstellen · 0 €'
     case 'free': return `Gratis-Modell · ${turn.model ?? 'unbekannt'} · 0 €`
     case 'subscription': return `ChatGPT-Abo · ${turn.model ?? 'unbekannt'}`
     case 'paid': return `${turn.model ?? 'Bezahltes Modell'} · ${formatEur(turn.costEur)}`

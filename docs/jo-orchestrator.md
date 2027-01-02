@@ -51,6 +51,10 @@ Antwortstil: Präzise (Standard), ELI5, Interaktiv oder Deep Dive. Die Auswahl w
 - Ablauftests brauchen eine leere PostgreSQL-Datenbank: `JO_TEST_DATABASE_URL=postgres://… npx vitest run ../server/jo-chat.test.ts`. Ohne diese Variable werden sie übersprungen.
 - Nach jedem Deployment prüft `infrastructure/scripts/jo-check.mjs` den laufenden Chat in einem Wegwerfraum: Privates bleibt auf dem Server, „Kostenlos“ sperrt bezahlte Modelle, fremde Geräte werden abgewiesen. Ein Verstoß lässt das Deployment rot werden, die Version bleibt aktiv. Fehlt das Gratis-Modell, gibt es nur eine Warnung.
 
+### Status quo
+
+„Status quo“, „Status quo LifeOS“ oder „Status quo alle“ beantwortet der Server selbst aus den Projekten (`server/jo-status.ts`). Kein Modell sieht die Projektdaten, auch nicht später über den Verlauf. Die Änderung bezieht sich auf die letzte solche Antwort, die noch im Verlauf steht.
+
 ### Mehrere Chats
 
 Jede Frage trägt eine `chatId`. Verlauf, Zusammenhang und die geerbte Privat-Einstufung gelten nur innerhalb eines Chats. Fragen von vor dem 01.01.2027 haben keine und stehen zusammen im Chat `legacy`. `GET /api/jo?chat=<id>` öffnet einen Chat, ohne Angabe den neuesten. `DELETE /api/jo?chat=<id>` löscht einen, ohne Angabe alle. Antworten dürfen einfache Gliederung enthalten (`jo-format.ts`), sie werden nie als HTML ausgegeben.
