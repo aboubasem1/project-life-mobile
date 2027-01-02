@@ -64,6 +64,54 @@ describe('planned date of captured tasks', () => {
     expect(parseDueDate('Paket morgen abholen', NOW)).toBe('2026-09-22')
   })
 
+  // NOW is a Monday.
+  it.each([
+    ['Freitag Zahnarzt anrufen', '2026-09-25'],
+    ['Freitag morgen Zahnarzt anrufen', '2026-09-25'],
+    ['Zahnarzt am Dienstagabend anrufen', '2026-09-22'],
+    ['Montag Zahnarzt anrufen', '2026-09-28'],
+    ['heute Rechnung vom 12.3. zahlen', '2026-09-21'],
+    ['morgen Rechnung vom 12.3. zahlen', '2026-09-22'],
+    ['am 12.10. Zahnarzt anrufen', '2026-10-12'],
+    ['Steuer bis 12. März machen', '2027-03-12'],
+    ['Freitag, 2.10.2026 Zahnarzt', '2026-10-02'],
+    ['am 2.10.26 Zahnarzt', '2026-10-02'],
+    ['Morgen Präsentation für Freitag fertig machen', '2026-09-22'],
+    ['Morgen Tickets für den 12.10. buchen', '2026-09-22'],
+    ['Übermorgen den Einkauf für Samstag und Sonntag erledigen', '2026-09-23'],
+    ['Rechnung 20.9. bezahlen', undefined],
+    ['nächste Woche Freitag Zahnarzt', undefined],
+    ['Freitag in zwei Wochen Zahnarzt', undefined],
+    ['jeden zweiten Freitag Müll rausbringen', undefined],
+    ['vom 12.-14.10. Urlaub', undefined],
+    ['nächsten Freitag Zahnarzt', undefined],
+    ['jeden Freitag Müll rausbringen', undefined],
+    ['freitags Müll rausbringen', undefined],
+    ['Freitag oder Samstag Zahnarzt', undefined],
+    ['am 31.2. Zahnarzt', undefined],
+    ['am 1.1.2026 Zahnarzt', undefined],
+    ['Version 1.2.3 programmieren', undefined],
+    ['14.15 Uhr anrufen', undefined],
+  ])('reads weekdays and calendar dates: %s', (text, expected) => {
+    expect(parseDueDate(text, NOW)).toBe(expected)
+  })
+
+  it('keeps the calendar day across the clock change', () => {
+    expect(parseDueDate('Montag anrufen', new Date('2026-10-24T22:30:00.000Z'))).toBe('2026-10-26')
+  })
+
+  it('does not split a task at the dot of a date', () => {
+    const tasks = save(decideText('Am 12.10. Zahnarzt anrufen um 10 Uhr'))
+    expect(tasks.map(task => task.time)).toEqual(['2026-10-12 10:00'])
+  })
+
+  it.each([
+    ['Zahnarzt anrufen um 10:30. Milch kaufen.'],
+    ['Steuer fertig machen für 2025. Filter bestellen.'],
+  ])('still splits two sentences after a number: %s', text => {
+    expect(decideText(text).items).toHaveLength(2)
+  })
+
   it.each([
     ['um 9 Uhr', '2026-09-22 09:00'],
     ['um 10:30', '2026-09-22 10:30'],

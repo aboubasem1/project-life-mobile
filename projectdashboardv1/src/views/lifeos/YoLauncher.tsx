@@ -1,4 +1,5 @@
-import { Sparkles } from 'lucide-react'
+import { touchFeedback } from "./homeFeedback"
+import { ChevronDown, Sparkles } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import type { PointerEvent } from 'react'
 
@@ -25,13 +26,15 @@ export function YoLauncher({ onOpen, expanded, variant = 'icon' }: YoLauncherPro
     </button>
   )
   return (
-    <motion.button type="button" className="icon-button yo-launcher yo-launcher--hero" aria-label="YO öffnen"
-      aria-haspopup="dialog" aria-expanded={expanded} title="YO öffnen" onClick={onOpen}
+    <motion.button type="button" className="orb yo-launcher--hero" aria-label="YO öffnen"
+      aria-expanded={expanded} title="YO öffnen" onClick={() => { touchFeedback(); onOpen() }}
       onPointerMove={reduceMotion ? undefined : moveSpotlight}
       whileHover={reduceMotion ? undefined : { scale: 1.035 }}
-      whileTap={reduceMotion ? undefined : { scale: .96 }}
-      transition={{ duration: .16, ease: [.23, 1, .32, 1] }}>
-      <span className="yo-launcher__mark" aria-hidden="true">yo.</span>
+      whileTap={reduceMotion ? undefined : { scale: .93 }}
+      transition={{ type: "spring", stiffness: 380, damping: 25 }}>
+      <span aria-hidden className="crystal"><i /><i /><i /></span>
+      <span aria-hidden>YO</span>
+      <ChevronDown aria-hidden />
     </motion.button>
   )
 }

@@ -28,6 +28,9 @@ jobs:
         working-directory: projectdashboardv1
     steps:
       - uses: actions/checkout@v4
+      - name: Refuse private files
+        working-directory: .
+        run: bash infrastructure/scripts/check-private-files.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -41,6 +44,12 @@ jobs:
       - name: Test infrastructure host sampler
         working-directory: .
         run: python3 infrastructure/scripts/test_infra_snapshot.py
+      - name: Test the Orca bot check
+        working-directory: .
+        run: python3 infrastructure/scripts/test_bots_check.py && python3 infrastructure/scripts/test_yo_switch.py && python3 infrastructure/scripts/test_yo_auto.py
+      - name: Test the analysis agent
+        working-directory: .
+        run: python3 infrastructure/paperclip/test_analysis.py
       - name: Test public health monitor
         working-directory: .
         run: node --test tools/lifeos-monitor.test.mjs

@@ -1,6 +1,7 @@
 import { handleAvenkin } from './avenkin.js'
+import { handleTag } from './tag-hook.js'
 import { applyHealthIngest } from './health-ingest-core.js'
-import { applyInboundHook, resolveInboundHookType, type InboundHook } from './hook-core.js'
+import { applyInboundHook, readHookMetrics, resolveInboundHookType, type InboundHook } from './hook-core.js'
 import { buildHealthStatus } from './health-status.js'
 import {
   createSyncRoom,
@@ -45,6 +46,7 @@ export async function handleSyncRequest(request: Request): Promise<Response> {
     if (pathname === '/api/agents' || pathname.startsWith('/api/agents/')) return await handleAgentAccess(request)
 
     if (pathname === '/api/integrations/avenkin/mcp') return await handleAvenkin(request)
+    if (pathname.startsWith('/api/tags/')) return await handleTag(request, pathname.slice('/api/tags/'.length))
 
     if (pathname === '/api/jo' || pathname.startsWith('/api/jo/')) return await handleJoChatRequest(request)
 
@@ -152,7 +154,17 @@ export async function handleSyncRequest(request: Request): Promise<Response> {
     }
 
     if (pathname.endsWith('/api/hooks') && request.method === 'POST') {
-      const body = await readSyncJson<Partial<InboundHook>>(request)
+      const input = await readSyncJson<Partial<InboundHook> | null>(request)
+      const body: Partial<InboundHook> = input && typeof input === 'object' ? input : {}
+      const { values, saved, rejected } = readHookMetrics(body as Record<string, unknown>)
+      const unread = rejected.length ? `Nicht gelesen: ${rejected.join(', ')}.` : ''
+      if (unread && !saved.length && !body.text && !body.title && !body.energy && !body.habit) {
+        // Checked after access, so a wrong token is still reported as such.
+        const room = await getRoom(String(body.roomId ?? ''))
+        if (room?.deviceTokens.includes(bearerToken(request) || String(body.deviceToken ?? ''))) {
+          return syncJson({ ok: false, error: `Kein Wert gespeichert. ${unread} Gibt es heute schon eine Messung, und ist im Kurzbefehl „Wert“ gewählt?` }, 400)
+        }
+      }
       const result = await applyInboundHook({
         roomId: String(body.roomId ?? ''),
         deviceToken: bearerToken(request) || String(body.deviceToken ?? ''),
@@ -160,15 +172,12 @@ export async function handleSyncRequest(request: Request): Promise<Response> {
         date: typeof body.date === 'string' ? body.date : undefined,
         text: typeof body.text === 'string' ? body.text : undefined,
         title: typeof body.title === 'string' ? body.title : undefined,
-        proteinGrams: body.proteinGrams,
-        calories: body.calories,
-        waterLiters: body.waterLiters,
-        steps: body.steps,
-        weightKg: body.weightKg,
+        ...values,
         energy: body.energy,
         habit: typeof body.habit === 'string' ? body.habit : undefined,
       })
-      return syncJson({ ok: true, ...result })
+      const message = [saved.length ? `Gespeichert: ${saved.join(', ')}.` : '', unread].filter(Boolean).join(' ')
+      return syncJson({ ok: true, ...(message ? { message } : {}), ...result })
     }
 
     if (pathname.endsWith('/api/sync/create') && request.method === 'POST') {

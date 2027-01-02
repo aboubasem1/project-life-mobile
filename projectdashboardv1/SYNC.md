@@ -56,7 +56,9 @@ curl -X POST https://DEINE-DOMAIN/api/hooks \
 Typen: `log` (Felder), `quick` (Freitext wie `180g protein`), `task` (`title`), `note` (Journal + Kurznotiz). Optional `date` als `YYYY-MM-DD`, sonst heute (Europe/Berlin).
 
 Metrikfelder: `proteinGrams`, `calories`, `fatGrams`, `carbsGrams`,
-`fiberGrams`, `waterLiters`, `steps`, `weightKg`, `energy` und `habit`.
+`fiberGrams`, `waterLiters`, `steps`, `weightKg`, `bodyFatPercent`, `sleepHours`,
+`energy` und `habit`. Die Antwort nennt in `message`, was gespeichert wurde. Kommt kein
+lesbarer Wert an, antwortet der Endpunkt mit 400 und speichert nichts.
 Quick-Text erkennt außerdem Angaben wie `70g Fett`, `250g KH` und
 `30g Ballaststoffe`.
 
@@ -90,7 +92,7 @@ curl -X POST https://DEINE-DOMAIN/api/health/ingest \
   -d '{"metric":"weight","value":56.8,"unit":"kg","date":"2026-09-13T07:42:00+02:00","source":"Fitdays"}'
 ```
 
-Der Endpunkt akzeptiert außerdem das native Health-Auto-Export-JSON (`data.metrics`) und gruppiert Gewicht, Körperfett, Lean Mass, Muskelmasse, Knochenmasse, Körperwasser und BMI zu einem `BodyMeasurement`. Derselbe Eingang schreibt Schritte auf den Tageseintrag. Deduplizierung läuft über Sample-IDs. Das Heute-Widget zeigt den neuesten gültigen Messpunkt des Tages.
+Der Endpunkt akzeptiert außerdem das native Health-Auto-Export-JSON (`data.metrics`) und gruppiert Gewicht, Körperfett, Lean Mass, Muskelmasse, Knochenmasse, Körperwasser und BMI zu einem `BodyMeasurement`. Derselbe Eingang summiert die Schritte eines Tages und schreibt sie auf den Tageseintrag. Mehrere Exporte am selben Tag werden nicht addiert, der höchste Tageswert gilt. Darum für Schritte immer den ganzen Tag exportieren, nicht nur neue Werte. Deduplizierung läuft über Sample-IDs. Das Heute-Widget zeigt den neuesten gültigen Messpunkt des Tages.
 
 ## Tagesereignisse
 
