@@ -8,7 +8,8 @@ paperclip=lifeos-paperclip-pilot-paperclip-1
 pilot="$HOME/.local/share/lifeos-paperclip-pilot"
 
 lifeos() { docker ps -aq --filter label=com.docker.compose.project=lifeos --filter "label=com.docker.compose.service=$1"; }
-lifeos_sql_file() { docker exec -i "$(lifeos db)" sh -c 'psql -XAtq -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$here/$1"; }
+# Terse, because the details of an error can contain ids.
+lifeos_psql() { docker exec -i "$(lifeos db)" sh -c 'psql -XAtq -v ON_ERROR_STOP=1 -v VERBOSITY=terse -U "$POSTGRES_USER" -d "$POSTGRES_DB"'; }
 code() { curl -s -o /dev/null -m 5 -w '%{http_code}' "$1" || true; }
 paperclip_code() { code http://127.0.0.1:3100/api/health; }
 api_ok() { docker exec "$(lifeos api)" node -e "fetch('http://127.0.0.1:3000/api/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null; }
@@ -47,16 +48,38 @@ status() {
   docker exec "$(lifeos api)" node -e "const t=process.env.GITHUB_ADMIN_TOKEN,r='VOICE_ROOM='+(process.env.AVENKIN_AGENT_ROOM_ID?'set':'missing')+' CODING=';if(!t)console.log(r+'token_missing');else fetch('https://api.github.com/repos/aboubasem1/project-life-mobile/actions/workflows/ai-change.yml/runs?per_page=1',{headers:{Authorization:'Bearer '+t,'User-Agent':'lifeos'},signal:AbortSignal.timeout(8000)}).then(async x=>{const p=await fetch('https://api.github.com/repos/aboubasem1/project-life-mobile/actions/workflows/ai-change.yml/dispatches',{method:'POST',headers:{Authorization:'Bearer '+t,'User-Agent':'lifeos'},body:JSON.stringify({ref:'no-such-branch-probe'}),signal:AbortSignal.timeout(8000)});console.log(r+'http_'+x.status,'CAN_START='+(p.status===422?'yes':'no_http_'+p.status),'TOKEN_UNTIL='+(x.headers.get('github-authentication-token-expiration')||'unknown').slice(0,10))}).catch(()=>console.log(r+'unreachable'))" || echo "CODING=unreadable"
   # Sizes and counts only. SYNC_FILL: largest room against MAX_SNAPSHOT_CHARS in server/sync-store.ts, a few percent high
   # because Postgres prints JSON with spaces.
-  lifeos_sql_file data-size.sql || echo "DATA_SIZE=unreadable"
+  lifeos_psql < "$here/data-size.sql" || echo "DATA_SIZE=unreadable"
   awk -v n="$(nproc)" '{print "CPU_LOAD="$3" CORES="n}' /proc/loadavg
   awk '/MemTotal:/{print "MEMORY_TOTAL_MB="int($2/1024)}' /proc/meminfo
   awk '/MemAvailable:/{print "MEMORY_FREE_MB="int($2/1024)}' /proc/meminfo
   df -Pm / | awk 'END{print "DISK_FREE_MB="$4}'
 }
 
+# Removes the unused sync rooms and unfinished uploads the owner approved. Backup first, everything or nothing.
+cleanup_remove() {
+  local keys key found
+  docker exec "$(lifeos backup)" /usr/local/bin/backup-database.sh >/dev/null 2>&1 || { echo "BACKUP=failed NOTHING_REMOVED=yes"; exit 1; }
+  docker exec "$(lifeos backup)" /usr/local/bin/backup-database.sh --check >/dev/null 2>&1 || { echo "BACKUP=not_in_r2 NOTHING_REMOVED=yes"; exit 1; }
+  echo "BACKUP=stored_here_and_in_r2"
+  # An unfinished upload with a file in the storage could be something the owner misses. Then stop.
+  keys=$({ echo 'BEGIN;'; cat "$here/cleanup-candidates.sql"; echo 'SELECT storage_key FROM open_upload WHERE NOT linked; ROLLBACK;'; } | lifeos_psql)
+  while IFS= read -r key; do
+    [[ -n $key ]] || continue
+    found=$(docker exec -e KEY="$key" "$(lifeos backup)" sh -c 'aws --endpoint-url "${R2_ENDPOINT:-https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com}" s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix "$KEY" --query "length(Contents || \`[]\`)" --output text' 2>/dev/null </dev/null) || found=unreadable
+    [[ $found == 0 ]] || { echo "UPLOAD_FILE=$([[ $found == unreadable ]] && echo unreadable || echo found) NOTHING_REMOVED=yes"; exit 1; }
+  done <<< "$keys"
+  echo "UPLOAD_FILES_IN_STORAGE=0"
+  { echo "BEGIN; SET LOCAL lock_timeout = '10s'; LOCK TABLE lifeos_sync_rooms, lifeos_objects IN EXCLUSIVE MODE;"
+    cat "$here/cleanup-candidates.sql" "$here/cleanup-remove.sql"; } | lifeos_psql || { echo "NOTHING_REMOVED=yes"; exit 1; }
+  # With the old store still connected, a device could bring its room back from there.
+  docker exec "$(lifeos api)" node -e "const e=process.env;console.log('OLD_STORE='+(e.UPSTASH_REDIS_REST_URL&&e.UPSTASH_REDIS_REST_TOKEN&&!/^(0|false|off|no)$/i.test(e.SYNC_UPSTASH_BRIDGE||'true')?'connected':'not_connected'))" || echo "OLD_STORE=unreadable"
+  api_ok && echo "LIFEOS=healthy" || { echo "LIFEOS=not_healthy"; exit 1; }
+}
+
 case ${1:-} in
 status) status ;;
-cleanup-preview) lifeos_sql_file cleanup-preview.sql ;;
+cleanup-preview) { echo 'BEGIN;'; cat "$here/cleanup-candidates.sql" "$here/cleanup-preview.sql"; } | lifeos_psql ;;
+cleanup-remove) cleanup_remove ;;
 agents-check) bash "$here/agents-check.sh" ;;
 bots-check) python3 "$here/bots-check.py" ;;
 yo-claude|yo-codex) python3 "$here/yo-switch.py" "${1#yo-}" ;;
