@@ -31,11 +31,11 @@ const preloads: Array<() => Promise<unknown>> = []
  * Like React.lazy, but a view that is already loaded appears at once. React.lazy always shows the
  * loading text first and then keeps it for about 0.3 seconds.
  */
-export function lazyView<P extends object>(load: () => Promise<{ default: ComponentType<P> }>) {
+export function lazyView<M, P extends object>(load: () => Promise<M>, pick: (module: M) => ComponentType<P>) {
   let loaded: ComponentType<P> | undefined
   const fetchView = () => load().then(module => {
-    loaded = module.default
-    return module
+    loaded = pick(module)
+    return { default: loaded }
   })
   // React.lazy itself works with unchecked props. LazyView below checks them.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

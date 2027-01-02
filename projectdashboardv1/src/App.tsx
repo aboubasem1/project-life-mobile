@@ -343,17 +343,17 @@ import './views/workspace.css'
 
 // Loaded when first opened, so the start screen does not wait for them.
 const VIEW_LOADING = <p className="field-hint" role="status">Wird geladen …</p>
-const MarketRadar = lazyView(() => import('./views/MarketRadar').then(module => ({ default: module.MarketRadar })))
-const StudiosView = lazyView(() => import('./views/lifeos/StudiosView').then(module => ({ default: module.StudiosView })))
-const GenerationalRunView = lazyView(() => import('./views/lifeos/GenerationalRunView').then(module => ({ default: module.GenerationalRunView })))
-const ProjectDetailView = lazyView(() => import('./views/lifeos/ProjectDetailView').then(module => ({ default: module.ProjectDetailView })))
-const GoalDetailView = lazyView(() => import('./views/lifeos/GoalDetailView').then(module => ({ default: module.GoalDetailView })))
-const KnowledgeView = lazyView(() => import('./views/lifeos/KnowledgeView').then(module => ({ default: module.KnowledgeView })))
-const DecisionView = lazyView(() => import('./views/lifeos/DecisionView').then(module => ({ default: module.DecisionView })))
-const ReviewView = lazyView(() => import('./views/lifeos/ReviewView').then(module => ({ default: module.ReviewView })))
-const SignalsView = lazyView(() => import('./views/lifeos/SignalsView').then(module => ({ default: module.SignalsView })))
-const InsightsView = lazyView(() => import('./views/lifeos/InsightsView').then(module => ({ default: module.InsightsView })))
-const IntegrationsView = lazyView(() => import('./views/lifeos/IntegrationsView').then(module => ({ default: module.IntegrationsView })))
+const MarketRadar = lazyView(() => import('./views/MarketRadar'), module => module.MarketRadar)
+const StudiosView = lazyView(() => import('./views/lifeos/StudiosView'), module => module.StudiosView)
+const GenerationalRunView = lazyView(() => import('./views/lifeos/GenerationalRunView'), module => module.GenerationalRunView)
+const ProjectDetailView = lazyView(() => import('./views/lifeos/ProjectDetailView'), module => module.ProjectDetailView)
+const GoalDetailView = lazyView(() => import('./views/lifeos/GoalDetailView'), module => module.GoalDetailView)
+const KnowledgeView = lazyView(() => import('./views/lifeos/KnowledgeView'), module => module.KnowledgeView)
+const DecisionView = lazyView(() => import('./views/lifeos/DecisionView'), module => module.DecisionView)
+const ReviewView = lazyView(() => import('./views/lifeos/ReviewView'), module => module.ReviewView)
+const SignalsView = lazyView(() => import('./views/lifeos/SignalsView'), module => module.SignalsView)
+const InsightsView = lazyView(() => import('./views/lifeos/InsightsView'), module => module.InsightsView)
+const IntegrationsView = lazyView(() => import('./views/lifeos/IntegrationsView'), module => module.IntegrationsView)
 
 type View = AppView
 type ThemePreference = 'light' | 'dark' | 'system'
