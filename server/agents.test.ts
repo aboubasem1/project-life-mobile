@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const url = process.env.JO_TEST_DATABASE_URL
 if (url) process.env.DATABASE_URL = url
@@ -69,18 +69,18 @@ describe.skipIf(!url)('agents with database', () => {
   const verifier = 'v'.repeat(50)
   const challenge = createHash('sha256').update(verifier).digest('base64url')
 
-  async function start() {
-    const client = (await send('/api/oauth/register', { method: 'POST', body: JSON.stringify({ client_name: '<b>Claude</b>', redirect_uris: [redirect] }) })).body.client_id as string
-    const query = new URLSearchParams({ response_type: 'code', client_id: client, redirect_uri: redirect, code_challenge: challenge, code_challenge_method: 'S256', state: 'st', resource: `${origin}/api/mcp` })
+  async function start(callback = redirect) {
+    const client = (await send('/api/oauth/register', { method: 'POST', body: JSON.stringify({ client_name: '<b>Claude</b>', redirect_uris: [callback] }) })).body.client_id as string
+    const query = new URLSearchParams({ response_type: 'code', client_id: client, redirect_uri: callback, code_challenge: challenge, code_challenge_method: 'S256', state: 'st', resource: `${origin}/api/mcp` })
     const shown = await send(`/api/oauth/authorize?${query}`)
     return { client, shown, code: /class="code">([A-Z0-9-]+)</.exec(shown.text)![1], secret: /k="([^"]+)"/.exec(shown.text)![1] }
   }
   const poll = (secret: string) => send('/api/oauth/status', { method: 'POST', body: JSON.stringify({ secret }) })
-  async function signIn() {
-    const begun = await start()
+  async function signIn(callback = redirect) {
+    const begun = await start(callback)
     expect((await owner('/approve', { code: begun.code, ...rights })).status).toBe(200)
     const code = new URL((await poll(begun.secret)).body.redirect).searchParams.get('code')!
-    return { ...begun, grant: { grant_type: 'authorization_code', client_id: begun.client, code, redirect_uri: redirect, code_verifier: verifier } }
+    return { ...begun, grant: { grant_type: 'authorization_code', client_id: begun.client, code, redirect_uri: callback, code_verifier: verifier } }
   }
 
   beforeEach(async () => {
@@ -89,6 +89,50 @@ describe.skipIf(!url)('agents with database', () => {
       [roomId, [`${roomId}-token`], JSON.stringify({ revision: 1, updatedAt: '', entries: [], lifeOs: { knowledge } })])
   })
   afterAll(() => closeDatabase())
+
+  it('gates shared delegation independently for Claude and ChatGPT', async () => {
+    vi.stubEnv('AVENKIN_AGENT_ROOM_ID', roomId)
+    vi.stubEnv('GITHUB_ADMIN_TOKEN', 'test')
+    const sent: string[] = []
+    vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return Response.json({ workflow_runs: [] })
+      sent.push(String(init.body))
+      return new Response(null, { status: 204 })
+    })
+    try {
+      const submit = 'lifeos_agent_submit'
+      const args = { target: 'opencode', brief: 'Check the navigation label', confirmed: true }
+      const login = async (callback: string) => {
+        const { grant } = await signIn(callback)
+        const token = (await form(grant)).body.access_token
+        const agents = (await owner('')).body.agents
+        const id = agents[agents.length - 1].id
+        return { token, enable: (enabled: boolean) => owner('/delegate', { id, enabled }) }
+      }
+      const a = await login(redirect)
+      const b = await login('https://chatgpt.com/connector_platform_oauth_redirect')
+      expect((await tool(a.token, submit, args)).error.code).toBe(-32602)
+      expect((await a.enable(true)).status).toBe(200)
+      expect((await rpc(a.token, 'tools/list')).text).toContain(submit)
+      expect((await tool(b.token, submit, args)).error.code).toBe(-32602)
+      expect((await tool(a.token, submit, { ...args, confirmed: false })).result.isError).toBe(true)
+      expect((await tool(a.token, submit, { ...args, roomId })).error.code).toBe(-32602)
+      expect(sent).toHaveLength(0)
+      const job = JSON.parse((await tool(a.token, submit, args)).result.content[0].text)
+      expect(job.dispatch_state).toBe('submitted')
+      expect((await b.enable(true)).status).toBe(200)
+      expect(JSON.parse((await tool(b.token, submit, args)).result.content[0].text).job_id).toBe(job.job_id)
+      expect(sent).toHaveLength(1)
+      expect((await tool(b.token, 'lifeos_agent_status', { job_id: job.job_id })).result.content[0].text).toContain(job.job_id)
+      await a.enable(false)
+      expect((await tool(a.token, 'lifeos_agent_list', {})).error.code).toBe(-32602)
+      const key = await owner('/key', { name: 'Local', ...rights })
+      expect((await owner('/delegate', { id: key.body.agents.at(-1).id, enabled: true })).status).toBe(404)
+    } finally {
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+    }
+  })
 
   it('points an unknown caller to the sign-in', async () => {
     const refused = await send('/api/mcp', { method: 'POST', body: '{}' })

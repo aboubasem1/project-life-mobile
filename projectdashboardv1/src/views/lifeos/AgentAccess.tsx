@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
-  approveAgent, createAgentKey, denyAgent, findAgentRequest, importMemories, loadAgents, removeAgent, splitMemories, updateAgent,
+  approveAgent, createAgentKey, denyAgent, findAgentRequest, importMemories, loadAgents, removeAgent, splitMemories, updateAgent, setAgentDelegation,
   type Agent, type AgentRights, type AgentState,
 } from '../../lib/agents'
 import { loadSyncCredentials } from '../../lib/deviceSync'
+import { SwitchRow } from '../../components/IosControls'
 import { LIFE_AREAS } from '../../lib/lifeos'
 
 const START_RIGHTS: AgentRights = { canPropose: true, allowPrivate: false, areas: null }
@@ -129,6 +130,7 @@ export function AgentAccess() {
 
           {state?.agents.map(agent => (
             <AgentRow key={agent.id} agent={agent} busy={busy} confirming={confirmRemove === agent.id}
+              onDelegate={enabled => void run(() => setAgentDelegation(agent.id, enabled))}
               onRights={next => void run(() => updateAgent(agent.id, next))}
               onAskRemove={ask => setConfirmRemove(ask ? agent.id : '')}
               onRemove={() => void run(() => removeAgent(agent.id), () => { setConfirmRemove(''); setMessage(`${agent.name} ist getrennt.`) })} />
@@ -177,8 +179,9 @@ export function AgentAccess() {
   )
 }
 
-function AgentRow({ agent, busy, confirming, onRights, onAskRemove, onRemove }: {
+function AgentRow({ agent, busy, confirming, onDelegate, onRights, onAskRemove, onRemove }: {
   agent: Agent; busy: boolean; confirming: boolean
+  onDelegate: (enabled: boolean) => void
   onRights: (next: AgentRights) => void; onAskRemove: (ask: boolean) => void; onRemove: () => void
 }) {
   return (
@@ -187,6 +190,10 @@ function AgentRow({ agent, busy, confirming, onRights, onAskRemove, onRemove }: 
         ? `zuletzt ${new Date(agent.lastUsedAt).toLocaleString('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
         : 'noch nicht genutzt'}</summary>
       <Rights value={agent} onChange={onRights} disabled={busy} />
+      {typeof agent.canDelegate === 'boolean' && <div className="ios-group">
+        <SwitchRow label="Aufträge delegieren" checked={agent.canDelegate} disabled={busy} onChange={onDelegate}
+          hint="Darf Aufträge starten und den gemeinsamen Verlauf lesen. OpenCode veröffentlicht Auftrag und Ergebnis auf GitHub. Agenten können Kontingent verbrauchen." />
+      </div>}
       <div className="lifeos-actions">
         {confirming ? (
           <>
