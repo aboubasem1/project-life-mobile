@@ -128,3 +128,49 @@
 .home-step .home-step__project { display:inline-flex; align-items:center; gap:3px; min-height:32px; padding:0; border:0; background:none; color:var(--text-soft); font-size:.76rem; text-align:left; cursor:pointer; }
 .home-step summary { min-height:32px; cursor:pointer; font-size:.9rem; }
 .home-step details p { margin:4px 0 2px; color:var(--text-soft); font-size:.84rem; line-height:1.45; white-space:pre-wrap; }
+
+/* Inline search results below the home composer. */
+.focus-home .compose-hits {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  width: 100%;
+  max-width: 738px;
+  margin: 8px auto 0;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface-solid);
+  box-shadow: 0 10px 26px #00000014;
+}
+.focus-home .compose-hits > button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  font-size: .92rem;
+}
+.focus-home .compose-hits > button:hover,
+.focus-home .compose-hits > button[aria-selected="true"] {
+  background: var(--accent-soft);
+}
+.focus-home .compose-hits__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.focus-home .compose-hits__kind {
+  flex: none;
+  color: var(--text-soft);
+  font-size: .78rem;
+}

@@ -13,6 +13,7 @@ import { Field, LifeOsDisclosure, LifeOsEmpty, LifeOsPage } from './lifeosUi'
 import { AgentAccess } from './AgentAccess'
 import { ChatGptAccess } from './ChatGptAccess'
 import { InfrastructureCenter } from './InfrastructureCenter'
+import { AutomationOverview } from './AutomationOverview'
 
 const EVENT_OPTIONS: DomainEventType[] = [
   'task.completed',
@@ -67,6 +68,7 @@ export function IntegrationsView({
         <InfrastructureCenter />
       </div>
       <div className="workspace-panel" hidden={section !== 'connectors'}>
+      {section === 'connectors' && <AutomationOverview instances={instances} logs={logs} />}
       <section className="card">
         <h3>Verbindungen</h3>
         {CONNECTOR_CATALOG.map(definition => {
