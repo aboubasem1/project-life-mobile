@@ -46,7 +46,7 @@ jobs:
         run: python3 infrastructure/scripts/test_infra_snapshot.py
       - name: Test the Orca bot check
         working-directory: .
-        run: python3 infrastructure/scripts/test_bots_check.py && python3 infrastructure/scripts/test_yo_switch.py && python3 infrastructure/scripts/test_yo_auto.py
+        run: python3 infrastructure/scripts/test_bots_check.py && python3 infrastructure/scripts/test_yo_switch.py && python3 infrastructure/scripts/test_yo_auto.py && python3 infrastructure/scripts/test_connect_swarm.py
       - name: Test the analysis agent
         working-directory: .
         run: python3 infrastructure/paperclip/test_analysis.py

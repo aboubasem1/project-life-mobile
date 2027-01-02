@@ -391,6 +391,19 @@ export async function ensureDatabaseSchema(): Promise<void> {
       UNIQUE (room_id, content_hash)
     );
     ALTER TABLE lifeos_memory_proposals ADD COLUMN IF NOT EXISTS steps jsonb;
+
+    ALTER TABLE lifeos_agents ADD COLUMN IF NOT EXISTS can_share boolean NOT NULL DEFAULT false;
+    CREATE TABLE IF NOT EXISTS lifeos_swarm_notes (
+      id uuid PRIMARY KEY,
+      room_id text NOT NULL REFERENCES lifeos_sync_rooms(room_id) ON DELETE CASCADE,
+      agent_id uuid REFERENCES lifeos_agents(id) ON DELETE SET NULL,
+      agent_name text NOT NULL,
+      project text NOT NULL,
+      kind text NOT NULL CHECK (kind IN ('started', 'done', 'learned', 'blocked')),
+      note text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS lifeos_swarm_notes_room_created_idx ON lifeos_swarm_notes (room_id, created_at DESC);
   `).then(() => undefined).catch(error => {
     schemaPromise = null
     throw error

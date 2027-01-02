@@ -144,6 +144,61 @@ describe.skipIf(!url)('agents with database', () => {
     }
   })
 
+  it('shares work notes only between agents the owner allowed', async () => {
+    const connect = async (name: string, share: boolean, extra = {}) => {
+      const { key, agents } = (await owner('/key', { name, ...rights, ...extra })).body
+      const { id } = agents.find((item: { name: string }) => item.name === name)
+      if (share) expect((await owner('/share', { id, enabled: true })).status).toBe(200)
+      return { key: key as string, id: id as string }
+    }
+    const names = async (key: string) => (await rpc(key, 'tools/list')).body.result.tools.map((item: { name: string }) => item.name).filter((name: string) => name.startsWith('swarm'))
+    const read = async (key: string, args = {}) => JSON.parse((await tool(key, 'swarm_read', args)).result.content[0].text)
+    const claude = await connect('Claude', true)
+    const codex = await connect('Codex', true)
+    const outside = await connect('Hermes', false)
+    const reader = await connect('Privat', true, { allowPrivate: true })
+    expect(await names(claude.key)).toEqual(['swarm_read', 'swarm_note'])
+    expect(await names(outside.key)).toEqual([])
+    expect(await names(reader.key)).toEqual(['swarm_read'])
+    expect((await rpc(claude.key, 'initialize')).text).toContain('swarm_read before')
+    expect((await rpc(outside.key, 'initialize')).text).not.toContain('swarm_read')
+
+    const note = { project: 'LifeOS', kind: 'started', text: 'Baue die\u202E Suche um' }
+    expect((await tool(claude.key, 'swarm_note', note)).result.content[0].text).toContain('Shared')
+    expect((await tool(claude.key, 'swarm_note', note)).result.content[0].text).toContain('already')
+    expect(await read(codex.key, { project: 'lifeos' })).toMatchObject([{ agent: 'Claude', project: 'LifeOS', kind: 'started', text: 'Baue die Suche um' }])
+    expect(await read(reader.key)).toHaveLength(1)
+    expect(await read(codex.key, { project: 'CoolPod' })).toEqual([])
+    expect(await read(codex.key, { project: '%' })).toEqual([])
+    for (const key of [outside.key, reader.key]) expect((await tool(key, 'swarm_note', note)).error.code).toBe(-32602)
+    expect((await tool(outside.key, 'swarm_read', {})).error.code).toBe(-32602)
+    for (const bad of [{ ...note, kind: 'x' }, { ...note, project: ' ' }, { ...note, text: 'a'.repeat(1001) }, { ...note, text: `Key ${codex.key}` }]) {
+      expect((await tool(codex.key, 'swarm_note', bad)).result.isError).toBe(true)
+    }
+    // Notes are no knowledge.
+    expect((await tool(codex.key, 'memory_search', { query: 'Suche' })).result.content[0].text).toBe('[]')
+
+    await owner('/update', { id: claude.id, ...rights, allowPrivate: true })
+    expect(await names(claude.key)).toEqual(['swarm_read'])
+    await owner('/share', { id: codex.id, enabled: false })
+    expect(await names(codex.key)).toEqual([])
+
+    await owner('/remove', { id: claude.id })
+    const { notes } = (await owner('')).body
+    expect(notes).toMatchObject([{ agent: 'Claude', kind: 'started' }])
+    const home = roomId
+    const token = `${home}-token`
+    roomId = randomUUID()
+    await databaseQuery(`INSERT INTO lifeos_sync_rooms (room_id, device_tokens, created_at, updated_at) VALUES ($1, $2, now(), now())`, [roomId, [token]])
+    expect((await owner('/note-remove', { id: notes[0].id }, token)).body.notes).toEqual([])
+    roomId = home
+    expect((await owner('')).body.notes).toHaveLength(1)
+    await databaseQuery(`UPDATE lifeos_swarm_notes SET created_at = now() - interval '91 days' WHERE room_id = $1`, [roomId])
+    expect(await read(reader.key)).toEqual([])
+    await databaseQuery(`UPDATE lifeos_swarm_notes SET created_at = now() WHERE room_id = $1`, [roomId])
+    expect((await owner('/note-remove', { id: notes[0].id })).body.notes).toEqual([])
+  })
+
   it('points an unknown caller to the sign-in', async () => {
     const refused = await send('/api/mcp', { method: 'POST', body: '{}' })
     expect(refused.status).toBe(401)

@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { databaseConfigured, databaseQuery, databaseTransaction, type SqlQuery } from './database.js'
 import { agentAccessConfigured } from './avenkin-agent.js'
+import { swarmNotes } from './agent-swarm.js'
 import { SyncHttpError } from './http-error.js'
 import { authorizeDevice } from './jo-chat.js'
 import { readSyncJson, syncJson } from './sync-core.js'
@@ -14,6 +15,8 @@ export type Agent = {
   name: string
   canPropose: boolean
   canDelegate?: boolean
+  /** May use the shared work log, see agent-swarm.ts. */
+  canShare: boolean
   allowPrivate: boolean
   /** null means every life area. */
   areas: string[] | null
@@ -21,7 +24,7 @@ export type Agent = {
   lastUsedAt: string | null
 }
 export type AgentRow = {
-  client_id: string | null; can_delegate: boolean
+  client_id: string | null; can_delegate: boolean; can_share: boolean
   id: string; room_id: string; name: string; can_propose: boolean; allow_private: boolean; areas: string[] | null
   created_at: Date | string; last_used_at: Date | string | null
 }
@@ -71,7 +74,7 @@ export function readCode(value: unknown): string {
 function agentOf(row: AgentRow): Agent {
   return {
     ...(row.client_id && (agentAccessConfigured(row.room_id) || row.can_delegate) ? { canDelegate: row.can_delegate } : {}),
-    id: row.id, name: row.name, canPropose: row.can_propose, allowPrivate: row.allow_private, areas: row.areas,
+    id: row.id, name: row.name, canPropose: row.can_propose, canShare: row.can_share, allowPrivate: row.allow_private, areas: row.areas,
     createdAt: new Date(row.created_at).toISOString(), lastUsedAt: row.last_used_at ? new Date(row.last_used_at).toISOString() : null,
   }
 }
@@ -115,15 +118,17 @@ export async function addProposal(input: {
 }
 
 async function state(roomId: string, extra: Record<string, unknown> = {}): Promise<Response> {
-  const [agents, proposals] = await Promise.all([
+  const [agents, proposals, notes] = await Promise.all([
     databaseQuery<AgentRow>('SELECT * FROM lifeos_agents WHERE room_id = $1 ORDER BY created_at, id', [roomId]),
     databaseQuery<{ id: string; agent_name: string; title: string; content: string; source: string; created_at: Date | string; steps: ProposalStep[] | null }>(`
       SELECT * FROM lifeos_memory_proposals WHERE room_id = $1 AND status = 'open' ORDER BY created_at DESC, id LIMIT 300
     `, [roomId]),
+    swarmNotes(roomId),
   ])
   return syncJson({
     ok: true,
     agents: agents.rows.map(agentOf),
+    notes,
     proposals: proposals.rows.map((row): Proposal => ({
       id: row.id, agent: row.agent_name, title: row.title, content: row.content, source: row.source, createdAt: new Date(row.created_at).toISOString(),
       ...(row.steps ? { steps: row.steps } : {}),
@@ -187,6 +192,15 @@ export async function handleAgentAccess(request: Request): Promise<Response> {
       if (!updated.rowCount) throw new SyncHttpError(404, 'Keine passende OAuth-Verbindung.')
       return state(roomId)
     }
+    case '/share': {
+      if (!id || typeof body.enabled !== 'boolean') throw new SyncHttpError(422, 'Ungültige Freigabe.')
+      const updated = await databaseQuery('UPDATE lifeos_agents SET can_share = $3 WHERE id = $1 AND room_id = $2', [id, roomId, body.enabled])
+      if (!updated.rowCount) throw new SyncHttpError(404, 'Dieser Agent ist nicht mehr verbunden.')
+      return state(roomId)
+    }
+    case '/note-remove':
+      await databaseQuery('DELETE FROM lifeos_swarm_notes WHERE id = $1 AND room_id = $2', [id || null, roomId])
+      return state(roomId)
     case '/update': {
       const rights = readRights(body)
       const updated = await databaseQuery(`

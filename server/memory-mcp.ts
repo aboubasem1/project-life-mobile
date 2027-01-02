@@ -1,6 +1,7 @@
 import { databaseConfigured, databaseQuery } from './database.js'
 import { addProposal, MAX_CONTENT, MAX_NOTE, MAX_SOURCE, MAX_STEPS, MAX_TITLE, plainText, readSteps, secretHash, type AgentRow } from './agent-access.js'
 import { resourceMetaUrl } from './agent-oauth.js'
+import { callSwarmTool, swarmToolsFor, SWARM_HINT } from './agent-swarm.js'
 import { agentToolsFor, callAgentTool, planAgentTask } from './avenkin-agent.js'
 import { mcpVersions } from './avenkin.js'
 import { isPrivateDoc } from './jo-policy.js'
@@ -127,13 +128,14 @@ export async function handleMemoryMcp(request: Request): Promise<Response> {
       }, required: ['kind', 'visibility'], additionalProperties: false },
       annotations: { readOnlyHint: true, openWorldHint: false },
     }
-    const available = [...(agent.can_propose ? tools : tools.slice(0, 2)), ...jobs, ...(jobs.length ? [planTool] : [])]
+    const swarm = swarmToolsFor(agent)
+    const available = [...(agent.can_propose ? tools : tools.slice(0, 2)), ...swarm, ...jobs, ...(jobs.length ? [planTool] : [])]
     switch (rpc.method) {
       case 'initialize':
         return ok({
           protocolVersion: mcpVersions.find(version => version === params.protocolVersion) ?? mcpVersions[0],
-          capabilities: { tools: {} }, serverInfo: { name: 'lifeos-memory', title: 'LifeOS', version: '1.2.0' },
-          instructions: `LifeOS is the owner's personal knowledge base. Search it before asking for context the owner may have saved. ${UNTRUSTED}`,
+          capabilities: { tools: {} }, serverInfo: { name: 'lifeos-memory', title: 'LifeOS', version: '1.3.0' },
+          instructions: `LifeOS is the owner's personal knowledge base. Search it before asking for context the owner may have saved. ${swarm.length ? `${SWARM_HINT} ` : ''}${UNTRUSTED}`,
         })
       case 'ping': return ok({})
       case 'tools/list': return ok({ tools: available })
@@ -157,6 +159,11 @@ export async function handleMemoryMcp(request: Request): Promise<Response> {
       } catch {
         return reply('Agentenstatus unklar. Vor einem erneuten Auftrag zuerst den Status prüfen.', true)
       }
+    }
+
+    if (swarm.some(item => item.name === tool.name)) {
+      const { value, isError } = await callSwarmTool(agent, tool.name, args)
+      return reply(value, isError)
     }
 
     if (tool.name === 'memory_propose') {

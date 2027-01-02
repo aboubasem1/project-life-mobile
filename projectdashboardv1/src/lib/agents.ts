@@ -2,10 +2,12 @@ import { loadSyncCredentials } from './deviceSync'
 import { patchLifeOsState, type KnowledgeItem, type LifeAreaKey } from './lifeos'
 
 export type AgentRights = { canPropose: boolean; allowPrivate: boolean; areas: LifeAreaKey[] | null }
-export type Agent = AgentRights & { canDelegate?: boolean; id: string; name: string; createdAt: string; lastUsedAt: string | null }
+export type Agent = AgentRights & { canDelegate?: boolean; canShare?: boolean; id: string; name: string; createdAt: string; lastUsedAt: string | null }
 export type ProposalStep = { title: string; note?: string; minutes?: number }
 export type Proposal = { id: string; agent: string; title: string; content: string; source: string; createdAt: string; steps?: ProposalStep[] }
+export type SwarmNote = { id: string; agent: string; project: string; kind: 'started' | 'done' | 'learned' | 'blocked'; text: string; createdAt: string }
 export type AgentState = {
+  notes?: SwarmNote[]
   agents: Agent[]
   proposals: Proposal[]
   request?: { name: string; host: string }
@@ -43,6 +45,8 @@ export const denyAgent = (code: string) => call('/deny', { code })
 export const createAgentKey = (name: string, rights: AgentRights) => call('/key', { name, ...rights })
 export const updateAgent = (id: string, rights: AgentRights) => call('/update', { id, canPropose: rights.canPropose, allowPrivate: rights.allowPrivate, areas: rights.areas })
 export const setAgentDelegation = (id: string, enabled: boolean) => call('/delegate', { id, enabled })
+export const setAgentSharing = (id: string, enabled: boolean) => call('/share', { id, enabled })
+export const removeSwarmNote = (id: string) => call('/note-remove', { id })
 export const removeAgent = (id: string) => call('/remove', { id })
 export const rejectProposal = (id: string) => call('/decide', { id, decision: 'rejected' })
 /** The steps are already in the project when this is called. Confirming twice adds nothing, see addProposedProject. */
