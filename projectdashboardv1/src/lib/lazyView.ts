@@ -37,7 +37,9 @@ export function lazyView<P extends object>(load: () => Promise<{ default: Compon
     loaded = module.default
     return module
   })
-  const Lazy = lazy(() => fetchView().catch((error: unknown) => {
+  // React.lazy itself works with unchecked props. LazyView below checks them.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const Lazy: ComponentType<any> = lazy<ComponentType<any>>(() => fetchView().catch((error: unknown) => {
     const reloading = navigator.onLine && reloadForNewVersion({
       storage: window.sessionStorage,
       now: Date.now,
@@ -45,7 +47,7 @@ export function lazyView<P extends object>(load: () => Promise<{ default: Compon
     })
     if (!reloading) throw error
     return new Promise<never>(() => {})
-  })) as unknown as ComponentType<P>
+  }))
   preloads.push(fetchView)
   return function LazyView(props: P) {
     // Chosen once per mount. A later switch would throw away what was typed into the view.
