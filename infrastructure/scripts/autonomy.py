@@ -92,12 +92,19 @@ def restricted():
     return root("sysctl", "-n", "kernel.apparmor_restrict_unprivileged_userns").stdout.strip() == "1"
 
 
+def filtered():
+    """Whether the kernel really filters system calls of the running service. systemctl also answers "~" when nothing is set."""
+    pid = service("MainPID")
+    status = root("cat", f"/proc/{pid}/status").stdout if re.fullmatch(r"[1-9]\d*", pid) else ""
+    return "Seccomp:\t2" in status
+
+
 def check():
     print("CLAUDE_RULES=" + name_of(live()))
     print(f"HELPERS=bwrap:{'yes' if has('/usr/bin/bwrap') else 'no'} socat:{'yes' if has('/usr/bin/socat') else 'no'} "
           f"own_copy:{'yes' if has(SANDBOX + '/bwrap') else 'no'}")
     print(f"APPARMOR_RESTRICTS={'yes' if restricted() else 'no'}")
-    print(f"SERVICE=namespaces:{bots_check.plain(service('RestrictNamespaces'))} filter:{'yes' if service('SystemCallFilter') else 'no'}")
+    print(f"SERVICE=namespaces:{bots_check.plain(service('RestrictNamespaces'))} filter:{'yes' if filtered() else 'no'}")
     _, out = bots_check.run("python3", "-c", READ_MODES)
     print("ORCA_MODES=" + modes(out))
     _, out = bots_check.run(bots_check.CLI, "bot", "list", "--json")
