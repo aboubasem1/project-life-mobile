@@ -34,7 +34,7 @@
 - Weight: check-in / Lab / Heute stats — **not** a Morning Gate step yet
 
 ### Self-development (CODE_CHANGE precursor)
-- `project-life-ai-developer/` + `/api/developer/*` + `.github/workflows/ai-change.yml`
+- `/api/developer/*` + `.github/workflows/ai-change.yml`
 - Isolated branch → Codex → build → PR → Vercel preview → merge
 - Secrets: `OPENAI_API_KEY`, `REPO_ADMIN_TOKEN` / `GITHUB_ADMIN_TOKEN`, `DEV_ADMIN_SECRET`
 
@@ -68,7 +68,6 @@ Configuration-level changes apply without deploy. Code changes go through Develo
 - Hard-coded NOW gate-only sets vs. declarative surface config
 - Decision intents lack CHANGE / SUGGEST / EXPERIMENT
 - Energy duplication across gate / day-close without single ownership policy
-- `project-life-ai-developer/` is a partial duplicate package (keep as reference; do not fork further)
 
 ## DUPLICATIONS
 

@@ -1,3 +1,4 @@
+import { MAX_EVENTS, MAX_INSIGHTS, MAX_WEBHOOK_LOGS } from './limits.js'
 import { preserveReelKnowledgeItems } from '../reels/preserveKnowledge'
 import { mergeDeletions, withoutDeleted, type DeletableKind } from './deletions.js'
 import { normalizeGenerationalRun } from '../generationalRun/logic.js'
@@ -43,9 +44,6 @@ const KNOWLEDGE_TYPES: KnowledgeType[] = [
 const DECISION_STATUSES: DecisionStatus[] = ['active', 'review_due', 'reviewed', 'superseded']
 const REVIEW_TYPES: ReviewType[] = ['daily', 'weekly', 'monthly', 'quarterly', 'yearly']
 
-const MAX_EVENTS = 2000
-const MAX_WEBHOOK_LOGS = 200
-const MAX_INSIGHTS = 80
 const MAX_SIGNALS = 4000
 
 export function createId(): string {

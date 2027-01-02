@@ -1,6 +1,6 @@
 /**
- * Unified XP Store — shared between React app and dashboard-bridge.html
- * Both systems read/write from the same localStorage key: lifeos-xp-v1
+ * XP Store, localStorage key: lifeos-xp-v1
+ * Still reads the state of the removed page dashboard-bridge.html, so XP earned there is kept.
  * No Supabase, no fake sync — honest local-first with full export/import.
  */
 

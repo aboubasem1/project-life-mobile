@@ -1,6 +1,6 @@
 import type { IdeaReview } from './lib/ideaReview'
-import { MarketRadar } from './views/MarketRadar'
 import {
+  Suspense,
   useEffect,
   useRef,
   useMemo,
@@ -243,24 +243,15 @@ import {
 import { CaptureSheet } from './views/lifeos/CaptureSheet'
 import { YoLauncher } from './views/lifeos/YoLauncher'
 import { HomePrivacy } from './views/lifeos/HomePrivacy'
+import { lazyView } from './lib/lazyView'
 import { AreaDock } from './views/lifeos/AreaDock'
 import { FocusHome } from './views/lifeos/FocusHome'
-import { StudiosView } from './views/lifeos/StudiosView'
 import { saveJoStyle } from './lib/jo-chat'
 import { ChangePreviewSheet } from './components/ChangePreviewSheet'
 import { localPriority } from './lib/generationalRun/logic'
-import { GenerationalRunView } from './views/lifeos/GenerationalRunView'
 import { CommandPalette } from './views/lifeos/CommandPalette'
-import { DecisionView } from './views/lifeos/DecisionView'
-import { GoalDetailView } from './views/lifeos/GoalDetailView'
 import { InboxView } from './views/lifeos/InboxView'
-import { InsightsView } from './views/lifeos/InsightsView'
-import { IntegrationsView } from './views/lifeos/IntegrationsView'
-import { KnowledgeView } from './views/lifeos/KnowledgeView'
 import { applyPublishedKnowledge } from './lib/reels'
-import { ProjectDetailView } from './views/lifeos/ProjectDetailView'
-import { ReviewView } from './views/lifeos/ReviewView'
-import { SignalsView } from './views/lifeos/SignalsView'
 import { LIFE_AREAS, areaLabel } from './lib/lifeos/areas'
 import { deleteLifeOsItem } from './lib/lifeos/deletions'
 import { LifeAreaFilter, LifeAreaMark, LifeAreaSelect, LifeOsDisclosure } from './views/lifeos/lifeosUi'
@@ -349,6 +340,20 @@ import {
 } from './lib/dailyEvents'
 import './launch.css'
 import './views/workspace.css'
+
+// Loaded when first opened, so the start screen does not wait for them.
+const VIEW_LOADING = <p className="field-hint" role="status">Wird geladen …</p>
+const MarketRadar = lazyView(() => import('./views/MarketRadar').then(module => ({ default: module.MarketRadar })))
+const StudiosView = lazyView(() => import('./views/lifeos/StudiosView').then(module => ({ default: module.StudiosView })))
+const GenerationalRunView = lazyView(() => import('./views/lifeos/GenerationalRunView').then(module => ({ default: module.GenerationalRunView })))
+const ProjectDetailView = lazyView(() => import('./views/lifeos/ProjectDetailView').then(module => ({ default: module.ProjectDetailView })))
+const GoalDetailView = lazyView(() => import('./views/lifeos/GoalDetailView').then(module => ({ default: module.GoalDetailView })))
+const KnowledgeView = lazyView(() => import('./views/lifeos/KnowledgeView').then(module => ({ default: module.KnowledgeView })))
+const DecisionView = lazyView(() => import('./views/lifeos/DecisionView').then(module => ({ default: module.DecisionView })))
+const ReviewView = lazyView(() => import('./views/lifeos/ReviewView').then(module => ({ default: module.ReviewView })))
+const SignalsView = lazyView(() => import('./views/lifeos/SignalsView').then(module => ({ default: module.SignalsView })))
+const InsightsView = lazyView(() => import('./views/lifeos/InsightsView').then(module => ({ default: module.InsightsView })))
+const IntegrationsView = lazyView(() => import('./views/lifeos/IntegrationsView').then(module => ({ default: module.IntegrationsView })))
 
 type View = AppView
 type ThemePreference = 'light' | 'dark' | 'system'
@@ -1592,7 +1597,7 @@ function Workshop({ close }: { close: () => void }) {
         )}
         {notice && <p role="status">{notice}</p>}
         </details>
-        <MarketRadar />
+        <Suspense fallback={VIEW_LOADING}><MarketRadar /></Suspense>
       </div>
     </dialog>
   )
@@ -3590,6 +3595,7 @@ function App() {
             />
           )}
           {view === 'run' && (
+            <Suspense fallback={VIEW_LOADING}>
             <GenerationalRunView
               life={lifeOs.state}
               commit={lifeOs.commit}
@@ -3604,9 +3610,11 @@ function App() {
               onOpenLabor={() => navigateTo('dashboardPlus')}
               onOpenCheckin={() => navigateTo('checkin')}
             />
+            </Suspense>
           )}
 
           {view === 'studios' && (
+            <Suspense fallback={VIEW_LOADING}>
             <StudiosView
               section={studiosSection}
               items={lifeOs.state.knowledge}
@@ -3616,6 +3624,7 @@ function App() {
               onOpenWerkstatt={() => setWorkshopOpen(true)}
               inboxCount={lifeOs.inboxCount}
             />
+            </Suspense>
           )}
 
           {view === 'inbox' && (
@@ -3637,6 +3646,7 @@ function App() {
             />
           )}
           {view === 'project' && (
+            <Suspense fallback={VIEW_LOADING}>
             <ProjectDetailView
               searchTask={searchTask}
               project={dashboardPlus.boards.find(board => board.id === lifeOsEntityId) ?? dashboardPlus.boards[0] ?? null}
@@ -3736,8 +3746,10 @@ function App() {
               onOpenDecision={id => navigateTo('decisions', id)}
               onOpenKnowledge={id => navigateTo('knowledge', id)}
             />
+            </Suspense>
           )}
           {view === 'goal' && (
+            <Suspense fallback={VIEW_LOADING}>
             <GoalDetailView
               goal={dashboardPlus.goals.find(item => item.id === lifeOsEntityId) ?? dashboardPlus.goals[0] ?? null}
               projects={dashboardPlus.boards}
@@ -3778,8 +3790,10 @@ function App() {
                 }))
               }}
             />
+            </Suspense>
           )}
           {view === 'knowledge' && (
+            <Suspense fallback={VIEW_LOADING}>
             <KnowledgeView
               items={lifeOs.state.knowledge}
               relations={lifeOs.state.relations}
@@ -3882,8 +3896,10 @@ function App() {
                 }))
               }}
             />
+            </Suspense>
           )}
           {view === 'decisions' && (
+            <Suspense fallback={VIEW_LOADING}>
             <DecisionView
               decisions={lifeOs.state.decisions.map(item => refreshDecisionStatus(item, today))}
               projects={dashboardPlus.boards.map(board => ({ id: board.id, label: board.label }))}
@@ -3922,8 +3938,10 @@ function App() {
               }}
               onDelete={id => lifeOs.commit(current => deleteLifeOsItem(current, 'decisions', id))}
             />
+            </Suspense>
           )}
           {view === 'reviews' && (
+            <Suspense fallback={VIEW_LOADING}>
             <ReviewView
               reviews={[...lifeOs.state.reviews].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))}
               draft={reviewDraft}
@@ -3946,16 +3964,20 @@ function App() {
                 if (found) setReviewType(found.type)
               }}
             />
+            </Suspense>
           )}
           {view === 'signals' && (
+            <Suspense fallback={VIEW_LOADING}>
             <SignalsView
               signals={lifeOs.state.signals}
               activities={lifeOs.state.activities}
               onRecord={lifeOs.addSignal}
               onActivity={lifeOs.addActivity}
             />
+            </Suspense>
           )}
           {view === 'insights' && (
+            <Suspense fallback={VIEW_LOADING}>
             <InsightsView
               insights={lifeOs.state.insights}
               onRefresh={() => {
@@ -3963,8 +3985,10 @@ function App() {
                 showToast('Insights neu berechnet')
               }}
             />
+            </Suspense>
           )}
           {view === 'integrations' && (
+            <Suspense fallback={VIEW_LOADING}>
             <IntegrationsView
               instances={lifeOs.state.connectors}
               outbound={lifeOs.state.outboundWebhooks}
@@ -4019,6 +4043,7 @@ function App() {
                 }))
               }}
             />
+            </Suspense>
           )}
         </main>
 

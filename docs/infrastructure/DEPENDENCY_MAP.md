@@ -13,8 +13,7 @@ Audit basis: repository `aboubasem1/project-life-mobile`, branch `main`, commit
 - There is no active Supabase client or SQL migration despite stale historical planning files.
 - There are no cron jobs and no object-storage integration in the current production code.
 - Universal Capture currently stores small attachments as base64 data URLs in browser state.
-- The repository contains a second, partial copy under `project-life-ai-developer/`; it is not the
-  Vercel production build path.
+- The partial copy under `project-life-ai-developer/` was removed in January 2027; it is in the git history.
 
 ## Dependency map
 
