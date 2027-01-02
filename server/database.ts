@@ -338,6 +338,8 @@ export async function ensureDatabaseSchema(): Promise<void> {
       last_used_at timestamptz
     );
 
+    ALTER TABLE lifeos_agents ADD COLUMN IF NOT EXISTS can_delegate boolean NOT NULL DEFAULT false;
+
     CREATE TABLE IF NOT EXISTS lifeos_agent_tokens (
       token_hash text PRIMARY KEY,
       agent_id uuid NOT NULL REFERENCES lifeos_agents(id) ON DELETE CASCADE,

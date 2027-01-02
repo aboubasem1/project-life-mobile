@@ -1,17 +1,19 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { databaseConfigured, databaseQuery, databaseTransaction, type SqlQuery } from './database.js'
+import { agentAccessConfigured } from './avenkin-agent.js'
 import { SyncHttpError } from './http-error.js'
 import { authorizeDevice } from './jo-chat.js'
 import { readSyncJson, syncJson } from './sync-core.js'
 
 /**
  * Access of outside agents (Claude, ChatGPT, Hermes, Paperclip) to the LifeOS memory.
- * Agents read what the owner allowed and may only propose. A paired device decides on proposals.
+ * Agents read what the owner allowed and may only propose memory changes. A paired device decides on proposals.
  */
 export type Agent = {
   id: string
   name: string
   canPropose: boolean
+  canDelegate?: boolean
   allowPrivate: boolean
   /** null means every life area. */
   areas: string[] | null
@@ -19,6 +21,7 @@ export type Agent = {
   lastUsedAt: string | null
 }
 export type AgentRow = {
+  client_id: string | null; can_delegate: boolean
   id: string; room_id: string; name: string; can_propose: boolean; allow_private: boolean; areas: string[] | null
   created_at: Date | string; last_used_at: Date | string | null
 }
@@ -67,6 +70,7 @@ export function readCode(value: unknown): string {
 
 function agentOf(row: AgentRow): Agent {
   return {
+    ...(row.client_id && (agentAccessConfigured(row.room_id) || row.can_delegate) ? { canDelegate: row.can_delegate } : {}),
     id: row.id, name: row.name, canPropose: row.can_propose, allowPrivate: row.allow_private, areas: row.areas,
     createdAt: new Date(row.created_at).toISOString(), lastUsedAt: row.last_used_at ? new Date(row.last_used_at).toISOString() : null,
   }
@@ -173,6 +177,15 @@ export async function handleAgentAccess(request: Request): Promise<Response> {
         await query(`INSERT INTO lifeos_agent_tokens (token_hash, agent_id, kind) VALUES ($1, $2, 'access')`, [secretHash(key), agentId])
       })
       return state(roomId, { key })
+    }
+    case '/delegate': {
+      if (!id || typeof body.enabled !== 'boolean') throw new SyncHttpError(422, 'Ungültige Freigabe.')
+      if (body.enabled && !agentAccessConfigured(roomId)) throw new SyncHttpError(403, 'Agentensteuerung nicht eingerichtet.')
+      const updated = await databaseQuery(
+        'UPDATE lifeos_agents SET can_delegate = $3 WHERE id = $1 AND room_id = $2 AND client_id IS NOT NULL',
+        [id, roomId, body.enabled])
+      if (!updated.rowCount) throw new SyncHttpError(404, 'Keine passende OAuth-Verbindung.')
+      return state(roomId)
     }
     case '/update': {
       const rights = readRights(body)
