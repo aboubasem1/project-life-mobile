@@ -18,7 +18,11 @@ export type JoTurn = {
   notice: string | null
   createdAt: string
 }
+/** `legacy` is the history from before there were several chats. */
+export type JoChatInfo = { id: string; title: string; updatedAt: string; private: boolean; pending: boolean }
 export type JoState = {
+  chatId: string | null
+  chats: JoChatInfo[]
   freeOnly: boolean
   freeReady: boolean
   paid: { ready: boolean; maxEur: number; model: string; monthEur: number; monthLimitEur: number }
@@ -54,15 +58,18 @@ async function call(path: string, method = 'GET', body?: unknown): Promise<JoSta
   if (!response.ok || !payload || !Array.isArray(payload.turns)) {
     throw new Error(payload?.error || `YO ist gerade nicht erreichbar (${response.status}).`)
   }
-  return payload
+  return { ...payload, chatId: payload.chatId ?? null, chats: payload.chats ?? [] }
 }
 
-export const loadJo = () => call('')
+const inChat = (chatId?: string) => chatId ? `?chat=${encodeURIComponent(chatId)}` : ''
+/** Without a chat the server answers with the latest one. */
+export const loadJo = (chatId?: string) => call(inChat(chatId))
 export const clearJo = () => call('', 'DELETE')
-export const setJoFreeOnly = (freeOnly: boolean) => call('/settings', 'PUT', { freeOnly })
-export const askJo = (question: string, newTopic = false, style = DEFAULT_JO_STYLE) => call('/ask', 'POST', { id: crypto.randomUUID(), question, newTopic, style })
-export const askJoVenice = (question: string, style = DEFAULT_JO_STYLE) => call('/ask', 'POST', { id: crypto.randomUUID(), question, provider: 'venice', style })
-export const askJoAbliteration = (question: string, style = DEFAULT_JO_STYLE) => call('/ask', 'POST', { id: crypto.randomUUID(), question, provider: 'abliteration', style })
+export const deleteJoChat = (chatId: string) => call(inChat(chatId), 'DELETE')
+export const setJoFreeOnly = (freeOnly: boolean, chatId?: string) => call(`/settings${inChat(chatId)}`, 'PUT', { freeOnly })
+export const askJo = (question: string, newTopic = false, style = DEFAULT_JO_STYLE, chatId?: string) => call('/ask', 'POST', { id: crypto.randomUUID(), question, newTopic, style, chatId })
+export const askJoVenice = (question: string, style = DEFAULT_JO_STYLE, chatId?: string) => call('/ask', 'POST', { id: crypto.randomUUID(), question, provider: 'venice', style, chatId })
+export const askJoAbliteration = (question: string, style = DEFAULT_JO_STYLE, chatId?: string) => call('/ask', 'POST', { id: crypto.randomUUID(), question, provider: 'abliteration', style, chatId })
 export const askJoPaid = (turnId: string, style = DEFAULT_JO_STYLE) => call('/paid', 'POST', { id: crypto.randomUUID(), turnId, style })
 export const askJoSubscription = (turnId: string, allowPrivate: boolean, style = DEFAULT_JO_STYLE) => call('/subscription', 'POST', { id: crypto.randomUUID(), turnId, allowPrivate, style })
 
@@ -83,9 +90,12 @@ export function formatEur(value: number): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value)
 }
 
+/** „Status quo“ is counted on the server from the projects, see server/jo-status.ts. */
+export const isStatusTurn = (turn: JoTurn) => turn.route === 'sources' && turn.model === 'LifeOS-Projekte'
+
 export function routeLabel(turn: JoTurn): string {
   switch (turn.route) {
-    case 'sources': return 'Nur Fundstellen · 0 €'
+    case 'sources': return isStatusTurn(turn) ? 'Aus deinen LifeOS-Projekten · ohne KI-Modell' : 'Nur Fundstellen · 0 €'
     case 'free': return `Gratis-Modell · ${turn.model ?? 'unbekannt'} · 0 €`
     case 'subscription': return `ChatGPT-Abo · ${turn.model ?? 'unbekannt'}`
     case 'paid': return `${turn.model ?? 'Bezahltes Modell'} · ${formatEur(turn.costEur)}`
@@ -97,4 +107,17 @@ export function memoText(turn: JoTurn): string {
   const sources = turn.sources.map((source, index) => `[${index + 1}] ${source.title}`).join('\n')
   return [`Frage an YO: ${turn.question}`, joAnswerText(turn.answer), sources && `Quellen:\n${sources}`, `Antwort von: ${turn.model ?? 'YO'}`]
     .filter(Boolean).join('\n\n')
+}
+
+/** Chats by age in the local time zone, newest first. Empty groups are left out. */
+export function groupChats(chats: JoChatInfo[], now = new Date()): Array<{ label: string; chats: JoChatInfo[] }> {
+  const dayStart = (back: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - back).getTime()
+  const groups = [
+    { label: 'Heute', from: dayStart(0) }, { label: 'Gestern', from: dayStart(1) },
+    { label: 'Letzte 7 Tage', from: dayStart(7) }, { label: 'Älter', from: -Infinity },
+  ].map(group => ({ ...group, chats: [] as JoChatInfo[] }))
+  for (const chat of [...chats].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))) {
+    groups.find(group => Date.parse(chat.updatedAt) >= group.from)?.chats.push(chat)
+  }
+  return groups.filter(group => group.chats.length).map(({ label, chats: list }) => ({ label, chats: list }))
 }

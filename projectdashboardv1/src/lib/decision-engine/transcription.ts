@@ -51,7 +51,7 @@ async function readApiErrorMessage(response: Response): Promise<string | null> {
   return null
 }
 
-function speechRecognitionCtor(): SpeechRecognitionCtor | null {
+export function speechRecognitionCtor(): SpeechRecognitionCtor | null {
   const root = window as Window & {
     SpeechRecognition?: SpeechRecognitionCtor
     webkitSpeechRecognition?: SpeechRecognitionCtor

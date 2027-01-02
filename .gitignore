@@ -8,3 +8,6 @@ dist-server/
 *.dump
 projectdashboardv1/.data/
 projectdashboardv1/projectdashboardv1/
+# Personal data never goes into this public repository.
+01_health/
+07_habits/

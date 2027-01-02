@@ -1,5 +1,5 @@
 import { databaseConfigured, databaseQuery } from './database.js'
-import { addProposal, MAX_CONTENT, MAX_SOURCE, MAX_TITLE, plainText, secretHash, type AgentRow } from './agent-access.js'
+import { addProposal, MAX_CONTENT, MAX_NOTE, MAX_SOURCE, MAX_STEPS, MAX_TITLE, plainText, readSteps, secretHash, type AgentRow } from './agent-access.js'
 import { resourceMetaUrl } from './agent-oauth.js'
 import { mcpVersions } from './avenkin.js'
 import { isPrivateDoc } from './jo-policy.js'
@@ -32,6 +32,32 @@ const tools = [
         source: { type: 'string', maxLength: MAX_SOURCE, description: 'Where this comes from, such as a link or the topic of the conversation.' },
       },
       required: ['title', 'content'], additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'tasks_propose', title: 'Aufgaben für LifeOS vorschlagen',
+    description: 'Propose open to-dos of the owner as one small project with steps in order. Use it when the owner asks to put tasks into LifeOS, for example "Pack LifeOS" or "Pack das in LifeOS". Only steps the owner has to do, in German, each startable without the chat: a short title with a verb and the short instruction in note. Nothing is planned before the owner confirms it in the LifeOS inbox, so say that it is waiting there. A project with the same name gets the new steps added. Never include passwords, tokens or keys.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', minLength: 1, maxLength: MAX_TITLE, description: 'Short project name.' },
+        goal: { type: 'string', maxLength: MAX_CONTENT, description: 'One sentence: what is achieved when all steps are done.' },
+        steps: {
+          type: 'array', minItems: 1, maxItems: MAX_STEPS,
+          items: {
+            type: 'object',
+            properties: {
+              title: { type: 'string', minLength: 1, maxLength: MAX_TITLE },
+              note: { type: 'string', maxLength: MAX_NOTE, description: 'Short instruction for this step.' },
+              minutes: { type: 'integer', minimum: 1, maximum: 1440, description: 'Only when there is a basis for the estimate.' },
+            },
+            required: ['title'], additionalProperties: false,
+          },
+        },
+        source: { type: 'string', maxLength: MAX_SOURCE, description: 'Topic or link of the conversation.' },
+      },
+      required: ['project', 'steps'], additionalProperties: false,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
@@ -107,6 +133,18 @@ export async function handleMemoryMcp(request: Request): Promise<Response> {
       const result = await addProposal({ roomId: agent.room_id, agentId: agent.id, agentName: agent.name, title, content, source: plainText(args.source, MAX_SOURCE) })
       if (result === 'full') return reply('Too many proposals are waiting. The owner has to decide on them in LifeOS first.', true)
       return reply(result === 'added' ? 'Proposed. It waits in the LifeOS inbox until the owner confirms it.' : 'This was already proposed before. Nothing was added.')
+    }
+
+    if (tool.name === 'tasks_propose') {
+      const title = plainText(args.project, MAX_TITLE)
+      const steps = readSteps(args.steps)
+      if (!title || !steps) return reply(`A project name and 1 to ${MAX_STEPS} steps with a title are required.`, true)
+      const result = await addProposal({
+        roomId: agent.room_id, agentId: agent.id, agentName: agent.name, title,
+        content: plainText(args.goal, MAX_CONTENT), source: plainText(args.source, MAX_SOURCE), steps,
+      })
+      if (result === 'full') return reply('Too many proposals are waiting. The owner has to decide on them in LifeOS first.', true)
+      return reply(result === 'added' ? 'Proposed. The steps wait in the LifeOS inbox until the owner confirms them.' : 'This was already proposed before. Nothing was added.')
     }
 
     const docs = visibleTo(agent, documentsFromLifeOs((await getRoom(agent.room_id))?.snapshot?.lifeOs))

@@ -3,7 +3,8 @@ import { patchLifeOsState, type KnowledgeItem, type LifeAreaKey } from './lifeos
 
 export type AgentRights = { canPropose: boolean; allowPrivate: boolean; areas: LifeAreaKey[] | null }
 export type Agent = AgentRights & { id: string; name: string; createdAt: string; lastUsedAt: string | null }
-export type Proposal = { id: string; agent: string; title: string; content: string; source: string; createdAt: string }
+export type ProposalStep = { title: string; note?: string; minutes?: number }
+export type Proposal = { id: string; agent: string; title: string; content: string; source: string; createdAt: string; steps?: ProposalStep[] }
 export type AgentState = {
   agents: Agent[]
   proposals: Proposal[]
@@ -43,9 +44,11 @@ export const createAgentKey = (name: string, rights: AgentRights) => call('/key'
 export const updateAgent = (id: string, rights: AgentRights) => call('/update', { id, canPropose: rights.canPropose, allowPrivate: rights.allowPrivate, areas: rights.areas })
 export const removeAgent = (id: string) => call('/remove', { id })
 export const rejectProposal = (id: string) => call('/decide', { id, decision: 'rejected' })
+/** The steps are already in the project when this is called. Confirming twice adds nothing, see addProposedProject. */
+export const confirmProposal = (id: string) => call('/decide', { id, decision: 'accepted' })
 export const importMemories = (origin: string, items: string[]) => call('/import', { origin, items })
 
-export function proposalToKnowledge(proposal: Proposal, lifeArea: LifeAreaKey | undefined, now: string): KnowledgeItem {
+export function proposalToKnowledge(proposal: Proposal, lifeArea: LifeAreaKey | undefined, now: string, topics = ''): KnowledgeItem {
   return {
     // The same id on every device, so confirming twice never creates a second entry.
     id: `proposal-${proposal.id}`,
@@ -54,7 +57,7 @@ export function proposalToKnowledge(proposal: Proposal, lifeArea: LifeAreaKey | 
     summary: proposal.content.replace(/\s+/g, ' ').slice(0, 180),
     source: [`Vorschlag von ${proposal.agent}`, proposal.source].filter(Boolean).join(' · '),
     type: 'import',
-    topics: [],
+    topics: [...new Set(topics.split(',').map(topic => topic.trim()).filter(Boolean))],
     tags: ['agent'],
     lifeArea,
     evidenceStatus: 'unverified',
@@ -64,8 +67,8 @@ export function proposalToKnowledge(proposal: Proposal, lifeArea: LifeAreaKey | 
 }
 
 /** Saves locally first. If the answer to the server is lost, the proposal stays open and can be confirmed again. */
-export async function acceptProposal(proposal: Proposal, lifeArea: LifeAreaKey | undefined): Promise<AgentState> {
-  const item = proposalToKnowledge(proposal, lifeArea, new Date().toISOString())
+export async function acceptProposal(proposal: Proposal, lifeArea: LifeAreaKey | undefined, topics = ''): Promise<AgentState> {
+  const item = proposalToKnowledge(proposal, lifeArea, new Date().toISOString(), topics)
   const saved = patchLifeOsState(current => current.knowledge.some(entry => entry.id === item.id)
     ? current
     : { ...current, knowledge: [item, ...current.knowledge] })

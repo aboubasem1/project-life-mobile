@@ -13,6 +13,7 @@ Save tokens: search with `grep -n`, then read only those lines. Never read `App.
 | `projectdashboardv1/src/launch.css` | about 10,000 lines, all styles. Find a class with `grep -n "^\.name"` |
 | `projectdashboardv1/src/views/lifeos/` | newer screens: capture (`CaptureSheet`), chat (`JoChat`), knowledge, reels, integrations |
 | `projectdashboardv1/src/components/` | reusable parts. New components go here or into `views/`, not into `App.tsx` |
+| `projectdashboardv1/src/components/IosControls.tsx` | iOS-like `Segmented` (2 to 5 short options), `SwitchRow` (on/off), `CheckRow` (longer lists). Use them instead of a raw checkbox or `select` on new screens |
 | `projectdashboardv1/src/lib/` | logic without UI, tests next to the file. `deviceSync.ts` sync, `storage.ts` local data, `routing.ts` routes |
 | `projectdashboardv1/src/lib/lifeos/`, `reels/` | knowledge and reel logic, types in `lifeos/types.ts` |
 | `projectdashboardv1/src/lib/decision-engine/`, `adaptive-core/` | turns captured text into entries and changes |
@@ -55,8 +56,15 @@ The owner works mostly from a phone. Do not ask for SSH, a console or a PC. Agen
 
 ```bash
 infrastructure/scripts/server.sh status             # containers, agents, voice link, memory, disk. Changes nothing
+infrastructure/scripts/server.sh agents-check       # Orca command, sign-ins, which bot uses what. Changes nothing
+infrastructure/scripts/server.sh bots-check         # which agent each Orca bot uses, can it be switched. Changes nothing
+infrastructure/scripts/server.sh yo-claude          # Orca bot YO answers with Claude, for example when the ChatGPT limit is reached. Back: yo-codex
+infrastructure/scripts/server.sh yo-auto-check      # usage limits Orca knows and what the automatic switch would do. Changes nothing. On and off: yo-auto-on, yo-auto-off
+infrastructure/scripts/server.sh fix-codex-sandbox  # AppArmor profile for the Codex sandbox in Orca, takes itself back on failure
+infrastructure/scripts/server.sh hermes-fallback    # OpenCode Go as spare provider of Hermes, with trial and backup
 infrastructure/scripts/server.sh restart-lifeos     # or restart-paperclip
 infrastructure/scripts/server.sh connect-voice      # prints a link for the owner to approve in Paperclip
+infrastructure/scripts/server.sh connect-analysis   # agent "Hermes · Analyse", same approval, see infrastructure/paperclip/README.md
 ```
 
 This starts the workflow "Server action" on `main`. Is an action missing? Add it to `server-action.yml`, `server-ssh.sh` and `server-action.sh`, never as a free command, and print states only: the log is public.
@@ -65,4 +73,5 @@ This starts the workflow "Server action" on `main`. Is an action missing? Add it
 
 - Planning, review, database, privacy, sign-in, deployment: the main session (Claude Code).
 - Small, clearly described changes inside `projectdashboardv1/`: hand them out with `infrastructure/delegate/delegate.sh`, then review only the diff. See `docs/lifeos-agent-handoff.md`.
-- Research, reels, lists and repeating jobs: Hermes in Paperclip.
+- Reels and knowledge cards: `Hermes · LifeOS Reels` in Paperclip, it cannot read anything.
+- Questions about this code or about entries that are not private: `Hermes · Analyse` in Paperclip, reads only. Exists after `connect-analysis` ran.

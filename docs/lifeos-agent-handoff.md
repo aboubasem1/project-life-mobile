@@ -7,6 +7,8 @@
 - LifeOS runs on the OVH host and is deployed from `main`. Postgres is the source of truth, files are in R2.
 - YO (chat, called `jo` in code) asks the ChatGPT plan first, then the paid model if allowed, free models last.
 - Paperclip runs Hermes with a fixed monthly limit. Orca runs Claude Code, Codex and OpenCode with Venice, one at a time because memory is short. All three must ask before commands and changes.
+- Orca commands need the user `lifeos-orca` and do not work inside the Codex sandbox, Codex must ask to run them outside. The sandbox itself needs the AppArmor profile from `server.sh fix-codex-sandbox`.
+- Hermes falls back to OpenCode Go when OpenRouter fails or its limit is reached (`server.sh hermes-fallback`). A switch forced with a wrong key worked, a limit really reached was not tested.
 - Backups: every night on the host and in R2, restore from R2 was tested. A nightly timer also stores Paperclip off the host and removes old versions.
 - The files for Orca, Paperclip, Hermes and the nightly timer are only on the branch `claude/sweet-keller-x3nlh9` (`infrastructure/orca`, `paperclip`, `hermes`, `maintenance`). Do not delete that branch. Changing a request file there starts a real action on the host.
 
@@ -46,4 +48,5 @@ infrastructure/scripts/release.sh          # last commit goes live, with backup 
    - Search: no recent searches. A found task opens the inbox instead of the task (`onOpenHit` in `App.tsx`).
    - Capture: file import sits above the text field, the end only says "Gespeichert".
    - Today: three equally strong cards, navigation text only 10 px.
-9. Capture reads only heute, morgen and übermorgen as dates, no weekdays or calendar dates.
+9. NFC tags (`server/tag-hook.ts`, settings, devices): tested on the server only, not yet with a real tag and iPhone. A single link cannot be revoked. Water and shakes are stored as day totals: a value still unsynced on the phone can be replaced by a scan.
+10. Reminders reach the phone only while the app is open. There is no web push and no ntfy.

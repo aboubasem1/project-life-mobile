@@ -1,3 +1,5 @@
+import { IdeaReviewPanel } from './IdeaReviewPanel'
+import type { IdeaReview } from '../../lib/ideaReview'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, Plus } from 'lucide-react'
@@ -17,10 +19,11 @@ export type ProjectBoard = {
   targetDate?: string
   nextAction?: string
   nextActionTaskId?: string
+  ideaReview?: IdeaReview
   milestones?: Array<{ id: string; title: string; done: boolean; due?: string }>
   goalId?: string
   lifeArea?: LifeAreaKey
-  tasks: Array<{ id: string; title: string; done: boolean; plannedMinutes?: number; actualMinutes?: number; lifeArea?: LifeAreaKey }>
+  tasks: Array<{ id: string; title: string; done: boolean; plannedMinutes?: number; actualMinutes?: number; lifeArea?: LifeAreaKey; note?: string }>
 }
 
 export function ProjectDetailView({
@@ -125,6 +128,7 @@ export function ProjectDetailView({
                     {` · ${resolved.key ? resolved.key : 'Unclassified'}${resolved.source !== 'explicit' && resolved.key ? ' · geerbt' : ''}`}
                   </span>
                 </button>
+                {task.note && <details className="task-note"><summary>Anleitung</summary><p>{task.note}</p></details>}
                 {showAreas && <LifeAreaSelect
                   compact
                   value={task.lifeArea}
@@ -218,6 +222,18 @@ export function ProjectDetailView({
       <details className="card lifeos-disclosure">
         <summary>Meilensteine · {project.milestones?.filter(item => item.done).length ?? 0}/{project.milestones?.length ?? 0}</summary>
         <div className="lifeos-disclosure__body">
+        {!project.milestones?.length && !milestoneDraft.trim() && (
+          <button type="button" className="secondary-button"
+            style={{ minHeight: 44, whiteSpace: 'normal', maxWidth: '100%' }}
+            onClick={() => onChange({
+              milestones: ['Idee', 'Validierung', 'Kundenpotenzial', 'Angebot', 'Gewonnen'].map(title => ({
+                id: crypto.randomUUID(), title, done: false,
+              })),
+            })}
+          >
+            5 Vertriebsphasen einfügen
+          </button>
+        )}
         <div className="editable-task-list">
           {(project.milestones ?? []).map(item => (
             <label key={item.id} className="lifeos-check-row">
@@ -251,6 +267,13 @@ export function ProjectDetailView({
         </div>
       </details>
 
+      <LifeOsDisclosure title="Traffic & Monetarisierung">
+        <button type="button" className="secondary-button" onClick={() => {
+          void import('./trafficPanel').then(({ openTraffic }) => openTraffic(project.id))
+            .catch(() => window.alert('Kampagne konnte nicht geöffnet werden. Bitte erneut versuchen.'))
+        }}>Desk Notes · 30-Tage-Plan öffnen</button>
+      </LifeOsDisclosure>
+      <IdeaReviewPanel key={project.id} value={project.ideaReview} onChange={ideaReview => onChange({ ideaReview })} />
       <LifeOsDisclosure title="Verknüpftes Wissen, Entscheidungen & Aktivität">
         {notes.length > 0 && <ul className="lifeos-plain-list">{notes.map(note => <li key={note}>{note}</li>)}</ul>}
         {knowledge.length === 0 && decisions.length === 0 && activities.length === 0 && notes.length === 0 && (
