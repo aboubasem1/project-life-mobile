@@ -11,6 +11,7 @@ program=/usr/local/lib/lifeos-gate/gate.py
 unit=/etc/systemd/system/$name.service
 sockets=/var/lib/lifeos-gate-socket
 state=/var/lib/lifeos-gate
+tools=/opt/lifeos-gate-tools
 api=${LIFEOS_API:-}
 
 # One request from inside the LifeOS API, the only caller the gate answers. Prints the fields named in $3.
@@ -20,9 +21,36 @@ from_lifeos() {
       let t = ""; s.on("data", d => t += d).on("end", () => { try { const j = JSON.parse(t); console.log(process.env.F.split(",").map(k => JSON.stringify(j[k] ?? null)).join(" ")) } catch { process.exit(1) } process.exit(s.statusCode === 200 ? 0 : 1) }) })
     r.on("error", () => process.exit(1)).on("timeout", () => r.destroy()); r.end(process.env.B)' 2>/dev/null
 }
+# Node and npm for the type check and the tests, only on the path of the gate. Fixed versions with their checksums, unpacked
+# without running any install script. Root owns them, so an agent cannot change them.
+unpack() {
+  local file
+  file=$(mktemp) || return 1
+  curl -fsSL --proto '=https' --max-time 180 -o "$file" "$2" &&
+    [[ sha512-$(openssl dgst -sha512 -binary "$file" | base64 -w0) == "$3" ]] &&
+    sudo -n install -d -m 755 "$1" &&
+    sudo -n tar -xzf "$file" -C "$1" --strip-components=1 --no-same-owner --no-same-permissions
+  local code=$?
+  rm -f -- "$file"
+  return $code
+}
+install_tools() {
+  [[ $(uname -m) == x86_64 ]] || return 1
+  sudo -n rm -rf "$tools.new" &&
+    unpack "$tools.new/node" https://registry.npmjs.org/node-linux-x64/-/node-linux-x64-22.24.0.tgz \
+      'sha512-vZYPlB3Ivt4JXaj4/JyQy3FOgL8BrEwEoNMhjDA5NgzfkuuoYq3alI41jqdAMjOXbTp1Uc4mLtkU4YJFeVkKIw==' &&
+    unpack "$tools.new/npm" https://registry.npmjs.org/npm/-/npm-10.9.11.tgz \
+      'sha512-PakPh1DVnNuaxWehZ9dDQcvBAmpJq7knHiDWKGSxT58V11cDVCZzLh2N+pjMUaT2aKbjzfpbgtc8MXMegN7IjA==' &&
+    sudo -n install -d -m 755 "$tools.new/bin" &&
+    sudo -n ln -s ../node/bin/node "$tools.new/bin/node" &&
+    sudo -n ln -s ../npm/bin/npm-cli.js "$tools.new/bin/npm" &&
+    sudo -n ln -s ../npm/bin/npx-cli.js "$tools.new/bin/npx" &&
+    sudo -n chmod -R a+rX,go-w "$tools.new" &&
+    sudo -n rm -rf "$tools" && sudo -n mv "$tools.new" "$tools"
+}
 remove() {
   sudo -n systemctl disable --now $name >/dev/null 2>&1
-  sudo -n rm -rf "$unit" "$(dirname "$program")" "$sockets/gate.sock" "$state"
+  sudo -n rm -rf "$unit" "$(dirname "$program")" "$sockets/gate.sock" "$state" "$tools" "$tools.new"
   sudo -n systemctl daemon-reload
 }
 fail() { echo "GATE_STEP=$1"; remove; echo "GATE=taken_back"; exit 1; }
@@ -39,10 +67,13 @@ on)
   docker exec "$api" test -d /run/lifeos-gate || { echo "GATE=lifeos_has_no_socket_folder"; exit 1; }
   # Without the sandbox rules Claude Code would refuse every step.
   sudo -n grep -q '"autoAllowBashIfSandboxed": true' /etc/claude-code/managed-settings.json || { echo "GATE=needs_autonomy_on"; exit 1; }
-  for tool in git node npm python3; do sudo -n -u "$account" -H env PATH="$home/.local/bin:/usr/local/bin:/usr/bin:/bin" sh -c "command -v $tool" >/dev/null || { echo "GATE=missing_$tool"; exit 1; }; done
+  for tool in git python3; do sudo -n -u "$account" -H sh -c "command -v $tool" >/dev/null || { echo "GATE=missing_$tool"; exit 1; }; done
   caller=$(docker exec "$api" id -u)
   [[ $caller =~ ^[1-9][0-9]*$ && $caller != "$(id -u "$account")" ]] || { echo "GATE=unexpected_caller"; exit 1; }
   trap 'fail interrupted' INT TERM HUP
+  install_tools || fail tools
+  for tool in node npm; do sudo -n -u "$account" -H env PATH="$tools/bin:/usr/bin:/bin" "$tool" --version >/dev/null 2>&1 || fail "tools_$tool"; done
+  echo "TOOLS=ready"
   sudo -n install -d -m 755 -o root -g root "$(dirname "$program")" &&
     sudo -n install -m 755 -o root -g root "$here/gate.py" "$program" &&
     sudo -n install -d -m 755 -o "$account" -g "$account" "$sockets" &&
@@ -54,7 +85,7 @@ After=network-online.target
 Wants=network-online.target
 [Service]
 User=$account
-Environment=HOME=$home GATE_CALLER=$caller
+Environment=HOME=$home GATE_CALLER=$caller GATE_PATH=$home/.local/bin:$tools/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=/usr/bin/python3 -B $program
 Restart=on-failure
 RestartSec=10
