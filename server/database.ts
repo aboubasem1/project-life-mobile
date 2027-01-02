@@ -405,6 +405,26 @@ export async function ensureDatabaseSchema(): Promise<void> {
       created_at timestamptz NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS lifeos_swarm_notes_room_created_idx ON lifeos_swarm_notes (room_id, created_at DESC);
+
+    -- A coding job belongs to the message that started it and goes with it.
+    CREATE TABLE IF NOT EXISTS lifeos_jo_jobs (
+      turn_id uuid PRIMARY KEY REFERENCES lifeos_jo_turns(id) ON DELETE CASCADE,
+      room_id text NOT NULL REFERENCES lifeos_sync_rooms(room_id) ON DELETE CASCADE,
+      state text NOT NULL DEFAULT 'queued',
+      agent text,
+      step text NOT NULL DEFAULT '',
+      note text NOT NULL DEFAULT '',
+      answer text NOT NULL DEFAULT '',
+      files jsonb NOT NULL DEFAULT '[]'::jsonb,
+      patch text,
+      patch_hash text,
+      base text,
+      pr_url text,
+      published_at timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS lifeos_jo_jobs_room_state_idx ON lifeos_jo_jobs (room_id, state);
   `).then(() => undefined).catch(error => {
     schemaPromise = null
     throw error

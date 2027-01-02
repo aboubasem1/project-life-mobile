@@ -1,4 +1,5 @@
 import { swarmState } from './agent-swarm.js'
+import { CODE_SOURCE, codeCommand, codeDiff, codeReady, discardCode, jobsOf, publishCode, refreshJobs, removeJobs, startCode, stopCode, type JoCodeJob } from './jo-code.js'
 import { STATUS_SOURCE, agentsAnswer, projectsOf, statusAnswer, statusCommand } from './jo-status.js'
 import { blindReview, skillInstruction } from '../projectdashboardv1/src/lib/jo-skills.js'
 import { askSubscription, readSubscription, setSubscriptionPrivate } from './chatgpt-client.js'
@@ -30,6 +31,8 @@ export type JoTurn = {
   sources: JoSource[]
   notice: string | null
   createdAt: string
+  /** Only for a message that started a coding job. */
+  job?: JoCodeJob
 }
 
 /** `legacy` holds the turns from before there were several chats. */
@@ -125,8 +128,11 @@ function chatParam(request: Request): string | null | undefined {
 /** Without a chat the latest one is shown. */
 async function state(roomId: string, chat?: string | null): Promise<Response> {
   await closeInterrupted(roomId)
+  await refreshJobs(roomId)
   const chats = await readChats(roomId)
   const shown = chat === undefined ? chats[0]?.id : chat ?? LEGACY
+  const turns = shown ? await readTurns(roomId, shown === LEGACY ? null : shown) : []
+  const jobs = await jobsOf(roomId, turns.filter(turn => turn.model === CODE_SOURCE).map(turn => turn.id))
   return syncJson({
     ok: true,
     chatId: shown ?? null,
@@ -137,7 +143,8 @@ async function state(roomId: string, chat?: string | null): Promise<Response> {
     venice: { ready: veniceConfigured(), model: VENICE_MODEL.id, maxEur: veniceCeilingEur() },
     abliteration: { ready: abliterationConfigured(), model: ABLITERATION_MODEL.id, maxEur: abliterationCeilingEur() },
     subscription: await readSubscription(roomId),
-    turns: shown ? await readTurns(roomId, shown === LEGACY ? null : shown) : [],
+    codeReady: codeReady(roomId),
+    turns: turns.map(turn => jobs.has(turn.id) ? { ...turn, job: jobs.get(turn.id) } : turn),
   })
 }
 
@@ -202,6 +209,8 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
   if (named && !(typeof body?.chatId === 'string' && UUID.test(body.chatId))) throw new SyncHttpError(422, 'Unbekannter Chat.')
   const chat = named ? String(body?.chatId).toLowerCase() : null
 
+  const brief = body.provider === undefined && codeReady(room.roomId) ? codeCommand(question) : null
+  if (brief !== null) return code(room, id, question, brief, chat)
   await closeInterrupted(room.roomId)
   const turns = await readTurns(room.roomId, chat, 20)
   const statusName = body.provider === undefined ? statusCommand(question) : null
@@ -352,6 +361,40 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
   return state(room.roomId, chat)
 }
 
+/** The message and its job. Several can wait, so an open question does not block it. */
+async function code(room: Room, id: string, question: string, brief: string, chat: string | null, agent?: unknown, continueOf?: unknown): Promise<Response> {
+  // Route `sources` keeps the brief out of every later model call. It is no private question, so the next one is not held back either.
+  const inserted = await databaseQuery(`
+    INSERT INTO lifeos_jo_turns (id, room_id, question, private, chat_id, status, route, model) VALUES ($1, $2, $3, false, $4::uuid, 'done', 'sources', $5)
+    ON CONFLICT DO NOTHING
+  `, [id, room.roomId, question, chat, CODE_SOURCE])
+  if (!inserted.rowCount) return state(room.roomId, chat)
+  try {
+    await startCode(room.roomId, id, brief, agent, continueOf)
+  } catch (error) {
+    await databaseQuery('DELETE FROM lifeos_jo_turns WHERE id = $1 AND room_id = $2', [id, room.roomId])
+    throw error
+  }
+  return state(room.roomId, chat)
+}
+
+async function codeRequest(room: Room, request: Request, action: string): Promise<Response> {
+  const body = await readSyncJson<{ id?: unknown; question?: unknown; chatId?: unknown; agent?: unknown; continueOf?: unknown; hash?: unknown }>(request)
+  const id = typeof body?.id === 'string' && UUID.test(body.id) ? body.id.toLowerCase() : ''
+  if (!id) throw new SyncHttpError(422, 'Der Auftrag fehlt.')
+  if (action === 'start') {
+    const question = typeof body.question === 'string' ? body.question.replaceAll('\0', '').trim() : ''
+    if (typeof body.chatId !== 'string' || !(UUID.test(body.chatId) || body.chatId === LEGACY)) throw new SyncHttpError(422, 'Unbekannter Chat.')
+    return code(room, id, question.slice(0, MAX_QUESTION + 1), codeCommand(question) ?? question, body.chatId === LEGACY ? null : body.chatId.toLowerCase(), body.agent, body.continueOf)
+  }
+  if (action === 'diff') return syncJson({ ok: true, ...await codeDiff(room.roomId, id) })
+  if (action === 'stop') await stopCode(room.roomId, id)
+  else if (action === 'discard') await discardCode(room.roomId, id)
+  else if (action === 'publish') await publishCode(room.roomId, id, body.hash)
+  else return syncJson({ error: 'Not found' }, 404)
+  return state(room.roomId, chatParam(request))
+}
+
 /** One better answer per question, from the ChatGPT plan or from the paid model. */
 async function askAgain(room: Room, request: Request, via: 'subscription' | 'paid', fetchImpl: typeof fetch): Promise<Response> {
   const body = await readSyncJson<{ id?: unknown; turnId?: unknown; allowPrivate?: unknown; style?: unknown }>(request)
@@ -374,7 +417,7 @@ async function askAgain(room: Room, request: Request, via: 'subscription' | 'pai
   const place = await databaseQuery<{ chat_id: string | null }>('SELECT chat_id FROM lifeos_jo_turns WHERE id = $1 AND room_id = $2', [turnId, room.roomId])
   const chat = place.rows[0]?.chat_id ?? null
   const turns = await readTurns(room.roomId, chat)
-  const parent = turns.find(turn => turn.id === turnId && turn.status === 'done' && !turn.parentId && (turn.route === 'sources' || turn.route === 'free'))
+  const parent = turns.find(turn => turn.id === turnId && turn.status === 'done' && !turn.parentId && (turn.route === 'sources' || turn.route === 'free') && turn.model !== CODE_SOURCE)
   if (!parent) throw new SyncHttpError(404, 'Die Frage ist nicht mehr vorhanden.')
   if (subscription && parent.private && !subscription.privateOk) {
     if (body.allowPrivate !== true) throw new SyncHttpError(409, 'Private Inhalte sind für dein ChatGPT-Abo noch nicht erlaubt.')
@@ -423,6 +466,7 @@ export async function handleJoChatRequest(request: Request, fetchImpl: typeof fe
   if (pathname === '/api/jo' && request.method === 'GET') return state(room.roomId, chatParam(request))
   if (pathname === '/api/jo' && request.method === 'DELETE') {
     const chat = chatParam(request)
+    await removeJobs(room.roomId, chat)
     if (chat === undefined) await databaseQuery('DELETE FROM lifeos_jo_turns WHERE room_id = $1', [room.roomId])
     else await databaseQuery('DELETE FROM lifeos_jo_turns WHERE room_id = $1 AND chat_id IS NOT DISTINCT FROM $2::uuid', [room.roomId, chat])
     return state(room.roomId)
@@ -437,6 +481,7 @@ export async function handleJoChatRequest(request: Request, fetchImpl: typeof fe
     return state(room.roomId, chatParam(request))
   }
   if (pathname === '/api/jo/ask' && request.method === 'POST') return ask(room, request, fetchImpl)
+  if (pathname.startsWith('/api/jo/code/') && request.method === 'POST') return codeRequest(room, request, pathname.slice('/api/jo/code/'.length))
   if (pathname === '/api/jo/paid' && request.method === 'POST') return askAgain(room, request, 'paid', fetchImpl)
   if (pathname === '/api/jo/subscription' && request.method === 'POST') return askAgain(room, request, 'subscription', fetchImpl)
   return syncJson({ error: 'Not found' }, 404)
