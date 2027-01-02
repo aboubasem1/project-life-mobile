@@ -99,10 +99,11 @@ export function HomeComposer({ onCreate, onArea, onSearch, onOpenYo, search, onO
         role="combobox" aria-expanded={hits.length > 0} aria-controls={hits.length > 0 ? HITS_ID : undefined}
         aria-autocomplete="list" aria-activedescendant={activeMark !== null ? `${HITS_ID}-${activeMark}` : undefined}
         onChange={event => { change(event.target.value); setMarked(null) }} onKeyDown={event => {
-          if (event.key === 'ArrowDown') {
+          const plainArrow = hits.length > 0 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.nativeEvent.isComposing
+          if (event.key === 'ArrowDown' && plainArrow) {
             event.preventDefault()
             setMarked(current => moveHitSelection(current, hits.length, 1))
-          } else if (event.key === 'ArrowUp') {
+          } else if (event.key === 'ArrowUp' && plainArrow) {
             event.preventDefault()
             setMarked(current => moveHitSelection(current, hits.length, -1))
           } else if (event.key === 'Enter') {

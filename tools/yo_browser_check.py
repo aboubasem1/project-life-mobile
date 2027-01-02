@@ -155,9 +155,14 @@ def check(browser, root, width, height, shots=None):
     hits = focus_home.get_by_role("listbox", name="Suchtreffer")
     field.fill("A")
     expect(hits).to_have_count(0)
+    # With no results, keep native input keyboard behavior.
+    assert field.evaluate("el => el.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowDown', bubbles:true, cancelable:true}))")
     field.fill("Arbeit")
     expect(hits.get_by_role("option", name="Arbeit Projekt")).to_be_visible()
     assert hits.evaluate("el => el.scrollWidth <= el.clientWidth")
+    # Modified arrows remain text-editing commands, even with live hits.
+    assert field.evaluate("el => el.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowDown', shiftKey:true, bubbles:true, cancelable:true}))")
+    expect(hits.locator("[aria-selected=true]")).to_have_count(0)
     field.press("ArrowDown")
     expect(hits.locator("[aria-selected=true]")).to_have_count(1)
     field.fill("")
