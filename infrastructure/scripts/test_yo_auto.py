@@ -138,9 +138,13 @@ class YoAuto(unittest.TestCase):
     def test_check_changes_nothing(self):
         self.limit()
         text = self.go(mode="check")
-        self.assertIn("LIMIT_SOURCE=ok databases=1 notes=1\nLIMIT=codex until=2027-01-15T09:00Z", text)
+        self.assertIn("LIMIT_SOURCE=ok databases=1 notes=1\nNOTE seen=2027-01-15T08:00Z codex until=2027-01-15T09:00Z\nLIMIT=codex until=2027-01-15T09:00Z", text)
         self.assertIn("BOT=YO agent=codex home=- next=claude", text)
         self.assertEqual(self.agents(), ["codex"] * 3)
+
+    def test_check_names_a_note_it_does_not_understand(self):
+        self.limit(named=False, record={"provider": "codex", "providerSwitchedAtFence": 3})
+        self.assertIn("notes=1\nNOTE seen=2027-01-15T08:00Z unclear", self.go(mode="check"))
 
     def test_an_unreachable_orca_changes_nothing(self):
         self.limit()
