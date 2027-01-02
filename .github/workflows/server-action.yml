@@ -9,7 +9,7 @@ on:
         description: What to do
         required: true
         type: choice
-        options: [status, agents-check, bots-check, yo-claude, yo-codex, yo-auto-check, yo-auto-on, yo-auto-off, autonomy-check, autonomy-on, autonomy-off, gate-check, gate-on, gate-off, fix-codex-sandbox, connect-swarm, hermes-fallback, restart-lifeos, restart-paperclip, connect-voice, connect-analysis]
+        options: [status, cleanup-preview, agents-check, bots-check, yo-claude, yo-codex, yo-auto-check, yo-auto-on, yo-auto-off, autonomy-check, autonomy-on, autonomy-off, gate-check, gate-on, gate-off, fix-codex-sandbox, connect-swarm, hermes-fallback, restart-lifeos, restart-paperclip, connect-voice, connect-analysis]
       request_id:
         description: Own name of this request
         required: true
