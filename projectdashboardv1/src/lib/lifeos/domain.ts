@@ -58,6 +58,7 @@ export function createCapture(input: {
   fileStorageKey?: string
   fileContentType?: string
   fileSize?: number
+  tags?: string[]
   projectId?: string
   goalId?: string
   lifeArea?: LifeAreaKey
@@ -82,6 +83,7 @@ export function createCapture(input: {
     fileSize: input.fileSize,
     targetType: 'inbox',
     status: 'inbox',
+    tags: input.tags,
     projectId: input.projectId,
     goalId: input.goalId,
     lifeArea: parseLifeArea(input.lifeArea),
@@ -254,7 +256,7 @@ export function convertCapture(capture: Capture): ConvertResult {
         sourceUrl: capture.url,
         type: knowledgeType,
         topics: [],
-        tags: [],
+        ...(capture.tags?.length ? { tags: capture.tags } : { tags: [] }),
         lifeArea: capture.lifeArea,
         createdAt: now,
         updatedAt: now,

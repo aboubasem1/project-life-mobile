@@ -13,6 +13,7 @@ import {
 } from '../../lib/lifeos'
 import type { CaptureDecisionPreview, CaptureDecisionPreviewItem } from '../../lib/lifeos/types'
 import { maxDocumentBytes, readDocumentText, reviewDocument } from '../../lib/lifeos/documentReview'
+import { extractPdfText, maxImportBytes, suggestDocumentMeta, suggestImageMeta, type ImportMetaSuggestion } from '../../lib/lifeos/fileImport'
 import { uploadLifeOsFile } from '../../lib/objectStorage'
 import { memoText } from '../../lib/jo-chat'
 import { JoChat, JoTabs } from './JoChat'
@@ -132,6 +133,7 @@ export function CaptureSheet({
   initialClassifyAs,
   initialMode = 'default',
   inactive = false,
+  projects = [],
 }: {
   onClose: () => void
   homeAction?: string
@@ -139,6 +141,7 @@ export function CaptureSheet({
   initialTab?: 'capture' | 'ask'
   initialClassifyAs?: CaptureTargetType
   initialMode?: 'default' | 'shopping' | 'stock' | 'med-log' | 'goal' | 'finance' | 'list'
+  projects?: Array<{ id: string; label: string }>
   onOpenPrivateNotes?: (text: string) => void
   onOpenSource: (id: string) => void
   inactive?: boolean
@@ -148,6 +151,8 @@ export function CaptureSheet({
     url?: string
     fileName?: string
     fileKind?: 'file' | 'screenshot'
+    tags?: string[]
+    projectId?: string
     fileDataUrl?: string
     fileObjectId?: string
     fileStorageKey?: string
@@ -181,6 +186,8 @@ export function CaptureSheet({
   const [fileName, setFileName] = useState('')
   const [fileKind, setFileKind] = useState<'file' | 'screenshot' | undefined>(undefined)
   const [selectedFile, setSelectedFile] = useState<File | undefined>(undefined)
+  const [importMeta, setImportMeta] = useState<ImportMetaSuggestion | undefined>(undefined)
+  const [tagsDraft, setTagsDraft] = useState('')
   const [error, setError] = useState('')
   const [step, setStep] = useState<CaptureStep>('input')
   const [seconds, setSeconds] = useState(0)
@@ -323,6 +330,8 @@ export function CaptureSheet({
         url: url.trim() || ((homeAction === 'Link' || homeAction === 'Video') && /^https?:\/\/\S+$/i.test(raw.trim()) ? raw.trim() : undefined),
         fileName: fileName || undefined,
         fileKind,
+        tags: importMeta?.tags.length ? importMeta.tags : undefined,
+        projectId: importMeta?.projectId || undefined,
         ...attachment,
         classifyAs: options?.classifyAs ?? target,
         lifeArea,
@@ -436,6 +445,44 @@ export function CaptureSheet({
     setFileName(file.name)
     setFileKind(kind)
     setError('')
+  }
+
+  // Local file import: PDF text is read on-device, nothing is uploaded or sent to a model.
+  const onImportFile = async (file: File | undefined) => {
+    if (!file) return
+    setError('')
+    setImportMeta(undefined)
+    setTagsDraft('')
+    if (file.size > maxImportBytes) {
+      setError('Datei ist größer als 20 MB.')
+      return
+    }
+    if (file.type.startsWith('image/')) {
+      onFile(file)
+      const meta = suggestImageMeta(file.name)
+      setImportMeta({ title: meta.title, tags: meta.tags, kind: 'Foto', dates: [], amounts: [] })
+      setTagsDraft(meta.tags.join(', '))
+      if (!raw.trim()) setRaw(meta.title)
+      return
+    }
+    if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') {
+      setError('Bitte ein Bild oder ein PDF auswählen.')
+      return
+    }
+    setStep('processing')
+    try {
+      const text = await extractPdfText(new Uint8Array(await file.arrayBuffer()))
+      setRaw(text)
+      setDocumentText(true)
+      setPreview(undefined)
+      const meta = suggestDocumentMeta(text, projects)
+      setImportMeta(meta)
+      setTagsDraft(meta.tags.join(', '))
+    } catch (error) {
+      setError(error instanceof Error && error.message ? error.message : 'PDF konnte nicht gelesen werden.')
+    } finally {
+      setStep('input')
+    }
   }
 
   const stopTracks = () => {
@@ -801,12 +848,66 @@ export function CaptureSheet({
                     onChange={event => void importText(event.currentTarget.files?.[0])} />
                 </label>
               )}
+              {captureMode === 'default' && !raw && !fileName && !url && !audioRef && !documentText && (
+                <label className="text-field" style={{ minWidth: 0 }}>
+                  <span>Bild oder PDF importieren · Text wird auf dem Gerät gelesen</span>
+                  <input type="file" accept="image/*,application/pdf,.pdf" style={{ width: '100%', minHeight: 44 }}
+                    onChange={event => void onImportFile(event.currentTarget.files?.[0])} />
+                </label>
+              )}
               {review && (
                 <div role="status" style={{ overflowWrap: 'anywhere' }}>
                   <strong>{review.kind} · Text prüfen</strong>
                   <p className="field-hint">{[...review.amounts, ...review.dates].join(' · ') || 'Keine Beträge oder Fristen erkannt.'}</p>
                   <p className="field-hint">Nur Text wird gespeichert und ggf. synchronisiert. Tabellen stehen als Text am Ende. Keine automatische Fristübernahme.</p>
-                  <button type="button" className="small-button" onClick={() => { setRaw(''); setDocumentText(false) }}>Import verwerfen</button>
+                  <button type="button" className="small-button" onClick={() => { setRaw(''); setDocumentText(false); setImportMeta(undefined); setTagsDraft('') }}>Import verwerfen</button>
+                </div>
+              )}
+              {importMeta && step === 'input' && (
+                <div className="capture-adjust__stack" role="group" aria-label="Import-Vorschläge">
+                  <strong>{importMeta.kind} · Vorschläge prüfen</strong>
+                  <label className="text-field">
+                    <span>Tags (Komma)</span>
+                    <input
+                      className="capture-sheet__field"
+                      value={tagsDraft}
+                      onChange={event => {
+                        setTagsDraft(event.target.value)
+                        setImportMeta({
+                          ...importMeta,
+                          tags: event.target.value.split(',').map(tag => tag.trim()).filter(Boolean),
+                        })
+                      }}
+                    />
+                  </label>
+                  {importMeta.projectId && projects.some(project => project.id === importMeta.projectId) && (
+                    <div className="capture-adjust__options" role="group" aria-label="Projekt">
+                      <button
+                        type="button"
+                        className={!importMeta.projectId ? 'capture-option is-active' : 'capture-option'}
+                        onClick={() => setImportMeta({ ...importMeta, projectId: undefined })}
+                      >
+                        Kein Projekt
+                      </button>
+                      {projects.filter(project => project.id === importMeta.projectId).map(project => (
+                        <button
+                          key={project.id}
+                          type="button"
+                          className="capture-option is-active"
+                          onClick={() => setImportMeta({ ...importMeta, projectId: project.id })}
+                        >
+                          {project.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {!documentText && importMeta.dates.length > 0 && (
+                    <p className="field-hint">Fristen erkannt: {importMeta.dates.join(', ')} · keine automatische Übernahme.</p>
+                  )}
+                  {!documentText && importMeta.amounts.length > 0 && (
+                    <p className="field-hint">Beträge erkannt: {importMeta.amounts.join(', ')}</p>
+                  )}
+                  <button type="button" className="small-button" onClick={() => { setImportMeta(undefined); setTagsDraft('') }}>Vorschläge verwerfen</button>
                 </div>
               )}
 

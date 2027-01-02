@@ -175,6 +175,11 @@ export function normalizeCapture(raw: unknown): Capture | null {
     fileSize: asNumber(item.fileSize),
     targetType: pick(item.targetType, CAPTURE_TYPES, 'inbox'),
     status: pick(item.status, CAPTURE_STATUSES, 'inbox'),
+    tags: Array.isArray(item.tags)
+      ? [...new Set(item.tags
+        .filter((tag): tag is string => typeof tag === 'string' && Boolean(tag.trim()))
+        .map(tag => tag.trim()))]
+      : undefined,
     projectId: asOptionalString(item.projectId),
     goalId: asOptionalString(item.goalId),
     lifeArea: parseLifeArea(item.lifeArea),
