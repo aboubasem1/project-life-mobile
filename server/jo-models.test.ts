@@ -8,7 +8,7 @@ vi.mock('./ai-budget.ts', async original => ({
   releaseReservation: vi.fn(async () => { budget.order.push('release') }),
 }))
 
-import { askAbliteration, abliterationCeilingEur, abliterationConfigured, askFree, askPaid, assessQuestion, freeConfigured, paidCeilingEur, paidConfigured, resetFreeState } from './jo-models.ts'
+import { judgeLocally, askAbliteration, abliterationCeilingEur, abliterationConfigured, askFree, askPaid, assessQuestion, freeConfigured, paidCeilingEur, paidConfigured, resetFreeState } from './jo-models.ts'
 
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status })
 const messages = [{ role: 'user' as const, content: 'Hallo' }]
@@ -177,5 +177,13 @@ describe('abliteration model', () => {
   it('is off without a key', () => {
     vi.stubEnv('ABLITERATION_API_KEY', '')
     expect(abliterationConfigured()).toBe(false)
+  })
+})
+
+describe('local judgement', () => {
+  it('needs no service', () => {
+    expect(['Was ist ein Kompressor?', 'Wie viel Watt hat die Box?', 'Wann war das?'].map(judgeLocally)).toEqual(['simple', 'simple', 'simple'])
+    expect(['Erstelle einen Plan für die Woche', 'Warum wird der Akku heiß?', 'Idee: Box mieten', 'x '.repeat(300)].map(judgeLocally)).toEqual(['hard', 'hard', 'hard', 'hard'])
+    expect(['Fasse meine Notizen zusammen', 'Was ist ' + 'sehr '.repeat(20)].map(judgeLocally)).toEqual(['medium', 'medium'])
   })
 })

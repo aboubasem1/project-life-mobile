@@ -8,8 +8,8 @@ import { SyncHttpError } from './http-error.js'
 import { chooseRoute, isPrivateDoc, selectContext } from './jo-policy.js'
 import {
   PAID_MODEL, PAID_MONTHLY_EUR, VENICE_MODEL, askVenice, veniceConfigured, veniceCeilingEur, askFree, askPaid, assessQuestion, freeConfigured, paidCeilingEur, paidConfigured, paidSpentEur, type JoMessage,
-  ABLITERATION_MODEL, askAbliteration, abliterationConfigured, abliterationCeilingEur,
-} from './jo-models.js'
+  ABLITERATION_MODEL, askAbliteration, abliterationConfigured, abliterationCeilingEur, askClaude, claudeConfigured, judgeLocally } from './jo-models.js'
+import { readLimits } from './jo-limits.js'
 import { readSyncJson, syncJson } from './sync-core.js'
 import { getRoom } from './sync-store.js'
 import { documentsFromLifeOs, type KnowledgeDoc } from '../projectdashboardv1/src/lib/lifeos/knowledgeRank.js'
@@ -82,6 +82,17 @@ async function readFreeOnly(roomId: string): Promise<boolean> {
   return result.rows[0]?.free_only ?? true
 }
 
+type ClaudeState = { ready: boolean; on: boolean; privateOk: boolean }
+
+/** `on` lets Claude step in for ordinary questions, `privateOk` also for private ones. Both are the owner's own choice. */
+async function readClaude(roomId: string): Promise<ClaudeState> {
+  const result = await databaseQuery<{ claude_on: boolean; claude_private: boolean }>('SELECT claude_on, claude_private FROM lifeos_jo_settings WHERE room_id = $1', [roomId])
+  const on = result.rows[0]?.claude_on ?? false
+  return { ready: claudeConfigured(), on, privateOk: on && (result.rows[0]?.claude_private ?? false) }
+}
+
+const EFFORT = { simple: 'low', medium: 'medium', hard: 'high' } as const
+
 /** A restart can interrupt an answer. Close such turns so the chat and a new confirmation stay usable. */
 async function closeInterrupted(roomId: string): Promise<void> {
   await databaseQuery(`
@@ -143,6 +154,7 @@ async function state(roomId: string, chat?: string | null): Promise<Response> {
     venice: { ready: veniceConfigured(), model: VENICE_MODEL.id, maxEur: veniceCeilingEur() },
     abliteration: { ready: abliterationConfigured(), model: ABLITERATION_MODEL.id, maxEur: abliterationCeilingEur() },
     subscription: await readSubscription(roomId),
+    claude: await readClaude(roomId),
     codeReady: codeReady(roomId),
     turns: turns.map(turn => jobs.has(turn.id) ? { ...turn, job: jobs.get(turn.id) } : turn),
   })
@@ -261,17 +273,37 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
   }
   const subscription = await readSubscription(room.roomId)
   // Private questions leave the server only for the owner's own ChatGPT plan, and only after consent.
-  if (context.private && subscription.ready && subscription.privateOk) {
+  const claude = await readClaude(room.roomId)
+  const planTakes = subscription.ready && subscription.privateOk
+  const claudeTakes = claude.ready && claude.privateOk && !await readFreeOnly(room.roomId)
+  if (context.private && (planTakes || claudeTakes)) {
+    const messages = buildMessages(question, context.hits, answered(turns).slice(-HISTORY_TURNS), style)
+    // Judged here, because no other service may see the question.
+    const difficulty = judgeLocally(question)
+    const base = { private: true, sources: context.hits.map(sourceOf) }
+    const why: string[] = []
     try {
-      const result = await askSubscription(room.roomId, buildMessages(question, context.hits, answered(turns).slice(-HISTORY_TURNS), style))
+      if (planTakes) {
+        try {
+          const result = await askSubscription(room.roomId, messages, EFFORT[difficulty])
+          await finish(id, { ...base, answer: result.content, route: 'subscription', model: result.model, notice: context.hits.length ? undefined : general })
+          return state(room.roomId, chat)
+        } catch (error) {
+          if (!claudeTakes) throw error
+          why.push(`ChatGPT-Abo: ${messageOf(error)}`)
+        }
+      } else if (subscription.limited) why.push('ChatGPT-Abo: Limit erreicht.')
+      // Read the switches again: the plan may have taken long, and a withdrawn consent counts at once.
+      if (!(await readClaude(room.roomId)).privateOk || await readFreeOnly(room.roomId)) throw new SyncHttpError(409, 'Claude ist ausgeschaltet.')
+      const result = await askClaude(messages, room.roomId, difficulty, fetchImpl)
       await finish(id, {
-        answer: result.content, route: 'subscription', model: result.model, private: true, sources: context.hits.map(sourceOf),
-        notice: context.hits.length ? undefined : general,
+        ...base, answer: result.content, route: 'paid', model: result.model, costEur: result.costEur,
+        notice: [...why, ...(context.hits.length ? [] : [general])].join(' ') || undefined,
       })
     } catch (error) {
       await finish(id, {
         answer: context.hits.length ? 'Dazu passen diese Einträge in LifeOS.' : 'Dazu habe ich in LifeOS nichts gefunden.',
-        route: 'sources', private: true, sources: context.hits.map(sourceOf), notice: `${messageOf(error)} Deshalb nur Fundstellen.`,
+        ...base, route: 'sources', notice: `${[...why, messageOf(error)].join(' ')} Deshalb nur Fundstellen.`,
       })
     }
     return state(room.roomId, chat)
@@ -293,7 +325,7 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
   }
   // The owner allowed automatic paid answers for questions that are not private, once the switch is off.
   const answerable = !context.private && !(assessment?.need === 'lookup' && context.hits.length > 0)
-  const payable = answerable && paidConfigured()
+  const payable = answerable && (paidConfigured() || (claude.ready && claude.on))
   const included = answerable && subscription.ready
   if (route === 'sources' && !included && !(payable && !await readFreeOnly(room.roomId))) {
     const notice = context.inherited
@@ -309,12 +341,13 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
   const history = answered(turns).filter(turn => !turn.private).slice(-HISTORY_TURNS)
   const messages = buildMessages(question, docs, history, style)
   const base = { private: false, sources: docs.map(sourceOf) }
+  const difficulty = assessment?.available ? assessment.difficulty : judgeLocally(question)
   // Why the services before it gave no answer, so a switch to a weaker model never goes unnoticed.
   const refusals: string[] = []
-  // The owner's order: the plan he already pays for, then the paid model if he allows it, and free models last.
+  // The owner's order: the plan he already pays for, then Claude and the paid model if he allows it, and free models last.
   if (included) {
     try {
-      const result = await askSubscription(room.roomId, messages)
+      const result = await askSubscription(room.roomId, messages, EFFORT[difficulty])
       await finish(id, { ...base, answer: result.content, route: 'subscription', model: result.model, notice: docs.length ? undefined : general })
       return state(room.roomId, chat)
     } catch (error) {
@@ -322,8 +355,20 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
     }
   } else if (subscription.limited) refusals.push('ChatGPT-Abo: Limit erreicht.')
   else if (subscription.needsLogin) refusals.push('ChatGPT-Abo: bitte unter Einstellungen → Integrationen neu anmelden.')
-  // Read the switch again: it may have been turned on in the meantime.
-  if (payable && !await readFreeOnly(room.roomId)) {
+  // Read the switches again: they may have changed in the meantime.
+  if (claude.ready && answerable && (await readClaude(room.roomId)).on && !await readFreeOnly(room.roomId)) {
+    try {
+      const result = await askClaude(messages, room.roomId, difficulty, fetchImpl)
+      await finish(id, {
+        ...base, answer: result.content, route: 'paid', model: result.model, costEur: result.costEur,
+        notice: [...refusals, ...(docs.length ? [] : [general])].join(' ') || undefined,
+      })
+      return state(room.roomId, chat)
+    } catch (error) {
+      refusals.push(`Claude: ${messageOf(error)}`)
+    }
+  }
+  if (payable && paidConfigured() && !await readFreeOnly(room.roomId)) {
     try {
       const result = await askPaid(messages, room.roomId, fetchImpl)
       await finish(id, {
@@ -332,7 +377,7 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
         route: 'paid',
         model: result.model,
         costEur: result.costEur,
-        notice: docs.length ? undefined : general,
+        notice: [...refusals, ...(docs.length ? [] : [general])].join(' ') || undefined,
       })
       return state(room.roomId, chat)
     } catch (error) {
@@ -442,7 +487,7 @@ async function askAgain(room: Room, request: Request, via: 'subscription' | 'pai
   try {
     const result = via === 'paid'
       ? await askPaid(messages, room.roomId, fetchImpl)
-      : { ...await askSubscription(room.roomId, messages), costEur: 0 }
+      : { ...await askSubscription(room.roomId, messages, 'high'), costEur: 0 }
     await finish(id, {
       answer: result.content || 'Das Modell hat keinen Text geliefert.',
       route: via,
@@ -472,14 +517,21 @@ export async function handleJoChatRequest(request: Request, fetchImpl: typeof fe
     return state(room.roomId)
   }
   if (pathname === '/api/jo/settings' && request.method === 'PUT') {
-    const body = await readSyncJson<{ freeOnly?: unknown }>(request)
-    if (typeof body?.freeOnly !== 'boolean') throw new SyncHttpError(422, 'Ungültige Einstellung.')
+    const body = await readSyncJson<{ freeOnly?: unknown; claudeOn?: unknown; claudePrivate?: unknown }>(request)
+    const values = [body?.freeOnly, body?.claudeOn, body?.claudePrivate]
+    if (values.every(value => value === undefined) || values.some(value => value !== undefined && typeof value !== 'boolean')) throw new SyncHttpError(422, 'Ungültige Einstellung.')
+    if ((body.claudeOn || body.claudePrivate) && !claudeConfigured()) throw new SyncHttpError(503, 'Claude ist nicht eingerichtet.')
+    if (body.claudePrivate && body.claudeOn !== true && !(await readClaude(room.roomId)).on) throw new SyncHttpError(409, 'Schalte zuerst Claude ein.')
+    // Without Claude there is no consent for private questions either, so a later switch starts without it.
+    const [freeOnly, claudeOn, claudePrivate] = [body.freeOnly ?? null, body.claudeOn ?? null, body.claudeOn === false ? false : body.claudePrivate ?? null]
     await databaseQuery(`
-      INSERT INTO lifeos_jo_settings (room_id, free_only) VALUES ($1, $2)
-      ON CONFLICT (room_id) DO UPDATE SET free_only = EXCLUDED.free_only, updated_at = now()
-    `, [room.roomId, body.freeOnly])
+      INSERT INTO lifeos_jo_settings (room_id, free_only, claude_on, claude_private) VALUES ($1, COALESCE($2::boolean, true), COALESCE($3::boolean, false), COALESCE($4::boolean, false))
+      ON CONFLICT (room_id) DO UPDATE SET free_only = COALESCE($2::boolean, lifeos_jo_settings.free_only), claude_on = COALESCE($3::boolean, lifeos_jo_settings.claude_on),
+        claude_private = COALESCE($4::boolean, lifeos_jo_settings.claude_private), updated_at = now()
+    `, [room.roomId, freeOnly, claudeOn, claudePrivate])
     return state(room.roomId, chatParam(request))
   }
+  if (pathname === '/api/jo/limits' && request.method === 'GET') return syncJson({ ok: true, limits: await readLimits(room.roomId, await readSubscription(room.roomId), await readClaude(room.roomId), await readFreeOnly(room.roomId)) })
   if (pathname === '/api/jo/ask' && request.method === 'POST') return ask(room, request, fetchImpl)
   if (pathname.startsWith('/api/jo/code/') && request.method === 'POST') return codeRequest(room, request, pathname.slice('/api/jo/code/'.length))
   if (pathname === '/api/jo/paid' && request.method === 'POST') return askAgain(room, request, 'paid', fetchImpl)

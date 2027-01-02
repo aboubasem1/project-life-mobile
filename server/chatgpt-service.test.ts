@@ -41,7 +41,7 @@ describe('ChatGPT service', () => {
     if (url.endsWith('/openid-configuration')) return json({ jwks_uri: 'https://auth.openai.com/.well-known/jwks.json', revocation_endpoint: 'https://auth.openai.com/revoke' })
     if (url.endsWith('/jwks.json')) return json({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'k1' }] })
     if (url.endsWith('/oauth/token')) return refresh()
-    if (url.endsWith('/v1/models')) return json({ models: [{ slug: 'hidden', visibility: 'hide' }, { slug: 'top', visibility: 'list' }, { slug: 'small', visibility: 'list' }] })
+    if (url.endsWith('/v1/models')) return json({ models: [{ slug: 'hidden', visibility: 'hide' }, { slug: 'top', visibility: 'list' }, { slug: 'small', visibility: 'list' }, { slug: 'gpt-9-mini', visibility: 'list' }] })
     if (url.endsWith('/v1/responses')) return answer()
     if (url.endsWith('/revoke')) return new Response('', { status: 200 })
     throw new Error(`unexpected ${url}`)
@@ -126,6 +126,20 @@ describe('ChatGPT service', () => {
     const sent = calls.find(call => call.url.endsWith('/responses'))!
     expect(sent.auth).toBe('Bearer access-0')
     expect(JSON.parse(sent.body)).toEqual({ model: 'top', instructions: 'Regeln', input: [{ role: 'user', content: 'Frage' }], store: false, stream: true })
+  })
+
+  it('chooses by effort, and goes on without it when the provider refuses the field', async () => {
+    await login()
+    const ask = (effort?: 'low' | 'high') => service.ask('room', 'R', [], effort)
+    const sent = () => calls.filter(call => call.url.endsWith('/responses')).map(call => { const body = JSON.parse(call.body) as { model: string; reasoning?: unknown }; return [body.model, body.reasoning] })
+    await ask('low'); await ask('high')
+    expect(sent()).toEqual([['gpt-9-mini', { effort: 'low' }], ['top', { effort: 'high' }]])
+    calls = []
+    const good = answer
+    answer = () => { answer = good; return json({ error: { code: 'unknown_parameter' } }, 400) }
+    expect((await ask('high')).content).toBe('Hallo Welt')
+    await ask('high')
+    expect(sent()).toEqual([['top', { effort: 'high' }], ['top', undefined], ['top', undefined]])
   })
 
   it('serves only the connected room', async () => {

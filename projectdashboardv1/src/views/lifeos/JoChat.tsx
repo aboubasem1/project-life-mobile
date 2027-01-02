@@ -2,7 +2,7 @@ import { blindReview, detectSkill } from '../../lib/jo-skills'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowUp, Check, CodeXml, Copy, LockKeyhole, Menu, Mic, SlidersHorizontal, Sparkles, SquarePen, X } from 'lucide-react'
 import {
-  askJo, askJoVenice, askJoAbliteration, askJoPaid, askJoSubscription, clearJo, deleteJoChat, formatEur, isStatusTurn, joChatPaired, loadJo, loadJoStyle, routeLabel, saveJoStyle, setJoFreeOnly, type JoState, type JoTurn,
+  askJo, askJoVenice, askJoAbliteration, askJoPaid, askJoSubscription, clearJo, deleteJoChat, formatEur, isStatusTurn, joChatPaired, loadJo, loadJoStyle, routeLabel, saveJoStyle, setJoClaude, setJoFreeOnly, type JoState, type JoTurn,
 } from '../../lib/jo-chat'
 import { codeAction, isCodeActive, startCode } from '../../lib/jo-code'
 import { joAnswerText } from '../../lib/jo-style'
@@ -426,6 +426,7 @@ export function JoChat({ externalOnly = false, sendOnce, tabs, question, onQuest
               onProvider={setProvider}
               onStyle={next => { setStyle(next); saveJoStyle(next) }}
               onFreeOnly={next => { setConfirmPaid(''); setProvider('auto'); void run('setting', () => setJoFreeOnly(next, chatRef.current)) }}
+              onClaude={change => void run('setting', () => setJoClaude(change, chatRef.current))}
               onSkill={name => { onQuestion(`${name}: ${question}`); setPanel(''); window.setTimeout(() => inputRef.current?.focus()) }}
               onHide={closePanel} />
           )}
