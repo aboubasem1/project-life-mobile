@@ -5,7 +5,9 @@
   "adapterConfig": {
     "provider": "openrouter",
     "model": "anthropic/claude-haiku-5.5",
-    "enabledToolsets": ["lifeos_read"],
+    "enabledToolsets": [
+      "lifeos_read"
+    ],
     "persistSession": false,
     "maxTurnsPerRun": 20,
     "timeoutSec": 600,
@@ -13,10 +15,16 @@
     "env": {
       "HERMES_FINISH_TASK": "done",
       "HERMES_HOME": "/paperclip/.hermes-analysis"
-    }
+    },
+    "hermesCommand": "/paperclip/.hermes-analysis/analysis-answer-guard.cjs"
   },
   "runtimeConfig": {
-    "heartbeat": { "enabled": true, "intervalSec": 0, "wakeOnDemand": true, "maxConcurrentRuns": 1 }
+    "heartbeat": {
+      "enabled": true,
+      "intervalSec": 0,
+      "wakeOnDemand": true,
+      "maxConcurrentRuns": 1
+    }
   },
   "instructionsBundle": {
     "files": {

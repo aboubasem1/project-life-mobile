@@ -88,6 +88,10 @@ def install(key):
         files["plugins/lifeos-read/" + name] = (HERE / "lifeos-read" / name).read_text()
     for name, text in files.items():
         box('umask 077; cat > "$1.new" && mv "$1.new" "$1"', f"{OWN}/{name}", stdin=text)
+    guard = f"{OWN}/analysis-answer-guard.cjs"
+    box('umask 077; cat > "$1.new" && chmod 700 "$1.new" && mv "$1.new" "$1"', guard,
+        stdin=(HERE / "analysis-answer-guard.cjs").read_text())
+    box('"$1" --version', guard)
     print("SETTINGS=installed", flush=True)
 
 

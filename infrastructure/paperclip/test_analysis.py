@@ -3,6 +3,7 @@ import io
 import json
 import os
 import pathlib
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -74,6 +75,38 @@ class PluginTests(unittest.TestCase):
                 self.assertEqual(json.loads(sent.data)["params"]["name"], "memory_search")
                 with patch.object(self.plugin.urllib.request, "urlopen", side_effect=OSError("secret address")):
                     self.assertEqual(json.loads(self.tools["knowledge_read"]({"id": "x"})), {"error": "OSError"})
+
+
+class AnswerGuardTests(unittest.TestCase):
+    def run_guard(self, body, code=0, suffix="\nsession_id: test\n"):
+        with tempfile.TemporaryDirectory() as home:
+            hermes = pathlib.Path(home) / "hermes"
+            hermes.write_text("#!/usr/bin/env node\nprocess.stdout.write(" + json.dumps(body + suffix) +
+                              "); process.exitCode = " + str(code) + ";\n")
+            hermes.chmod(0o700)
+            env = dict(os.environ, PATH=home + os.pathsep + os.environ["PATH"])
+            return subprocess.run(["node", str(HERE / "analysis-answer-guard.cjs"), "chat", "-q", "test", "-Q"],
+                                  env=env, text=True, capture_output=True, timeout=10)
+
+    def test_exact_limit_is_passed_without_changes(self):
+        for body in ("a" * 1800, "😀" * 900):
+            result = self.run_guard(body)
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, body + "\nsession_id: test\n")
+
+    def test_over_limit_never_publishes_partial_answer(self):
+        for body in ("a" * 1801, "😀" * 901):
+            result = self.run_guard(body)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("1800", result.stderr)
+
+    def test_failed_or_invalid_output_is_not_published(self):
+        for body, code, suffix in (("answer", 1, "\nsession_id: test\n"),
+                                   ("answer", 0, ""), ("", 0, "\nsession_id: test\n")):
+            result = self.run_guard(body, code, suffix)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, "")
 
 
 class ConnectTests(unittest.TestCase):
@@ -163,6 +196,8 @@ class ConnectTests(unittest.TestCase):
         self.assertFalse(stopped)
         hired = next(body for _, path, body in calls if path.endswith("agent-hires"))
         self.assertEqual(hired["adapterConfig"]["enabledToolsets"], ["lifeos_read"])
+        self.assertEqual(hired["adapterConfig"]["hermesCommand"], "/paperclip/.hermes-analysis/analysis-answer-guard.cjs")
+        self.assertTrue(any("chmod 700" in script and args[0].endswith("analysis-answer-guard.cjs") for script, args, _ in boxes))
         self.assertEqual(hired["adapterConfig"]["env"]["LIFEOS_READ_URL"], "https://example.org/api/mcp")
         self.assertNotIn("lm_x", json.dumps(calls))
         self.assertNotIn(("POST", "/agents/n/pause", {}), calls)
@@ -174,6 +209,8 @@ class ConnectTests(unittest.TestCase):
         calls, _, stopped = self.finish("short guide for agents", existing=True)
         self.assertFalse(stopped)
         self.assertIn(("POST", "/agents/n/resume", {}), calls)
+        updated = next(body for method, path, body in calls if method == "PATCH" and path == "/agents/n")
+        self.assertEqual(updated["adapterConfig"]["hermesCommand"], "/paperclip/.hermes-analysis/analysis-answer-guard.cjs")
         self.assertFalse([path for _, path, _ in calls if path.endswith("agent-hires")])
 
     def test_failed_trial_takes_back(self):
