@@ -27,6 +27,13 @@ export function ContextMenu({ x, y, items, onSelect, onClose, title }: ContextMe
 
   useEffect(() => {
     if (!armed) return
+    const before = document.activeElement as HTMLElement | null
+    ref.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true })
+    return () => before?.focus({ preventScroll: true })
+  }, [armed])
+
+  useEffect(() => {
+    if (!armed) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
     }

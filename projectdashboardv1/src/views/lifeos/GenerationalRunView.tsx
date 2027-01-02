@@ -208,7 +208,7 @@ export function GenerationalRunView({
   const week = run.reviews.at(-1)
 
   return (
-    <LifeOsPage eyebrow="Arbeitsbereich" title="Generational Run">
+    <LifeOsPage title="Generational Run">
       <div className="run-stack">
         <section className="card" aria-labelledby="run-priority">
           <h3 id="run-priority">Nächste Priorität</h3>

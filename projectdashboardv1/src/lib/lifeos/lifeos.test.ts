@@ -392,7 +392,7 @@ describe('life areas', () => {
       signals: [],
     })
     const concentration = insights.find(item => item.type === 'area_project_concentration')
-    expect(concentration?.message).toContain('Work')
+    expect(concentration?.message).toContain('Arbeit')
     expect(concentration?.message.toLowerCase()).not.toContain('neglect')
     expect(insights.some(item => item.title.toLowerCase().includes('score'))).toBe(false)
   })

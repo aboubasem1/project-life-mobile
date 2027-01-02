@@ -121,7 +121,7 @@ function ProposalCard({ proposal, onDone, onError, busy, onBusy }: {
     onBusy(true)
     try {
       if (discard) onDone(await rejectProposal(proposal.id), 'Vorschlag verworfen.')
-      else onDone(await acceptProposal({ ...proposal, title: title.trim() }, area, topics), 'In der Wissensbibliothek gespeichert.')
+      else onDone(await acceptProposal({ ...proposal, title: title.trim() }, area, topics), 'Im Wissen gespeichert.')
     } catch (reason) {
       onError((reason as Error).message)
     } finally {

@@ -10,7 +10,6 @@ export function InsightsView({
 }) {
   return (
     <LifeOsPage
-      eyebrow="Learn"
       title="Insights"
       action={<button type="button" className="small-button" onClick={onRefresh}>Neu berechnen</button>}
     >

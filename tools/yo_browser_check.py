@@ -143,7 +143,7 @@ def check(browser, root, width, height, shots=None):
     assert launcher.bounding_box()["height"] >= 44
     page.get_by_role("button", name="Navigation öffnen").click()
     areas = page.get_by_role("dialog", name="Alle Bereiche")
-    expect(areas.locator(".areaGrid button")).to_have_count(32)
+    expect(areas.locator(".areaGrid button")).to_have_count(28)
     areas.get_by_role("searchbox").fill("Reels")
     expect(areas.locator(".areaGrid button")).to_have_count(2)
     areas.get_by_role("button", name="Schließen").click()
@@ -172,7 +172,7 @@ def check(browser, root, width, height, shots=None):
     expect(focus_home.get_by_role("button", name="Diktieren")).to_be_visible()
     focus_home.get_by_role("button", name="Hinzufügen", exact=True).click()
     additions = page.get_by_role("dialog", name="Hinzufügen")
-    for item in ["Task erstellen", "Notiz", "Link", "Video", "Reel-Transkript", "Upload"]:
+    for item in ["Aufgabe erstellen", "Notiz", "Link", "Video", "Reel-Transkript", "Upload"]:
         expect(additions.get_by_role("button", name=item, exact=True)).to_be_visible()
     additions.get_by_role("button", name="Schließen").click()
     expect(dialog).not_to_be_visible()
@@ -269,6 +269,38 @@ def check(browser, root, width, height, shots=None):
     logs.locator("summary").focus()
     page.keyboard.press("Enter")
     expect(logs).to_have_attribute("open", "")
+    # Plan: one menu per task, closing it returns the focus.
+    page.evaluate("location.hash = '/lab/plan'")
+    titles = page.locator(".plan-task strong")
+    expect(titles.first).to_have_text("Test 1")
+    more = page.get_by_role("button", name="Aktionen für Test 1", exact=True)
+    more.click()
+    expect(page.get_by_role("menuitem", name="Fokus starten")).to_be_focused()
+    expect(page.get_by_role("menuitem", name="Nach oben")).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(more).to_be_focused()
+    more.click()
+    page.get_by_role("menuitem", name="Nach unten").click()
+    expect(titles.first).to_have_text("Test 2")
+    page.get_by_role("button", name="Test 2 erledigen").click()
+    expect(page.get_by_role("button", name="Test 2 als offen markieren")).to_have_attribute("aria-pressed", "true")
+    # Review: the period switch changes the chart, details start closed.
+    page.evaluate("location.hash = '/lab'")
+    expect(page.locator(".review-bars > div")).to_have_count(7)
+    page.get_by_role("radio", name="Jahr").check()
+    expect(page.locator(".review-bars > div")).to_have_count(12)
+    expect(page.get_by_role("grid", name="Monatskalender")).not_to_be_visible()
+    page.locator("summary", has_text="Kalender").click()
+    expect(page.get_by_role("grid", name="Monatskalender")).to_be_visible()
+    # Lab: on the phone a list of areas with a way back.
+    page.evaluate("location.hash = '/lab/daten/overview'")
+    if width <= 860:
+        page.locator(".lab-areas").get_by_role("button", name="Einkauf").click()
+        expect(page.get_by_role("heading", name="Einkauf", level=1)).to_be_visible()
+        page.get_by_role("button", name="Zurück zum Lab").click()
+        expect(page.get_by_role("heading", name="Lab", level=1)).to_be_visible()
+    else:
+        expect(page.get_by_role("tab", name="Einkauf")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     assert not errors, errors
     context.close()

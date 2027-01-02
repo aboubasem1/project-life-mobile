@@ -58,11 +58,11 @@ export const LAB_DATA_AREAS: LabDataArea[] = [
   },
   {
     id: 'todos',
-    label: 'Todos',
+    label: 'Aufgaben',
     hint: 'Offene Aufgaben',
     icon: ListTodo,
     group: 'focus',
-    quickAction: { id: 'capture-task', label: 'Neue Aufgabe' },
+    quickAction: { id: 'capture-task', label: 'Aufgabe' },
   },
   {
     id: 'stock',
@@ -70,7 +70,7 @@ export const LAB_DATA_AREAS: LabDataArea[] = [
     hint: 'Supplements',
     icon: Package,
     group: 'focus',
-    quickAction: { id: 'capture-stock', label: 'Bestand erfassen' },
+    quickAction: { id: 'capture-stock', label: 'Produkt' },
   },
   {
     id: 'medications',
@@ -86,18 +86,18 @@ export const LAB_DATA_AREAS: LabDataArea[] = [
     hint: 'Fortschritt',
     icon: Target,
     group: 'growth',
-    quickAction: { id: 'capture-goal', label: 'Fortschritt' },
+    quickAction: { id: 'capture-goal', label: 'Ziel' },
   },
   {
     id: 'stats',
-    label: 'Stats',
+    label: 'Statistik',
     hint: 'Woche',
     icon: BarChart3,
     group: 'growth',
   },
   {
     id: 'shopping',
-    label: 'Kaufliste',
+    label: 'Einkauf',
     hint: 'Offene Artikel',
     icon: ShoppingCart,
     group: 'org',
@@ -117,7 +117,7 @@ export const LAB_DATA_AREAS: LabDataArea[] = [
     hint: 'Packen und Merken',
     icon: BookOpen,
     group: 'org',
-    quickAction: { id: 'capture-list', label: 'Neue Liste' },
+    quickAction: { id: 'capture-list', label: 'Liste' },
   },
 ]
 
@@ -128,7 +128,7 @@ export const LAB_DATA_GROUPS: Array<{
 }> = [
   {
     id: 'focus',
-    label: 'Heute im Fokus',
+    label: 'Alltag',
     sectionIds: ['overview', 'todos', 'medications', 'stock'],
   },
   {

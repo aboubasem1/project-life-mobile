@@ -46,7 +46,7 @@
 .focus-home__complete > svg { flex:none; color:var(--success); }
 .focus-home__complete strong, .focus-home__complete small { display:block; }
 .focus-home__complete small { color:var(--text-soft); font-size:.8rem; margin-top:3px; }
-.focus-home-return { display:flex; align-items:center; gap:8px; width:fit-content; min-height:44px; padding:0 12px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface); color:var(--text); cursor:pointer; }
+.focus-home-return { display:flex; align-items:center; gap:8px; width:fit-content; min-height:44px; padding:0 12px; border:1px solid var(--border); border-radius:var(--radius-control); background:var(--surface); color:var(--text); font:inherit; font-size:14px; cursor:pointer; }
 @media (max-width: 390px) { .focus-home { gap:20px; padding:10px 0 18px; } .focus-home__hero { padding:5px 0; } }
 @media (prefers-reduced-motion: reduce) { .focus-home *, .yo-launcher--hero { transition:none!important; animation:none!important; } }
 
@@ -69,11 +69,14 @@
   display:flex; align-items:center; gap:7px; color:var(--ink); border:0; background:none;
   min-height:44px; min-width:44px; justify-content:center; cursor:pointer;
 }
-.focus-home .home-gate,.focus-home__priorities,.home-brief {
+.focus-home__priorities,.home-brief {
   border-radius:20px; border:1px solid var(--border); background:var(--paper);
   box-shadow:0 9px 24px #52433509,0 2px 4px #55452e04;
 }
-.focus-home .home-gate { padding:0 15px; border-radius:24px; font-size:14px; }
+.focus-home .home-gate {
+  padding:0 15px; border-radius:999px; font-size:14px;
+  background:var(--tile); box-shadow:var(--tile-shadow); color:var(--tile-ink);
+}
 .home-bar .mobile-header__actions b {
   background:linear-gradient(155deg,#6a7180,#414654); color:white; border-radius:32px;
 }
@@ -105,9 +108,6 @@
 .home-brief small,.home-brief p { display:block; font-size:14px; font-weight:400; margin:4px 0; color:var(--text-soft); overflow-wrap:anywhere; }
 .home-brief h3 { font-size:15px; margin:16px 0 8px; padding-top:14px; border-top:1px solid var(--border); }
 @media (max-width:860px) {
-  .life-app--heute .mobile-header.home-bar { background:var(--bg); border:0; }
-  .home-bar .brand--mobile { gap:7px; color:#528fc4; }
-  .life-app--heute .home-bar .brand--mobile strong { text-transform:none; letter-spacing:-.05em; font-size:21px; color:var(--text); }
   .home-bar time { font-size:12px; font-weight:400; color:var(--text-soft); letter-spacing:0; text-transform:none; border-left:1px solid var(--border); padding-left:8px; }
   .home-bar .mobile-header__actions b { width:34px; height:34px; display:grid; place-items:center; font-size:13px; }
 }

@@ -910,7 +910,7 @@ export function CaptureSheet({
                   className={!lifeArea ? 'capture-option is-active' : 'capture-option'}
                   onClick={() => setLifeArea(undefined)}
                 >
-                  Unclassified
+                  Ohne Bereich
                 </button>
                 {LIFE_AREAS.map(area => (
                   <button

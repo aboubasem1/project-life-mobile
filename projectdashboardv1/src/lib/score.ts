@@ -56,7 +56,7 @@ function numericScores(goals: ScoreGoals) {
     { key: 'proteinGrams' as const, threshold: proteinGoal, points: 5, label: `Protein ≥${proteinGoal} g` },
     { key: 'waterLiters' as const, threshold: 2.5, points: 5, label: 'Wasser ≥2.5 L' },
     { key: 'deepWorkHours' as const, threshold: 2, points: 5, label: 'Deep Work ≥2 h' },
-    { key: 'tasksDone' as const, threshold: 3, points: 4, label: 'Tasks ≥3' },
+    { key: 'tasksDone' as const, threshold: 3, points: 4, label: 'Aufgaben ≥3' },
   ]
 }
 

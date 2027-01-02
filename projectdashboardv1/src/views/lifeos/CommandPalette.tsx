@@ -15,7 +15,7 @@ const COMMANDS: Command[] = [
   { id: 'capture', title: 'Neu erfassen', hint: 'Aufgabe, Notiz oder Idee', action: 'capture' },
   { id: 'inbox', title: 'Eingang öffnen', hint: 'Organisieren', view: 'inbox' },
   { id: 'knowledge', title: 'Wissen', hint: 'Gespeichertes Wissen', view: 'knowledge' },
-  { id: 'decisions', title: 'Entscheidungen', hint: 'Entscheidungstagebuch', view: 'decisions' },
+  { id: 'decisions', title: 'Entscheidungen', hint: 'Warum du etwas tust', view: 'decisions' },
   { id: 'reviews', title: 'Reviews', hint: 'Täglich bis jährlich', view: 'reviews' },
   { id: 'signals', title: 'Signale', hint: 'Messen', view: 'signals' },
   { id: 'insights', title: 'Insights', hint: 'Nur belegte Muster', view: 'insights' },

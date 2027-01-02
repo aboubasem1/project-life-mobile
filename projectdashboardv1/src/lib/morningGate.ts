@@ -205,7 +205,7 @@ export const DEFAULT_MORNING_RITUAL_RULES: MorningRitualStepRules = {
   coldShower: 'Atmen. Bleib stehen. Danach bewusst bestätigen.',
   winnerPose: 'Brust offen, Blick fest.',
   prayer: 'In Ruhe bleiben. Danach öffnet sich Heute.',
-  energy: 'Kurz ehrlich einchecken, dann die Todos ansehen.',
+  energy: 'Kurz ehrlich einchecken, dann die Aufgaben ansehen.',
   headRecovery: 'Wie ist die Stimmung, wie war die Nacht — ohne Werte, ohne Notiz.',
   todos: 'Schau deine Anker einmal bewusst an.',
   workout: 'Jede Wiederholung bewusst zählen.',
@@ -338,7 +338,7 @@ export function morningRitualMeta(
     case 'headRecovery':
       return { label: 'Stimmung & Erholung', hint: 'Stimmung und Schlaf' }
     case 'todos':
-      return { label: 'Todos', hint: 'Was heute zählt' }
+      return { label: 'Aufgaben', hint: 'Was heute zählt' }
     case 'workout':
       return {
         label: 'Workout',

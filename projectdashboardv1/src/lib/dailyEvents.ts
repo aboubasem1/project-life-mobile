@@ -97,7 +97,7 @@ const SOURCE_LABELS: Record<DailyEventSource, string> = {
   evening_gate: 'Abend',
   focus: 'Fokus',
   webhook: 'Webhook',
-  health: 'Health',
+  health: 'Gesundheit',
   sync: 'Sync',
 }
 
@@ -111,7 +111,7 @@ const RITUAL_STEP_LABELS: Record<string, string> = {
   prayer: 'Gebet',
   energy: 'Energie',
   headRecovery: 'Stimmung & Erholung',
-  todos: 'Todos',
+  todos: 'Aufgaben',
   workout: 'Workout',
   postShower: 'Dusche',
   selfcare: 'Selfcare',
