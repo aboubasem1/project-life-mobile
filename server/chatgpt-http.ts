@@ -11,7 +11,8 @@ const routes: Record<string, (body: Record<string, unknown>) => Promise<unknown>
   '/begin': body => service.begin(String(body.room)),
   '/params': body => service.params(String(body.code)),
   '/finish': body => service.finish(String(body.code), body.sealed),
-  '/ask': body => service.ask(String(body.room), String(body.instructions), body.input),
+  '/ask': body => service.ask(String(body.room), String(body.instructions), body.input,
+    body.effort === 'low' || body.effort === 'medium' || body.effort === 'high' ? body.effort : undefined),
   '/disconnect': body => service.disconnect(String(body.room)),
 }
 

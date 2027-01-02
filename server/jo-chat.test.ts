@@ -31,6 +31,7 @@ describe.skipIf(!url)('YO chat', () => {
   let planRoom = ''
   let planDown = false
   let planState: Record<string, boolean> = {}
+  let claudeAnswer: () => Response = () => json({})
   let difficulty = 'medium'
   let asked: Array<{ room: string; input: unknown }> = []
   const plan = createServer((request, response) => {
@@ -52,6 +53,7 @@ describe.skipIf(!url)('YO chat', () => {
     if (fail.some(part => target.includes(part))) return json({}, 500)
     if (target.includes('typesafe')) return json({ answers: { difficulty: { choice: difficulty }, need: { choice: 'lifeos', confidence: 0.9 } } })
     if (target.includes('/models?zdr=true')) return json({ data: [{ id: 'good/one:free', context_length: 64_000, architecture: { output_modalities: ['text'] }, pricing: { prompt: '0', completion: '0' }, supported_parameters: ['max_tokens', 'temperature'] }] })
+    if (target.includes('api.anthropic.com')) return claudeAnswer()
     if (target.includes('openrouter')) return json({ model: 'good/one:free', choices: [{ message: { content: 'Sechs Stunden. [1]' } }], usage: { cost: 0 } })
     return json({ id: 'r', choices: [{ message: { content: 'Genauer. [1]' } }], usage: { prompt_tokens: 1000, completion_tokens: 200 } })
   }) as never
@@ -378,6 +380,79 @@ describe.skipIf(!url)('YO chat', () => {
     await call('POST', '/ask', { id: randomUUID(), question: 'Was ist ein Kompressor?', newTopic: true })
     expect(calls.length).toBeGreaterThan(0)
     expect(JSON.stringify(calls)).not.toContain('GEHEIM')
+  })
+
+  describe('Claude steps in', () => {
+    const secret = 'Was steht im Schlafprotokoll?'
+    const toClaude = () => calls.filter(call => call.url.includes('anthropic')).map(call => JSON.parse(call.body) as { model: string; system: string; messages: Array<{ content: string }> })
+    const settings = (body: unknown) => call('PUT', '/settings', body)
+    beforeEach(() => {
+      vi.stubEnv('ANTHROPIC_API_KEY', 'an')
+      claudeAnswer = () => json({ id: 'm', stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: 'x' }, { type: 'text', text: 'Von Claude. [1]' }], usage: { input_tokens: 1000, output_tokens: 200 } })
+    })
+    afterEach(() => vi.stubEnv('ANTHROPIC_API_KEY', ''))
+
+    it('only with the owner\'s switches, for private questions with a second one', async () => {
+      await settings({ freeOnly: false })
+      expect((await ask(secret)).body.turns.at(-1)).toMatchObject({ route: 'sources', private: true })
+      expect((await settings({ claudePrivate: true })).status).toBe(409)
+      await settings({ claudeOn: true })
+      expect((await ask(secret)).body.turns.at(-1)).toMatchObject({ route: 'sources', private: true })
+      expect(calls).toEqual([])
+      await settings({ claudePrivate: true })
+      const { body } = await ask(secret)
+      expect(body.turns.at(-1)).toMatchObject({ route: 'paid', model: 'claude-haiku-5-5', private: true, answer: 'Von Claude. [1]' })
+      expect(body.turns.at(-1)?.costEur).toBeGreaterThan(0)
+      // Nobody else sees a private question, not even the service that judges how hard it is.
+      expect(calls.every(call => call.url.includes('anthropic'))).toBe(true)
+      expect(toClaude()[0].messages[0].content).toContain('GEHEIMWERT')
+      calls = []
+      await settings({ freeOnly: true })
+      expect((await ask(secret)).body.turns.at(-1)?.route).toBe('sources')
+      await settings({ freeOnly: false, claudeOn: false })
+      await settings({ claudeOn: true })
+      expect((await ask(secret)).body.turns.at(-1)?.route).toBe('sources')
+      expect(calls).toEqual([])
+    })
+
+    it('after the ChatGPT plan, and says why', async () => {
+      planRoom = roomId; planDown = true
+      await databaseQuery('INSERT INTO lifeos_jo_settings (room_id, free_only, subscription_private, claude_on, claude_private) VALUES ($1, false, true, true, true)', [roomId])
+      const { body } = await ask(secret)
+      expect(asked).toHaveLength(1)
+      expect(body.turns.at(-1)).toMatchObject({ route: 'paid', private: true })
+      expect(body.turns.at(-1)?.notice).toContain('Limit erreicht')
+      planDown = false
+      expect((await ask(secret)).body.turns.at(-1)).toMatchObject({ route: 'subscription' })
+      expect(asked.at(-1)).toMatchObject({ effort: 'medium' })
+    })
+
+    it('takes the strong model for hard questions, and the paid one when Claude refuses', async () => {
+      await settings({ freeOnly: false, claudeOn: true })
+      difficulty = 'hard'
+      expect((await ask('Wie weit ist der Mond entfernt?')).body.turns.at(-1)).toMatchObject({ model: 'claude-sonnet-5-6', private: false })
+      claudeAnswer = () => json({ error: { message: 'Your credit balance is too low' } }, 400)
+      const last = (await ask('Wie weit ist die Sonne entfernt?')).body.turns.at(-1)
+      expect(last).toMatchObject({ route: 'paid', model: 'gpt-6-luna' })
+      expect(last?.notice).toContain('Claude-API-Guthaben ist aufgebraucht')
+    })
+
+    it('stays inside the monthly limit', async () => {
+      await settings({ freeOnly: false, claudeOn: true, claudePrivate: true })
+      await ask(secret)
+      await databaseQuery('UPDATE lifeos_ai_spend SET settled_eur = 2 WHERE room_id = $1', [roomId])
+      calls = []
+      expect((await ask(secret)).body.turns.at(-1)).toMatchObject({ route: 'sources', private: true })
+      expect(calls).toEqual([])
+    })
+
+    it('shows the limits without inventing a number', async () => {
+      planRoom = roomId; planState = { limited: true }
+      const read = async () => ((await call('GET', '/limits')).body as unknown as { limits: Array<{ id: string; state: string }> }).limits.map(limit => [limit.id, limit.state])
+      expect(await read()).toEqual([['chatgpt', 'out'], ['paid', 'off'], ['free', 'unknown']])
+      planState = {}; await settings({ freeOnly: false })
+      expect(await read()).toEqual([['chatgpt', 'ok'], ['paid', 'ok'], ['free', 'unknown']])
+    })
   })
 
   describe('coding jobs', () => {

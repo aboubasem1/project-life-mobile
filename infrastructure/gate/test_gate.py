@@ -28,6 +28,8 @@ def say(text, bad=False):
 for word in words:
     if word == "edit": open("a.txt", "a").write("new\\n"); open("b.txt", "w").write("b\\n")
     if word == "limit-" + me: open("a.txt", "a").write("half\\n"); say("You've hit your usage limit. Try again later.", True); sys.exit(1)
+    if word == "reset": print(json.dumps({"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "resetsAt": int(time.time()) + 7200}}), flush=True)
+    if word == "near": print(json.dumps({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed_warning"}}), flush=True)
     if word == "limit-all": say("usage limit reached", True); sys.exit(1)
     if word == "crash": sys.exit(3)
     if word == "sleep": subprocess.Popen(["sleep", "300"], start_new_session=True); time.sleep(300)
@@ -123,6 +125,13 @@ class GateTest(unittest.TestCase):
         self.assertEqual(done["files"][0]["added"], 2)  # the first half is still there
         self.assertEqual([agent["blockedUntil"] is not None for agent in call("GET", "/health")[1]["agents"]], [True, False])
         self.assertEqual(self.until(self.start("nothing"), "done", "failed")["agent"], "codex")
+
+    def test_keeps_the_end_the_agent_names_and_a_near_limit(self):
+        self.until(self.start("near"), "done", "failed")
+        claude = call("GET", "/health")[1]["agents"][0]
+        self.assertTrue(claude["near"] and claude["seenAt"] and claude["blockedUntil"] is None)
+        self.until(self.start("reset limit-claude"), "done", "failed")
+        self.assertAlmostEqual(call("GET", "/health")[1]["agents"][0]["blockedUntil"], time.time() + 7200, delta=60)
 
     def test_waits_when_all_are_at_their_limit(self):
         job = self.start("limit-all")

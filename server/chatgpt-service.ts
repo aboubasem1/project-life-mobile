@@ -25,6 +25,8 @@ type Account = {
 type Stored = { hostId: string; publicKey: string; privateKey: string; room: string | null; active: string | null; accounts: Record<string, Account> }
 export type ChatGptStatus = {
   connected: boolean; otherRoom: boolean; needsLogin: boolean; limited: boolean; email: string | null; model: string | null
+  /** When the service asks again after a limit. OpenAI does not say when the limit itself ends. */
+  retryAt?: string | null
 }
 
 export class ServiceError extends Error {
@@ -54,6 +56,8 @@ function readSealed(sealed: Json, privateKey: string): Json {
   }
 }
 
+export type Effort = 'low' | 'medium' | 'high'
+
 export function createChatGptService(options: { dir: string; fetchImpl?: typeof fetch; now?: () => number; model?: string }) {
   const fetchImpl = options.fetchImpl ?? fetch
   const now = options.now ?? Date.now
@@ -62,7 +66,9 @@ export function createChatGptService(options: { dir: string; fetchImpl?: typeof 
   let loaded: Promise<Stored> | null = null
   let queue: Promise<unknown> = Promise.resolve()
   let limitedUntil = 0
-  let catalog: { clientId: string; model: string; until: number } | null = null
+  let catalog: { clientId: string; model: string; quick: string; until: number } | null = null
+  /** Turned off for good once the provider refuses the field. */
+  let takesEffort = true
 
   async function save(stored: Stored): Promise<void> {
     await mkdir(options.dir, { recursive: true, mode: 0o700 })
@@ -189,15 +195,18 @@ export function createChatGptService(options: { dir: string; fetchImpl?: typeof 
     })
   }
 
-  async function chooseModel(account: Account): Promise<string> {
-    if (catalog && catalog.clientId === account.clientId && catalog.until > now()) return catalog.model
+  async function chooseModel(account: Account, effort?: Effort): Promise<string> {
+    const pick = (from: NonNullable<typeof catalog>) => effort === 'low' ? from.quick : from.model
+    if (catalog && catalog.clientId === account.clientId && catalog.until > now()) return pick(catalog)
     const { status, payload } = await request(`${RESOURCE}/models`, { headers: { Authorization: `Bearer ${account.accessToken}` } })
     if (status !== 200) throw refusal(status, payload)
     const slugs = (Array.isArray(payload.models) ? payload.models : []).map(record).filter(model => model.visibility === 'list').map(model => text(model.slug)).filter(Boolean)
     const model = options.model && slugs.includes(options.model) ? options.model : slugs[0]
     if (!model) throw new ServiceError(503, 'Dein ChatGPT-Abo bietet gerade kein Modell an.')
-    catalog = { clientId: account.clientId, model, until: now() + 3_600_000 }
-    return model
+    // A small model for small questions spares the limit. Without one in the list the usual model answers.
+    const quick = options.model ? model : slugs.find(slug => /(?:^|-)(?:luna|mini|nano)(?:-|$)/.test(slug)) ?? model
+    catalog = { clientId: account.clientId, model, quick, until: now() + 3_600_000 }
+    return pick(catalog)
   }
 
   /** Only fixed codes are logged or shown, never text from the provider. */
@@ -214,17 +223,22 @@ export function createChatGptService(options: { dir: string; fetchImpl?: typeof 
     return new ServiceError(502, `ChatGPT hat keine Antwort geliefert.${suffix}`)
   }
 
-  async function infer(account: Account, model: string, instructions: string, input: unknown): Promise<string> {
+  async function infer(account: Account, model: string, instructions: string, input: unknown, effort?: Effort): Promise<string> {
     let response: Response
     const signal = AbortSignal.timeout(120_000)
     try {
       response = await fetchImpl(`${RESOURCE}/responses`, {
         method: 'POST', redirect: 'error', signal,
         headers: { Authorization: `Bearer ${account.accessToken}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, instructions, input, store: false, stream: true }),
+        body: JSON.stringify({ model, instructions, input, store: false, stream: true, ...(effort && takesEffort ? { reasoning: { effort } } : {}) }),
       })
     } catch {
       throw new ServiceError(504, 'ChatGPT ist gerade nicht erreichbar.')
+    }
+    if (response.status === 400 && effort && takesEffort) {
+      await response.body?.cancel().catch(() => undefined)
+      takesEffort = false
+      return infer(account, model, instructions, input)
     }
     if (!response.ok || !response.body) throw refusal(response.status, record(await response.json().catch(() => ({}))))
     let buffer = ''
@@ -264,6 +278,7 @@ export function createChatGptService(options: { dir: string; fetchImpl?: typeof 
     return {
       connected: Boolean(account?.refreshToken), otherRoom: stored.room !== null && !own, needsLogin: Boolean(account && !account.refreshToken),
       limited: own && limitedUntil > now(), email: account?.email || null, model: account && catalog?.clientId === account.clientId ? catalog.model : null,
+      retryAt: own && limitedUntil > now() ? new Date(limitedUntil).toISOString() : null,
     }
   }
 
@@ -317,12 +332,12 @@ export function createChatGptService(options: { dir: string; fetchImpl?: typeof 
         return status(room)
       })
     },
-    async ask(room: string, instructions: string, input: unknown): Promise<{ content: string; model: string }> {
+    async ask(room: string, instructions: string, input: unknown, effort?: Effort): Promise<{ content: string; model: string }> {
       if (limitedUntil > now()) throw new ServiceError(429, 'Das Limit deines ChatGPT-Abos ist erreicht.')
       let account = await freshAccount(room)
       const run = async () => {
-        const model = await chooseModel(account)
-        return { content: await infer(account, model, instructions, input), model }
+        const model = await chooseModel(account, effort)
+        return { content: await infer(account, model, instructions, input, effort), model }
       }
       try {
         return await run()

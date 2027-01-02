@@ -4,6 +4,7 @@ import { CheckRow, Segmented, SwitchRow } from '../../components/IosControls'
 import { formatEur, type JoState } from '../../lib/jo-chat'
 import { CHATGPT_USAGE_URL } from '../../lib/chatgpt'
 import { activity, modelActivity, skills } from '../../lib/jo-skills'
+import { JoLimits } from './JoLimits'
 import { JO_STYLES, type JoStyle } from '../../lib/jo-style'
 
 export type JoProvider = 'auto' | 'venice' | 'abliteration'
@@ -11,13 +12,15 @@ export type JoProvider = 'auto' | 'venice' | 'abliteration'
 /** What answers next, in one short line. */
 export function modelSummary(state: JoState | null, provider: JoProvider): string {
   if (provider !== 'auto') return provider === 'venice' ? 'Venice' : 'Abliteration'
-  if (state?.subscription.limited) return state.freeOnly ? 'ChatGPT am Limit · Gratis' : 'ChatGPT am Limit · Ersatz'
+  const claude = state?.claude?.ready && state.claude.on && !state.freeOnly
+  if (state?.subscription.limited) return state.freeOnly ? 'ChatGPT am Limit · Gratis' : claude ? 'ChatGPT am Limit · Claude' : 'ChatGPT am Limit · Ersatz'
   if (state?.subscription.needsLogin) return 'ChatGPT abgemeldet'
   if (state?.subscription.ready) return 'ChatGPT'
+  if (claude) return 'Claude'
   return state && !state.freeOnly && state.paid.ready ? state.paid.model : 'Auto'
 }
 
-export function JoChatOptions({ state, provider, style, externalOnly, disabled, canUseSkill, onProvider, onStyle, onFreeOnly, onSkill, onHide }: {
+export function JoChatOptions({ state, provider, style, externalOnly, disabled, canUseSkill, onProvider, onStyle, onFreeOnly, onClaude, onSkill, onHide }: {
   state: JoState | null
   provider: JoProvider
   style: JoStyle
@@ -27,6 +30,7 @@ export function JoChatOptions({ state, provider, style, externalOnly, disabled, 
   onProvider: (next: JoProvider) => void
   onStyle: (next: JoStyle) => void
   onFreeOnly: (next: boolean) => void
+  onClaude: (change: { claudeOn?: boolean; claudePrivate?: boolean }) => void
   onSkill: (name: string) => void
   onHide: () => void
 }) {
@@ -60,7 +64,17 @@ export function JoChatOptions({ state, provider, style, externalOnly, disabled, 
             hint={state?.freeOnly === false
               ? `${state.paid.model} springt ein · ${formatEur(state.paid.monthEur)} von ${formatEur(state.paid.monthLimitEur)} im Monat`
               : 'Bezahlte Modelle gesperrt'} />
+          {state?.claude?.ready && (
+            <SwitchRow label="Claude als Ersatz" checked={state.claude.on} disabled={disabled || state.freeOnly} onChange={claudeOn => onClaude({ claudeOn })}
+              hint={state.freeOnly ? 'Gesperrt, solange „Kostenlos“ an ist' : 'Springt ein, wenn ChatGPT nicht kann. Im selben Monatslimit'} />
+          )}
+          {state?.claude?.ready && state.claude.on && (
+            <SwitchRow label="Auch für Privates" checked={state.claude.privateOk} disabled={disabled || state.freeOnly} onChange={claudePrivate => onClaude({ claudePrivate })}
+              hint="Private Fragen und passende Einträge, auch zu Gesundheit und Finanzen, gehen dann an Anthropic. Dort werden sie in der Regel nach 30 Tagen gelöscht" />
+          )}
         </div>
+
+        <JoLimits />
 
         {offers.length > 0 && (
           <section>
