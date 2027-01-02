@@ -1,11 +1,13 @@
 import { blindReview, detectSkill } from '../../lib/jo-skills'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { ArrowUp, Check, Copy, LockKeyhole, Menu, Mic, SlidersHorizontal, Sparkles, SquarePen, X } from 'lucide-react'
+import { ArrowUp, Check, CodeXml, Copy, LockKeyhole, Menu, Mic, SlidersHorizontal, Sparkles, SquarePen, X } from 'lucide-react'
 import {
   askJo, askJoVenice, askJoAbliteration, askJoPaid, askJoSubscription, clearJo, deleteJoChat, formatEur, isStatusTurn, joChatPaired, loadJo, loadJoStyle, routeLabel, saveJoStyle, setJoFreeOnly, type JoState, type JoTurn,
 } from '../../lib/jo-chat'
+import { codeAction, isCodeActive, startCode } from '../../lib/jo-code'
 import { joAnswerText } from '../../lib/jo-style'
 import { JoChatHistory } from './JoChatHistory'
+import { JoCodeCard } from './JoCodeCard'
 import { JoChatOptions, modelSummary, type JoProvider } from './JoChatOptions'
 import { JoLearningAnswer } from './JoLearningAnswer'
 
@@ -55,6 +57,8 @@ export function JoChat({ externalOnly = false, sendOnce, tabs, question, onQuest
   const [copied, setCopied] = useState('')
   const [confirmPaid, setConfirmPaid] = useState('')
   const [provider, setProvider] = useState<JoProvider>('auto')
+  /** On: the next message is a coding job. `improves` names the job it improves. */
+  const [coding, setCoding] = useState<{ improves?: string } | null>(null)
   const endRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const logRef = useRef<HTMLDivElement | null>(null)
@@ -65,6 +69,8 @@ export function JoChat({ externalOnly = false, sendOnce, tabs, question, onQuest
   const askedHere = asked.text !== '' && asked.chat === chatId
   const waiting = busy === '' && Boolean(state?.chats.some(chat => chat.pending) || turns.some(turn => turn.status === 'pending'))
   const lastId = turns.at(-1)?.id
+  const working = busy === '' && turns.some(turn => isCodeActive(turn.job))
+  const codeOn = coding !== null && !externalOnly && state?.codeReady === true
 
   const pickChat = (id: string | undefined) => {
     chatRef.current = id
@@ -116,10 +122,10 @@ export function JoChat({ externalOnly = false, sendOnce, tabs, question, onQuest
 
   // An answer can still be running, for example after the app was closed or asked on another device.
   useEffect(() => {
-    if (!waiting) return
+    if (!waiting && !working) return
     const timer = window.setInterval(() => { loadJo(chatRef.current).then(apply).catch(() => undefined) }, 3000)
     return () => window.clearInterval(timer)
-  }, [waiting])
+  }, [waiting, working])
 
   // A long answer is read from its question on, not from its last line.
   useEffect(() => {
@@ -151,6 +157,7 @@ export function JoChat({ externalOnly = false, sendOnce, tabs, question, onQuest
   }, [panel])
 
   const openOther = (id: string) => {
+    setCoding(null)
     setPanel('')
     setError('')
     setConfirmPaid('')
@@ -160,6 +167,7 @@ export function JoChat({ externalOnly = false, sendOnce, tabs, question, onQuest
     loadJo(id).then(apply).catch((reason: Error) => setError(reason.message))
   }
   const newChat = () => {
+    setCoding(now => now && {})
     setPanel('')
     setError('')
     setConfirmPaid('')
@@ -209,13 +217,16 @@ export function JoChat({ externalOnly = false, sendOnce, tabs, question, onQuest
   const send = async () => {
     if (externalBlocked) return
     const text = question.trim()
-    if (!text || busy || waiting) return
+    if (!text || busy || (waiting && !codeOn)) return
     const chat = chatRef.current ?? crypto.randomUUID()
     pickChat(chat)
     setPanel('')
     setAsked({ text, chat })
     onQuestion('')
-    if (!await run('ask', () => provider === 'venice' ? askJoVenice(text, style, chat)
+    if (codeOn) {
+      if (await run('ask', () => startCode(text, chat, coding?.improves))) setCoding(null)
+      else onQuestion(text)
+    } else if (!await run('ask', () => provider === 'venice' ? askJoVenice(text, style, chat)
       : provider === 'abliteration' ? askJoAbliteration(text, style, chat) : askJo(text, false, style, chat))) onQuestion(text)
     setProvider('auto')
     setAsked({ text: '', chat: '' })
@@ -242,7 +253,7 @@ export function JoChat({ externalOnly = false, sendOnce, tabs, question, onQuest
   }
 
   const better = (turn: JoTurn) => {
-    if (!state || turn.parentId || isStatusTurn(turn) || turn.route === 'paid' || turn.route === 'subscription' || state.turns.some(item => item.parentId === turn.id)) return null
+    if (!state || turn.parentId || turn.job || isStatusTurn(turn) || turn.route === 'paid' || turn.route === 'subscription' || state.turns.some(item => item.parentId === turn.id)) return null
     if (state.subscription.ready) {
       const askPlan = (allowPrivate: boolean) => void run('paid', () => askJoSubscription(turn.id, allowPrivate, style)).then(ok => { if (ok) setConfirmPaid('') })
       if (confirmPaid !== turn.id) {
@@ -330,7 +341,10 @@ export function JoChat({ externalOnly = false, sendOnce, tabs, question, onQuest
                 {detectSkill(turn.question) && <small>Angefordert · {detectSkill(turn.question)?.name}</small>}
                 {turn.status === 'pending' ? <p className="capture-sheet__hint">YO denkt nach…</p> : (
                   <div className="jo-chat__answer">
-                    {turn.answer && <JoLearningAnswer answer={turn.answer}
+                    {turn.job && <JoCodeCard id={turn.id} job={turn.job} answer={joAnswerText(turn.answer)} disabled={busy !== ''}
+                      onAction={(action, hash) => void run('setting', () => codeAction(action, turn.id, chatRef.current, hash))}
+                      onImprove={() => { setCoding({ improves: turn.id }); inputRef.current?.focus() }} />}
+                    {turn.answer && !turn.job && <JoLearningAnswer answer={turn.answer}
                       onPractice={turn.id === lastId && !question && !busy && !waiting && !confirmPaid && provider === 'auto'
                         ? draft => {
                             setStyle('interactive')
@@ -355,9 +369,9 @@ export function JoChat({ externalOnly = false, sendOnce, tabs, question, onQuest
                       </details>
                     )}
                     {turn.notice && <p className="jo-chat__notice">{turn.notice}</p>}
-                    <p className="jo-chat__meta">{routeLabel(turn)}</p>
+                    {!turn.job && <p className="jo-chat__meta">{routeLabel(turn)}</p>}
                     {!externalOnly && <div className="jo-chat__actions">
-                      {turn.answer && (turn.route !== 'sources' || isStatusTurn(turn)) && (
+                      {turn.answer && (turn.route !== 'sources' || isStatusTurn(turn) || turn.job) && (
                         <button type="button" className="jo-chat__link" onClick={() => copy(turn)}>
                           {copied === turn.id ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />} {copied === turn.id ? 'Kopiert' : 'Kopieren'}
                         </button>
@@ -377,7 +391,7 @@ export function JoChat({ externalOnly = false, sendOnce, tabs, question, onQuest
             {askedHere && (
               <article className="jo-chat__turn">
                 <p className="jo-chat__question">{asked.text}</p>
-                <p className="capture-sheet__hint"><Sparkles size={14} className="capture-sheet__spin" aria-hidden /> YO denkt nach…</p>
+                <p className="capture-sheet__hint"><Sparkles size={14} className="capture-sheet__spin" aria-hidden /> {codeOn ? 'YO übergibt den Auftrag…' : 'YO denkt nach…'}</p>
               </article>
             )}
             <div ref={endRef} />
@@ -391,14 +405,19 @@ export function JoChat({ externalOnly = false, sendOnce, tabs, question, onQuest
           }</p>}
           <div className="jo-chat__composer" inert={panel !== ''}>
             <textarea ref={inputRef} rows={1} maxLength={2000} value={question} onChange={event => onQuestion(event.target.value)}
-              onKeyDown={onKeyDown} placeholder="Frag YO …" aria-label="Frage an YO" />
+              onKeyDown={onKeyDown} placeholder={codeOn ? coding?.improves ? 'Was soll besser werden?' : 'Was soll an LifeOS geändert werden?' : 'Frag YO …'} aria-label="Frage an YO" />
             <div>
-              <button ref={modelRef} type="button" className="jo-chat__model" aria-expanded={panel === 'options'} onClick={() => setPanel('options')}>
+              {state?.codeReady && !externalOnly && (
+                <button type="button" className="jo-chat__code" aria-pressed={codeOn} onClick={() => { setCoding(codeOn ? null : {}); inputRef.current?.focus() }}>
+                  <CodeXml size={15} aria-hidden /> {codeOn && coding?.improves ? 'Nachbessern' : 'Coding'}
+                </button>
+              )}
+              {codeOn ? <span className="jo-chat__model">Claude, sonst Codex</span> : <button ref={modelRef} type="button" className="jo-chat__model" aria-expanded={panel === 'options'} onClick={() => setPanel('options')}>
                 <SlidersHorizontal size={15} aria-hidden /> <span className="sr-only">Modell: </span><span>{modelSummary(state, provider)}</span>
-              </button>
+              </button>}
               <button type="button" className="icon-button" onClick={onVoice} aria-label="Frage sprechen" disabled={busy !== ''}><Mic size={18} /></button>
               <button type="button" className="icon-button jo-chat__send" onClick={() => void send()} aria-label="Frage senden"
-                disabled={externalBlocked || !question.trim() || busy !== '' || waiting}><ArrowUp size={18} /></button>
+                disabled={externalBlocked || !question.trim() || busy !== '' || (waiting && !codeOn)}><ArrowUp size={18} /></button>
             </div>
           </div>
           {panel === 'options' && (

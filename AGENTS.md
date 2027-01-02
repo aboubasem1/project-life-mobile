@@ -22,6 +22,7 @@ Save tokens: search with `grep -n`, then read only those lines. Never read `App.
 | `server/jo-*.ts` | chat "YO" (called `jo` in code), privacy rules in `jo-policy.ts`, see `docs/jo-orchestrator.md` |
 | `server/chatgpt-*.ts` | separate container for the ChatGPT plan |
 | `server/reel-*.ts`, `memory-mcp.ts`, `agent-*.ts` | reel processing, knowledge access for agents, shared work log (`agent-swarm.ts`) |
+| `server/jo-code.ts`, `infrastructure/gate/` | coding jobs from YO: LifeOS side, and the gate to the agents on the host |
 | `infrastructure/scripts/server.sh` | work on the host through GitHub, see below |
 | `infrastructure/scripts/`, `docker-compose.yml` | deployment and backups, see `docs/infrastructure/OPERATIONS.md` |
 
@@ -62,6 +63,7 @@ infrastructure/scripts/server.sh bots-check         # which agent each Orca bot 
 infrastructure/scripts/server.sh yo-claude          # Orca bot YO answers with Claude, for example when the ChatGPT limit is reached. Back: yo-codex
 infrastructure/scripts/server.sh yo-auto-check      # usage limits Orca knows and what the automatic switch would do. Changes nothing. On and off: yo-auto-on, yo-auto-off
 infrastructure/scripts/server.sh autonomy-check     # rules of Claude in Orca and the permission mode of each bot. Changes nothing. autonomy-on: works in its project without asking, in a sandbox. Back: autonomy-off
+infrastructure/scripts/server.sh gate-check         # coding jobs from YO in LifeOS. Changes nothing. On and off: gate-on, gate-off
 infrastructure/scripts/server.sh fix-codex-sandbox  # AppArmor profile for the Codex sandbox in Orca, takes itself back on failure
 infrastructure/scripts/server.sh connect-swarm      # Codex, Claude Code and OpenCode in Orca get LifeOS access and the shared work log. Keeps what works
 infrastructure/scripts/server.sh hermes-fallback    # OpenCode Go as spare provider of Hermes, with trial and backup

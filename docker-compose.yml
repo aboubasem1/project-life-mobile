@@ -127,6 +127,8 @@ services:
     volumes:
       - object_data:/data/object-storage
       - ${LIFEOS_INFRA_METRICS_DIR:-./.infra-metrics}:/data/infra-metrics:ro
+      # Socket of the gate to the coding agents, see infrastructure/gate. Empty until gate-on ran.
+      - ${LIFEOS_GATE_DIR:-/var/lib/lifeos-gate-socket}:/run/lifeos-gate:ro
 
   # Explicit CPU-only profile; model downloaded at build time, never during inference.
   huggingface-whisper:
