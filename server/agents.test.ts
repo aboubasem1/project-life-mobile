@@ -177,6 +177,12 @@ describe.skipIf(!url)('agents with database', () => {
     }
 
     // A task that another agent has open is refused until it is finished, taken over or a day old.
+    for (const kind of ['blocked', 'done']) {
+      expect((await write(codex.key, { ...note, kind, task: 'suche' })).isError).toBe(true)
+    }
+    expect((await write(claude.key, { ...note, kind: 'blocked' })).isError).toBeUndefined()
+    expect((await write(codex.key, { ...note, kind: 'done', takeover: true })).isError).toBe(true)
+    expect((await read(codex.key)).open).toMatchObject([{ agent: 'Claude', kind: 'blocked' }])
     const refused = await write(codex.key, { ...note, task: 'suche' })
     expect(refused).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('Claude has this task open') }] })
     expect((await write(claude.key, { ...note, text: 'Zweite Sitzung' })).content[0].text).toContain('another session')
@@ -192,6 +198,9 @@ describe.skipIf(!url)('agents with database', () => {
     expect((await write(claude.key, { ...note, text: 'Ich auch', takeover: true })).isError).toBeUndefined()
     await databaseQuery(`UPDATE lifeos_swarm_notes SET created_at = created_at - interval '25 hours' WHERE room_id = $1`, [roomId])
     expect((await read(codex.key)).open).toEqual([])
+    // An expired task can be started again even if the request is identical.
+    expect((await write(claude.key, { ...note, text: 'Ich auch' })).content[0].text).toContain('Shared')
+    expect((await write(codex.key, { ...note, kind: 'done' })).isError).toBe(true)
     const both = await Promise.all([claude.key, codex.key].map(key => write(key, { ...note, task: 'Gleichzeitig' })))
     expect(both.filter(item => item.isError)).toHaveLength(1)
     // Notes are no knowledge.

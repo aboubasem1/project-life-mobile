@@ -116,8 +116,15 @@ export async function callSwarmTool(agent: AgentRow, name: string, args: Record<
       WHERE room_id = $1 AND lower(project) = lower($2) AND lower(task) = lower($3) AND (kind <> 'learned') = ($3 <> '')
       ORDER BY created_at DESC LIMIT 1
     `, [agent.room_id, project, task, OPEN_HOURS])).rows[0]
-    if (last?.agent_id === agent.id && last.kind === kind && last.note === text) return { value: 'The other agents already have this note.' }
-    if (kind === 'started' && args.takeover !== true && last?.fresh && (last.kind === 'started' || last.kind === 'blocked')) {
+    const activeKind = kind === 'started' || kind === 'blocked'
+    if (last?.agent_id === agent.id && last.kind === kind && last.note === text && (!activeKind || last.fresh)) {
+      return { value: 'The other agents already have this note.' }
+    }
+    const open = last?.fresh && (last.kind === 'started' || last.kind === 'blocked')
+    if (open && kind !== 'started' && last.agent_id !== agent.id) {
+      return { value: `Not updated: ${last.agent_name} has this task open. Ask the owner before taking over with a started note.`, isError: true }
+    }
+    if (open && kind === 'started' && args.takeover !== true) {
       // Several bots can share one access, so the same name can be another session.
       const who = last.agent_id === agent.id ? `${last.agent_name} (you or another session with your access)` : last.agent_name
       return {
