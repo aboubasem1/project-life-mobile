@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # server.sh ACTION   run one listed action on the host through GitHub, no SSH key needed.
-# Actions: status, agents-check (Orca command, sign-ins, bots; changes nothing), bots-check (Orca bots and their agents; changes nothing), fix-codex-sandbox, hermes-fallback, restart-lifeos, restart-paperclip, connect-voice and connect-analysis (print a link that the owner approves, then wait).
+# Actions: status, agents-check (Orca command, sign-ins, bots; changes nothing), bots-check (Orca bots and their agents; changes nothing), yo-claude and yo-codex (agent of the Orca bot YO), fix-codex-sandbox, hermes-fallback, restart-lifeos, restart-paperclip, connect-voice and connect-analysis (print a link that the owner approves, then wait).
 set -euo pipefail
 repo=repos/aboubasem1/project-life-mobile
-action=${1:?status, agents-check, bots-check, fix-codex-sandbox, hermes-fallback, restart-lifeos, restart-paperclip, connect-voice or connect-analysis}
+action=${1:?status, agents-check, bots-check, yo-claude, yo-codex, fix-codex-sandbox, hermes-fallback, restart-lifeos, restart-paperclip, connect-voice or connect-analysis}
 id=$(date +%s)-$RANDOM
 d=$(mktemp -d)
 trap 'rm -rf -- "$d"' EXIT

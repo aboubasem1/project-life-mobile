@@ -52,6 +52,7 @@ case ${1:-} in
 status) status ;;
 agents-check) bash "$here/agents-check.sh" ;;
 bots-check) python3 "$here/bots-check.py" ;;
+yo-claude|yo-codex) python3 "$here/yo-switch.py" "${1#yo-}" ;;
 fix-codex-sandbox) bash "$here/fix-codex-sandbox.sh" ;;
 hermes-fallback)
   lock_paperclip
