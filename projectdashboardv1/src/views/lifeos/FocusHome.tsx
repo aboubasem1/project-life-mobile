@@ -41,7 +41,7 @@ type FocusHomeProps = Omit<HomeProjects, 'boards'> & HomeActions & {
 
 export function FocusHome({
   day, name, greeting, gate, briefingReady, boards, onProject, onInbox, onSearch, onArea, onCreate, anchors, anchorsDone, yoExpanded, onOpenYo, onOpenRoutine,
-  onToggleAnchor, onOpenTask, onAddTask, onOverview, onFinishStep, children,
+  onToggleAnchor, onOpenTask, onAddTask, onOverview, onFinishStep, search, onOpenHit, children,
 }: FocusHomeProps) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -82,7 +82,8 @@ export function FocusHome({
         <h2>{greeting}{name ? <>, <em>{name}.</em></> : '.'}</h2>
         <AnimatePresence initial={false}>
           {searchOpen && <HomeComposer query={query} change={setQuery} close={() => setSearchOpen(false)}
-            onSearch={onSearch} onArea={onArea} onCreate={onCreate} onOpenYo={onOpenYo} />}
+            onSearch={onSearch} onArea={onArea} onCreate={onCreate} onOpenYo={onOpenYo}
+            search={search} onOpenHit={onOpenHit} />}
         </AnimatePresence>
         <button type="button" className="home-gate" onClick={onOpenRoutine} aria-label="Routine Mode öffnen" aria-haspopup="dialog">
           {gate === 'Abend-Gate' ? <Moon size={21} /> : <Sunrise size={22} />}
