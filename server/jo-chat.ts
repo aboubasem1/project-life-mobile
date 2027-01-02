@@ -1,3 +1,4 @@
+import { STATUS_SOURCE, projectsOf, statusAnswer, statusCommand } from './jo-status.js'
 import { blindReview, skillInstruction } from '../projectdashboardv1/src/lib/jo-skills.js'
 import { askSubscription, readSubscription, setSubscriptionPrivate } from './chatgpt-client.js'
 import { databaseConfigured, databaseQuery } from './database.js'
@@ -202,6 +203,7 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
 
   await closeInterrupted(room.roomId)
   const turns = await readTurns(room.roomId, chat, 20)
+  const statusName = body.provider === undefined ? statusCommand(question) : null
   const context = selectContext(knowledgeOf(room), question, body.newTopic !== true && (turns.at(-1)?.private ?? false))
   const explicitProvider = body.provider === 'venice' || body.provider === 'abliteration' ? body.provider : undefined
   if (body.provider !== undefined && explicitProvider === undefined) throw new SyncHttpError(422, 'Unbekannter Modellprovider.')
@@ -217,8 +219,20 @@ async function ask(room: Room, request: Request, fetchImpl: typeof fetch): Promi
     SELECT $1, $2, $3, $4, $5, $6::uuid
     WHERE NOT EXISTS (SELECT 1 FROM lifeos_jo_turns WHERE room_id = $2 AND status = 'pending')
     ON CONFLICT DO NOTHING
-  `, [id, room.roomId, question, context.private, context.inherited, chat])
+  `, [id, room.roomId, question, statusName !== null || context.private, context.inherited, chat])
   if (!inserted.rowCount) throw new SyncHttpError(409, 'YO beantwortet gerade schon eine Frage.')
+
+  // Counted from the projects, without any model. The route `sources` also keeps it out of every later model call.
+  if (statusName !== null) {
+    const before = await databaseQuery<Row>(`
+      SELECT * FROM lifeos_jo_turns WHERE room_id = $1 AND model = $2 AND id <> $3 ORDER BY created_at DESC LIMIT 1
+    `, [room.roomId, STATUS_SOURCE, id])
+    const last = before.rows[0] ? turnOf(before.rows[0]) : null
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date())
+    const result = statusAnswer(projectsOf(room.snapshot?.dashboardPlus), statusName, today, last)
+    await finish(id, { ...result, route: 'sources', model: STATUS_SOURCE, private: true, sources: [] })
+    return state(room.roomId, chat)
+  }
 
   const general = 'Allgemeines Modellwissen, nicht aus LifeOS.'
   if (explicitProvider) {

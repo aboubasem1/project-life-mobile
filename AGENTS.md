@@ -59,6 +59,7 @@ infrastructure/scripts/server.sh status             # containers, agents, voice 
 infrastructure/scripts/server.sh agents-check       # Orca command, sign-ins, which bot uses what. Changes nothing
 infrastructure/scripts/server.sh bots-check         # which agent each Orca bot uses, can it be switched. Changes nothing
 infrastructure/scripts/server.sh yo-claude          # Orca bot YO answers with Claude, for example when the ChatGPT limit is reached. Back: yo-codex
+infrastructure/scripts/server.sh yo-auto-check      # usage limits Orca knows and what the automatic switch would do. Changes nothing. On and off: yo-auto-on, yo-auto-off
 infrastructure/scripts/server.sh fix-codex-sandbox  # AppArmor profile for the Codex sandbox in Orca, takes itself back on failure
 infrastructure/scripts/server.sh hermes-fallback    # OpenCode Go as spare provider of Hermes, with trial and backup
 infrastructure/scripts/server.sh restart-lifeos     # or restart-paperclip
