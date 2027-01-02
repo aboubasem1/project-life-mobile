@@ -362,6 +362,21 @@ describe.skipIf(!url)('YO chat', () => {
     expect((await ask('Kühlkonzept?')).status).toBe(200)
   })
 
+  it('answers „Status quo“ from the projects, without any model and never for a later one', async () => {
+    await databaseQuery(`UPDATE lifeos_sync_rooms SET snapshot = snapshot || $2::jsonb WHERE room_id = $1`, [roomId, JSON.stringify({
+      dashboardPlus: { boards: [{ id: 'p', label: 'Projekt GEHEIM', tasks: [{ id: '1', title: 'Schritt', done: true }, { id: '2', title: 'Offen', done: false }] }] },
+    })])
+    calls = []
+    const { status, body } = await ask('Status quo')
+    expect(status).toBe(200)
+    expect(body.turns.at(-1)).toMatchObject({ status: 'done', route: 'sources', model: 'LifeOS-Projekte', costEur: 0, private: true })
+    expect(body.turns.at(-1)?.answer).toContain('**Projekt GEHEIM** · 50 %')
+    expect(calls).toEqual([])
+    await call('POST', '/ask', { id: randomUUID(), question: 'Was ist ein Kompressor?', newTopic: true })
+    expect(calls.length).toBeGreaterThan(0)
+    expect(JSON.stringify(calls)).not.toContain('GEHEIM')
+  })
+
   describe('several chats', () => {
     const askIn = (chatId: string | undefined, question: string) => call('POST', '/ask', { id: randomUUID(), question, chatId })
 
