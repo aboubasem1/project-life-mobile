@@ -144,7 +144,7 @@ resuming normal use.
 - Container base updates: rebuild through the same workflow.
 - Ubuntu security updates: apply during a planned maintenance window.
 - PostgreSQL major upgrades: take and verify a dump before changing the image major version.
-- Disable `SYNC_UPSTASH_BRIDGE` only after Vercel fallback is no longer needed.
+- `SYNC_UPSTASH_BRIDGE` is off since January 2027: the Upstash store no longer exists.
 
 ## Pre-deploy backup
 

@@ -92,7 +92,6 @@ jobs:
       R2_REGION: ${{ vars.R2_REGION || 'auto' }}
       UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
       UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
-      SYNC_UPSTASH_BRIDGE: ${{ vars.SYNC_UPSTASH_BRIDGE }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
       LLM_API_URL: ${{ secrets.LLM_API_URL }}
@@ -197,7 +196,8 @@ jobs:
           append_optional R2_REGION "$R2_REGION"
           append_optional UPSTASH_REDIS_REST_URL "$UPSTASH_REDIS_REST_URL"
           append_optional UPSTASH_REDIS_REST_TOKEN "$UPSTASH_REDIS_REST_TOKEN"
-          append_optional SYNC_UPSTASH_BRIDGE "${SYNC_UPSTASH_BRIDGE:-true}"
+          # The old Upstash store no longer exists (checked on 2027-01-02).
+          append_optional SYNC_UPSTASH_BRIDGE false
           append_optional OPENAI_API_KEY "$OPENAI_API_KEY"
           append_optional LLM_API_KEY "$LLM_API_KEY"
           append_optional LLM_API_URL "$LLM_API_URL"
