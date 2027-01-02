@@ -14,6 +14,7 @@ spec = importlib.util.spec_from_file_location("connect_swarm", Path(__file__).wi
 swarm = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(swarm)
 
+RULES = json.dumps({"model": "m", "permissions": [{"action": "*", "resource": "*", "effect": "ask"}, {"action": "read", "resource": "*", "effect": "allow"}]})
 URL = "https://life.test/api/mcp"
 
 
@@ -24,12 +25,15 @@ class ConnectSwarm(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.home, self.sql, self.commands = Path(folder.name), [], []
-        self.broken, self.tools = "", swarm.TOOLS
+        self.broken, self.tools, self.valid = "", swarm.TOOLS, True
+        self.rules = self.home / "opencode.json"
+        self.rules.write_text(RULES)
 
     def orca(self, *command, stdin=""):
         self.commands.append(command)
         if command[2:3] == (swarm.LIST_TOOLS,):
-            return self.tools
+            known = json.loads(stdin)["key"] in self.keys_before
+            return self.tools if self.valid or not known else ""
         if command[0] == self.broken:
             raise SystemExit("Stop: a step as the Orca account failed")
         if command[0] != "python3" and not shutil.which(command[0]):
@@ -40,6 +44,8 @@ class ConnectSwarm(unittest.TestCase):
         return result.stdout
 
     def stand_in(self, command, stdin):
+        if command[0] == "opencode":
+            return json.dumps([{"type": "directory"}, {"info": json.loads(self.rules.read_text())}])
         if command[0] == "codex":
             return json.dumps({"transport": {"url": URL if "[mcp_servers.lifeos]" in self.codex() else ""}})
         file = self.home / ".claude.json"
@@ -61,7 +67,10 @@ class ConnectSwarm(unittest.TestCase):
 
     def go(self):
         out = io.StringIO()
+        with mock.patch.object(swarm, "orca", side_effect=self.orca), mock.patch.object(swarm, "RULES", self.rules):
+            self.keys_before = [swarm.current_key(agent) for agent in swarm.NAMES]
         with mock.patch.object(swarm, "orca", side_effect=self.orca), \
+                mock.patch.object(swarm, "RULES", self.rules), mock.patch.object(swarm, "rules_write", side_effect=self.rules.write_text), \
                 mock.patch.object(swarm.analysis, "lifeos_sql", side_effect=lambda text: self.sql.append(text) or "0"), \
                 mock.patch.object(swarm.analysis.paperclip, "owner_room", return_value="room"), \
                 mock.patch.object(swarm.analysis, "lifeos_url", return_value=URL), contextlib.redirect_stdout(out):
@@ -72,7 +81,7 @@ class ConnectSwarm(unittest.TestCase):
         (self.home / ".codex").mkdir()
         (self.home / ".codex/config.toml").write_text('model = "x"\n\n[features]\na = true\n')
         code, out = self.go()
-        self.assertEqual((code, out), (0, "SWARM_CODEX=connected\nSWARM_CLAUDE=connected\n"))
+        self.assertEqual((code, out), (0, "SWARM_CODEX=connected\nSWARM_CLAUDE=connected\nSWARM_OPENCODE=connected\n"))
         self.assertTrue(self.codex().startswith('model = "x"\n\n[features]\na = true\n\n' + swarm.BEGIN))
         self.assertEqual((self.home / ".codex/config.toml").stat().st_mode & 0o777, 0o600)
         key = self.claude()["headers"]["Authorization"].removeprefix("Bearer ")
@@ -88,7 +97,7 @@ class ConnectSwarm(unittest.TestCase):
         for folder, name, text in ((".claude", "settings.json", '{"model": "x", "permissions": {"deny": ["Bash(rm *)"], "allow": ["Read"]}}'), (".codex", "AGENTS.md", "# Mine\n")):
             (self.home / folder).mkdir()
             (self.home / folder / name).write_text(text)
-        for _ in range(2):
+        for self.valid in (True, False):
             self.assertEqual(self.go()[0], 0)
         rules = json.loads((self.home / ".claude/settings.json").read_text())
         self.assertEqual((rules["model"], rules["permissions"]["deny"]), ("x", ["Bash(rm *)"]))
@@ -97,9 +106,15 @@ class ConnectSwarm(unittest.TestCase):
         self.assertTrue(guide.startswith("# Mine\n\n" + swarm.GUIDE_BEGIN))
         self.assertEqual(guide.count("swarm_read"), 1)
 
-    def test_second_run_replaces_the_keys(self):
+    def test_second_run_keeps_what_works_and_replaces_the_rest(self):
         self.go()
         first, claude = self.codex(), self.claude()
+        self.assertEqual(self.go(), (0, "SWARM_CODEX=already_connected\nSWARM_CLAUDE=already_connected\nSWARM_OPENCODE=already_connected\n"))
+        self.assertEqual((self.codex(), self.claude()), (first, claude))
+        self.tools = "memory_read,memory_search"  # the owner took rights away
+        self.assertIn("SWARM_CODEX=already_connected", self.go()[1])
+        self.tools = swarm.TOOLS
+        self.valid = False  # the owner disconnected them in LifeOS
         self.assertEqual(self.go()[0], 0)
         self.assertEqual(self.codex().count("[mcp_servers.lifeos]"), 1)
         self.assertNotEqual((self.codex(), self.claude()), (first, claude))
@@ -107,7 +122,7 @@ class ConnectSwarm(unittest.TestCase):
     def test_failure_keeps_old_settings_and_removes_access(self):
         self.go()
         first, claude = self.codex(), self.claude()
-        self.broken, self.sql = "codex", []
+        self.broken, self.sql, self.valid = "codex", [], False
         code, out = self.go()
         self.assertEqual(code, 1)
         self.assertIn("SWARM_CODEX=failed Stop:", out)
@@ -117,6 +132,23 @@ class ConnectSwarm(unittest.TestCase):
         self.broken, self.tools, claude = "", "memory_read", self.claude()
         self.assertEqual(self.go()[0], 1)
         self.assertEqual((self.codex(), self.claude()), (first, claude))
+
+    def test_opencode_rules_stay_strict(self):
+        self.go()
+        rules, before = json.loads(self.rules.read_text()), json.loads(RULES)
+        self.assertEqual(rules["permissions"][:2], before["permissions"])
+        self.assertEqual([rule["action"] for rule in rules["permissions"][2:]], [f"lifeos_{tool}" for tool in swarm.QUIET])
+        self.assertNotIn("lm_", self.rules.read_text())
+        key = self.home / swarm.KEY_FILE
+        self.assertEqual(key.stat().st_mode & 0o777, 0o600)
+        text, old = self.rules.read_text(), key.read_text()
+        self.broken, self.valid = "opencode", False
+        self.assertIn("SWARM_OPENCODE=failed", self.go()[1])
+        self.assertEqual((self.rules.read_text(), key.read_text()), (text, old))
+        self.broken = ""
+        self.rules.write_text('{"permissions": []}')
+        self.assertIn("no protected rules", self.go()[1])
+        self.assertEqual(self.rules.read_text(), '{"permissions": []}')
 
     def test_leaves_an_entry_made_by_hand(self):
         (self.home / ".codex").mkdir()
