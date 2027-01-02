@@ -45,7 +45,6 @@ import {
   LayoutGrid,
   Leaf,
   Moon,
-  MoreHorizontal,
   Pause,
   Pencil,
   Pill,
@@ -1652,7 +1651,6 @@ function App() {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [recentSearches, setRecentSearches] = useState<string[]>([])
   const [searchTask, setSearchTask] = useState<{ id: string } | null>(null)
-  const [phoneMoreOpen, setPhoneMoreOpen] = useState(false)
   const [studiosSection, setStudiosSection] = useState<StudiosSection | undefined>(() => studiosSectionFromHash())
   const [captureOpen, setCaptureOpen] = useState(false)
   const [capturePreset, setCapturePreset] = useState('')
@@ -2649,7 +2647,6 @@ function App() {
   }
 
   const openSurface = (surface: DeviceSurface) => {
-    setPhoneMoreOpen(false)
     if (surface === 'settings') {
       setSettingsOpen(true)
       return
@@ -2662,12 +2659,12 @@ function App() {
     if (next) navigateTo(next)
   }
 
-  const openHomeArea = (to: number | string) => {
+  const openArea = (to: number | string) => {
     switch (to) {
-      case 0: window.scrollTo({ top: 0 }); return
+      case 0: navigateTo('today'); window.scrollTo({ top: 0 }); return
       case 1: window.location.hash = '/studios/agenten'; return
       case 2: navigateTo('knowledge'); return
-      case 3: case '/heute': setFocusOverviewOpen(true); return
+      case 3: case '/heute': navigateTo('today'); setFocusOverviewOpen(true); return
       case 4: window.location.hash = '/studios/lernen'; return
       case 5: openUniversalCapture({ tab: 'ask' }); return
       case 'werkstatt=': setWorkshopOpen(true); return
@@ -3260,11 +3257,6 @@ function App() {
     },
   }
 
-  const phoneMoreActive = surfacesByPlacement('phone', 'secondary').some(surface => {
-    const target = viewForSurface(surface.id)
-    return target != null && view === target
-  })
-
   return (
     <div className={view === 'today' ? 'life-app life-app--heute' : 'life-app'}>
       <aside className="sidebar" aria-label="Hauptnavigation" inert={showMorningGate || eveningGateOpen || privateNotesOpen || captureOpen || routineSelectorOpen || paletteOpen || undefined}>
@@ -3430,7 +3422,7 @@ function App() {
               anchorsDone={anchorsDone}
               yoExpanded={captureOpen && captureTab === 'ask'}
               onOpenYo={raw => openUniversalCapture({ tab: 'ask', raw, homeAction: raw ? 'send' : '' })}
-              onArea={openHomeArea}
+              onArea={openArea}
               onCreate={(kind, raw) => {
                 if (kind === 'Task') setTaskEditor({ index: null, value: raw, minutes: dayPolicy.focusMinutes })
                 else openUniversalCapture({ raw: kind === 'Upload' ? '' : raw, homeAction: kind,
@@ -4011,75 +4003,8 @@ function App() {
           )}
         </main>
 
-        {focusHomeVisible ? <AreaDock go={openHomeArea} /> :
-        <nav className="mobile-nav" aria-label="Mobile Navigation">
-          {surfacesByPlacement('phone', 'primary').map(surface => {
-            const Icon = SURFACE_ICONS[surface.id]
-            const active = viewForSurface(surface.id) === view
-            return (
-              <button type="button" key={surface.id} className={active ? 'mobile-nav__item is-active' : 'mobile-nav__item'}
-                aria-current={active ? 'page' : undefined} onClick={() => openSurface(surface.id)}>
-                <Icon size={20} /><span>{surface.label}</span>
-              </button>
-            )
-          })}
-          <button
-            type="button"
-            className={phoneMoreActive ? 'mobile-nav__item is-active' : 'mobile-nav__item'}
-            aria-expanded={phoneMoreOpen}
-            aria-haspopup="dialog"
-            onClick={() => setPhoneMoreOpen(true)}
-          >
-            <MoreHorizontal size={20} />
-            <span>Mehr</span>
-          </button>
-        </nav>}
-
-        {role === 'phone' && phoneMoreOpen && (
-          <div className="modal-backdrop" onClick={() => setPhoneMoreOpen(false)}>
-            <div
-              className="modal modal--small"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="phone-more-title"
-              onClick={event => event.stopPropagation()}
-            >
-              <div className="modal-header">
-                <div>
-                  <h2 id="phone-more-title">Mehr</h2>
-                </div>
-                <IconButton label="Schließen" onClick={() => setPhoneMoreOpen(false)}>
-                  <X size={18} />
-                </IconButton>
-              </div>
-              <div className="phone-more-list">
-                <button type="button" className="secondary-button secondary-button--full" onClick={() => {setPhoneMoreOpen(false); navigateHash('studios')}}>
-                  <Blocks size={16} />Studios
-                </button>
-                <button type="button" className="secondary-button secondary-button--full" onClick={() => {setPhoneMoreOpen(false); setWorkshopOpen(true)}}>
-                  <Printer size={16} />Werkstatt
-                </button>
-                {surfacesByPlacement('phone', 'secondary').map(surface => {
-                  const Icon = SURFACE_ICONS[surface.id]
-                  const target = viewForSurface(surface.id)
-                  const open = target != null && view === target
-                  return (
-                    <button
-                      type="button"
-                      key={surface.id}
-                      className="secondary-button secondary-button--full"
-                      aria-current={open ? 'page' : undefined}
-                      onClick={() => openSurface(surface.id)}
-                    >
-                      <Icon size={16} />
-                      {surface.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          </div>
-        )}
+        <AreaDock go={openArea} current={focusHomeVisible ? 0 : view === 'today' ? 3
+          : view === 'dashboardPlus' ? `/lab/daten/${labDataSection}` : undefined} />
 
         {role === 'phone' && view !== 'inbox' && view !== 'knowledge' && view !== 'dashboardPlus' && view !== 'today' && view !== 'checkin' && view !== 'plan' && view !== 'progress' && view !== 'run' && view !== 'studios' && !showMorningGate && (
           <button type="button" className="fab" onClick={() => openUniversalCapture()} aria-label="Schnell hinzufügen">

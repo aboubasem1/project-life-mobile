@@ -88,14 +88,14 @@ export function HomeComposer({ onCreate, onArea, onSearch, onOpenYo, query, chan
     {notice && <small role="status">{notice}</small>}
     <div className="quickIcons" role="group" aria-label="Schnellaktionen">
       {([
-        ['Task erstellen', ListPlus, () => create('Task')],
-        ['Wissen hinzufügen', BookPlus, () => create('Wissen')],
-        ['Agent starten', Bot, () => onArea(1)],
-        ['Werkstatt', Boxes, () => onArea('werkstatt=')],
-      ] as const).map(([label, Icon, action], index) =>
+        ['Task erstellen', 'Task', ListPlus, () => create('Task')],
+        ['Wissen hinzufügen', 'Wissen', BookPlus, () => create('Wissen')],
+        ['Agent starten', 'Agent', Bot, () => onArea(1)],
+        ['Werkstatt öffnen', 'Werkstatt', Boxes, () => onArea('werkstatt=')],
+      ] as const).map(([label, name, Icon, action], index) =>
         <motion.button type="button" key={label} aria-label={label} title={label} onClick={action}
           initial={reduced ? false : {y:9,opacity:0}} animate={{y:0,opacity:1}}
-          transition={{duration:reduced ? 0 : .19, delay:reduced ? 0 : index * .035}}><Icon /></motion.button>)}
+          transition={{duration:reduced ? 0 : .19, delay:reduced ? 0 : index * .035}}><span><Icon /></span>{name}</motion.button>)}
     </div>
     <dialog className="yo-add" ref={modal} aria-label="Hinzufügen" onClick={event => {
       if (event.target === modal.current) modal.current.close()

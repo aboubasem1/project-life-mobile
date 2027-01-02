@@ -1,103 +1,16 @@
 import { touchFeedback } from "./homeFeedback";
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
-import {
-  House,
-  Bot,
-  Library,
-  SquareCheckBig,
-  GraduationCap,
-  MessageCircle,
-  Boxes,
-  LayoutGrid,
-  X,
-  Search,
-  CalendarDays,
-  Inbox,
-  CheckCheck,
-  ChartNoAxesCombined,
-  Wallet,
-  Brain,
-  Goal,
-  Package,
-  PenTool,
-  ShoppingBag,
-  Pill,
-  Activity,
-  NotebookPen,
-  SlidersHorizontal,
-  ClipboardList,
+import { LayoutGrid, X, Search, ChevronUp } from "lucide-react";
+import { areaFromHash, sections } from "./areas";
 
-  Radio,
-  Lightbulb,
-  Clapperboard,
-  Layers,
-  Timer,
-  GitBranch,
-  BookOpen,
-  CalendarCheck,
-  ChevronUp,
-  type LucideIcon,
-} from "lucide-react";
-type Item = [string, LucideIcon, number | string, string?];
-const sections: { name: string; items: Item[] }[] = [
-  {
-    name: "Portal",
-    items: [
-      ["Start", House, 0],
-      ["Chat", MessageCircle, 5, "YO"],
-      ["Agenten", Bot, 1, "Paperclip OpenCode Hermes"],
-      ["Tasks", SquareCheckBig, 3, "Aufgaben"],
-      ["Wissen", Library, 2, "Reels Notizen"],
-      ["Lernen", GraduationCap, 4, "DJ"],
-    ],
-  },
-  {
-    name: "LifeOS · Arbeiten",
-    items: [
-      ["Werkstatt", Boxes, "werkstatt=", "3D Druck CoolPod Markt"],
-      ["Studios", Layers, "/studios"],
-      ["Kreativ", PenTool, "/studios/kreativ", "Design Creative Studio"],
-      ["Eingang", Inbox, "/inbox"],
-      ["Wissensnetz", BookOpen, "/knowledge"],
-      ["Transkripte", Clapperboard, "/knowledge?tab=transcript", "Reels"],
-      ["Lernstudio", Brain, "/studios/lernen"],
-      ["KI-Studio", Bot, "/studios/agenten", "Agenten"],
-      ["Integrationen", SlidersHorizontal, "/integrations", "Avenkin Brille"],
-    ],
-  },
-  {
-    name: "LifeOS · Alltag und Lab",
-    items: [
-      ["Heute", CalendarCheck, "/heute", "Morning Gate Abend Routine"],
-      ["Plan", CalendarDays, "/lab/plan"],
-      ["Rückblick", Activity, "/lab"],
-      ["Lab", LayoutGrid, "/lab/daten/overview"],
-      ["Aufgaben", CheckCheck, "/lab/daten/todos"],
-      ["Listen", ClipboardList, "/lab/daten/lists"],
-      ["Bestände", Package, "/lab/daten/stock"],
-      ["Medis", Pill, "/lab/daten/medications"],
-      ["Einkauf", ShoppingBag, "/lab/daten/shopping"],
-      ["Finanzen", Wallet, "/lab/daten/finance"],
-      ["Statistik", ChartNoAxesCombined, "/lab/daten/stats"],
-      ["Ziele", Goal, "/lab/daten/goals"],
-    ],
-  },
-  {
-    name: "LifeOS · Überblick",
-    items: [
-      ["Reviews", NotebookPen, "/reviews"],
-      ["Entscheidungen", GitBranch, "/decisions"],
-      ["Signale", Radio, "/signals"],
-      ["Insights", Lightbulb, "/insights"],
-      ["Generational Run", Timer, "/run"],
-    ],
-  },
-];
 export function AreaDock({
   go,
+  current,
 }: {
   go: (n: number | string) => void;
+  /** The open page where the address alone does not tell. */
+  current?: number | string;
 }) {
   const [open, set] = useState(false),
     [term, filter] = useState("");
@@ -126,6 +39,7 @@ export function AreaDock({
     window.addEventListener("keydown", handle);
     return () => window.removeEventListener("keydown", handle);
   }, [go]);
+  const active = open ? current ?? areaFromHash(window.location.hash) : undefined;
   const groups = sections
     .map((g) => ({
       ...g,
@@ -209,10 +123,7 @@ export function AreaDock({
               <div className="areaScroll" key={term}>
                 {groups.map((g) => (
                   <section key={g.name}>
-                    <h3>
-                      {g.name}
-
-                    </h3>
+                    <h3>{g.name}</h3>
                     <div className="areaGrid">
                       {g.items.map(([label, Icon, to], i) => {
                         const contents = (
@@ -236,7 +147,7 @@ export function AreaDock({
                               duration: reduced ? 0 : 0.16,
                             }}
                           >
-                            <button type="button" aria-current={to === 0 ? "page" : undefined}
+                            <button type="button" aria-current={to === active ? "page" : undefined}
                               onClick={() => {
                                 touchFeedback();
                                 close();

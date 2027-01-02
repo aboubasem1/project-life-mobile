@@ -69,11 +69,14 @@
   display:flex; align-items:center; gap:7px; color:var(--ink); border:0; background:none;
   min-height:44px; min-width:44px; justify-content:center; cursor:pointer;
 }
-.focus-home .home-gate,.focus-home__priorities,.home-brief {
+.focus-home__priorities,.home-brief {
   border-radius:20px; border:1px solid var(--border); background:var(--paper);
   box-shadow:0 9px 24px #52433509,0 2px 4px #55452e04;
 }
-.focus-home .home-gate { padding:0 15px; border-radius:24px; font-size:14px; }
+.focus-home .home-gate {
+  padding:0 15px; border-radius:24px; font-size:14px;
+  background:var(--tile); box-shadow:var(--tile-shadow); color:var(--tile-ink);
+}
 .home-bar .mobile-header__actions b {
   background:linear-gradient(155deg,#6a7180,#414654); color:white; border-radius:32px;
 }

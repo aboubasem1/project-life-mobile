@@ -71,7 +71,7 @@
   outline:2px solid var(--accent-strong, #5ea9b8); outline-offset:2px;
 }
 .lifeos-page :is(.primary-button,.secondary-button,.choice-button,.small-button,.life-area-chip,.studios-row),
-.settings-modal :is(.primary-button,.secondary-button,.settings-nav-item), .mobile-nav__item {
+.settings-modal :is(.primary-button,.secondary-button,.settings-nav-item) {
   min-height:44px; touch-action:manipulation; max-width:100%; white-space:normal;
 }
 .lifeos-page .choice-button.is-active,.lifeos-page .life-area-chip.is-active,
@@ -114,9 +114,9 @@
 .lifeos-page .studios-tile { min-width:0; min-height:112px; border-radius:16px; border:1px solid var(--border); background:var(--surface); color:var(--text); text-align:left; padding:14px; gap:8px; }
 .lifeos-page .studios-tile > svg,.lifeos-page .studios-row__icon { color:var(--accent-strong); }
 .lifeos-page .studios-row { border-radius:10px; min-height:48px; }
-.life-app .nav-item,.life-app .mobile-nav__item,.settings-modal .settings-nav-item { touch-action:manipulation; transition:background-color var(--lifeos-duration-fast) var(--lifeos-ease-out),color var(--lifeos-duration-fast) var(--lifeos-ease-out); }
-.life-app .nav-item.is-active,.life-app .mobile-nav__item.is-active,.settings-modal .settings-nav-item.is-active { color:var(--text); background:var(--accent-soft); }
-.life-app .nav-item:focus-visible,.life-app .mobile-nav__item:focus-visible,.settings-modal button:focus-visible { outline:2px solid var(--accent-strong); outline-offset:2px; }
+.life-app .nav-item,.settings-modal .settings-nav-item { touch-action:manipulation; transition:background-color var(--lifeos-duration-fast) var(--lifeos-ease-out),color var(--lifeos-duration-fast) var(--lifeos-ease-out); }
+.life-app .nav-item.is-active,.settings-modal .settings-nav-item.is-active { color:var(--text); background:var(--accent-soft); }
+.life-app .nav-item:focus-visible,.settings-modal button:focus-visible { outline:2px solid var(--accent-strong); outline-offset:2px; }
 .settings-modal .settings-section { border-radius:14px; min-width:0; }
 .settings-modal .settings-body { min-width:0; overflow-wrap:anywhere; }
 .settings-modal .settings-nav-item { border-radius:10px; }
@@ -129,7 +129,7 @@
   .lifeos-page .studios-tile { padding:12px; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .life-app :is(.nav-item,.mobile-nav__item,.settings-nav-item) { transition:none; }
+  .life-app :is(.nav-item,.settings-nav-item) { transition:none; }
 }
 
 /* Existing Lab and Dashboard+ surfaces share accessible control defaults. */
