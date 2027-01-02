@@ -1,4 +1,5 @@
 import type { Subscription } from './chatgpt'
+import type { JoCodeJob } from './jo-code'
 import { loadSyncCredentials } from './deviceSync'
 import { DEFAULT_JO_STYLE, isJoStyle, joAnswerText, type JoStyle } from './jo-style'
 
@@ -17,6 +18,8 @@ export type JoTurn = {
   sources: JoSource[]
   notice: string | null
   createdAt: string
+  /** Only for a message that started a coding job. */
+  job?: JoCodeJob
 }
 /** `legacy` is the history from before there were several chats. */
 export type JoChatInfo = { id: string; title: string; updatedAt: string; private: boolean; pending: boolean }
@@ -29,6 +32,8 @@ export type JoState = {
   venice?: { ready: boolean; model: string; maxEur: number }
   abliteration?: { ready: boolean; model: string; maxEur: number }
   subscription: Subscription
+  /** The coding agents on the server can be reached. */
+  codeReady?: boolean
   turns: JoTurn[]
 }
 
@@ -36,7 +41,7 @@ export function joChatPaired(): boolean {
   return Boolean(loadSyncCredentials())
 }
 
-async function call(path: string, method = 'GET', body?: unknown): Promise<JoState> {
+export async function callJo<T>(path: string, method: string, body: unknown, valid: (value: unknown) => value is T): Promise<T> {
   const credentials = loadSyncCredentials()
   if (!credentials) throw new Error('Dieses Gerät ist noch nicht gekoppelt.')
   let response: Response
@@ -54,10 +59,15 @@ async function call(path: string, method = 'GET', body?: unknown): Promise<JoSta
   } catch {
     throw new Error('Keine Verbindung zu LifeOS.')
   }
-  const payload = await response.json().catch(() => null) as (JoState & { error?: string }) | null
-  if (!response.ok || !payload || !Array.isArray(payload.turns)) {
-    throw new Error(payload?.error || `YO ist gerade nicht erreichbar (${response.status}).`)
+  const payload = await response.json().catch(() => null) as unknown
+  if (!response.ok || !valid(payload)) {
+    throw new Error((payload as { error?: string } | null)?.error || `YO ist gerade nicht erreichbar (${response.status}).`)
   }
+  return payload
+}
+
+async function call(path: string, method = 'GET', body?: unknown): Promise<JoState> {
+  const payload = await callJo(path, method, body, (value): value is JoState => Array.isArray((value as JoState | null)?.turns))
   return { ...payload, chatId: payload.chatId ?? null, chats: payload.chats ?? [] }
 }
 

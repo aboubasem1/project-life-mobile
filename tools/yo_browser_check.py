@@ -11,8 +11,9 @@ STATE = {
     "freeOnly": True, "freeReady": True,
     "paid": {"ready": False, "model": "Test", "maxEur": 0, "monthEur": 0, "monthLimitEur": 0},
     "subscription": {"available": False, "connected": False, "needsLogin": False, "ready": False},
-    "turns": [], "chats": [], "chatId": None,
+    "turns": [], "chats": [], "chatId": None, "codeReady": True,
 }
+DIFF = "diff --git a/server/database.ts b/server/database.ts\nindex 1..2 100644\n--- a/server/database.ts\n+++ b/server/database.ts\n@@ -1 +1 @@\n-alt\n+" + "neu " * 60 + "\n"
 FORMATTED = "**Kurz:** Sechs Stunden.\n\n1. Box vorkühlen\n2. Akkus laden\n\n```\nkuehlzeit = 6  # " + "lange Zeile " * 12 + "\n```\n<img src=x onerror=alert(1)>"
 
 
@@ -34,7 +35,7 @@ def check(browser, root, width, height, shots=None):
         localStorage.setItem('project-life-entries', JSON.stringify([{date, anchors:['Test 1','Test 2','Test 3','Test 4','Test 5','Test 6'], anchorsDone:[false,false,false,false,false,false]}]));""")
     page = context.new_page()
     page.set_default_timeout(10000)
-    errors, asks, chats = [], [], {}
+    errors, asks, chats, codes = [], [], {}, []
     page.on("pageerror", lambda error: errors.append(str(error)))
 
     def view(chat):
@@ -53,6 +54,21 @@ def check(browser, root, width, height, shots=None):
         if parsed.path == "/api/jo" and request.method == "DELETE":
             chats.pop(parse_qs(parsed.query)["chat"][0])
             return route.fulfill(json=view(None))
+        if parsed.path.startswith("/api/jo/code/"):
+            body, action = request.post_data_json, parsed.path.rsplit("/", 1)[1]
+            codes.append((action, body))
+            if action == "diff":
+                return route.fulfill(json=dict(ok=True, hash="h1", cut=False, diff=DIFF))
+            if action == "start":
+                job = dict(state="running", agent="claude", step="liest", note="", files=[], hash=None, prUrl=None, startedAt=datetime.now(timezone.utc).isoformat())
+                chats.setdefault(body["chatId"], []).append(dict(id=body["id"], parentId=None, question=body["question"], answer="", status="done", route="sources",
+                    model="LifeOS-Coding", costEur=0, private=False, inherited=False, sources=[], notice=None, createdAt=job["startedAt"], job=job))
+                return route.fulfill(json=view(body["chatId"]))
+            chat, turn = next((key, turn) for key, turns in chats.items() for turn in turns if turn["id"] == body["id"])
+            if action == "publish":
+                assert body["hash"] == "h1"
+                turn["job"].update(state="published", prUrl="https://github.com/aboubasem1/project-life-mobile/pull/1")
+            return route.fulfill(json=view(chat))
         if parsed.path == "/api/jo/ask":
             asks.append(request.post_data_json)
             body = request.post_data_json
@@ -228,6 +244,37 @@ def check(browser, root, width, height, shots=None):
     expect(dialog.locator(".jo-text img")).to_have_count(0)
     assert asks[2]["chatId"] != asks[0]["chatId"]
     assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    # A coding job: nothing is published without the second press, and only the change that was shown.
+    dialog.get_by_role("button", name="Coding", exact=True).click()
+    expect(composer).to_be_focused()
+    composer.fill("Mach die Suche schneller")
+    dialog.get_by_role("button", name="Frage senden").click()
+    card = dialog.locator(".jo-code")
+    expect(card.get_by_role("status")).to_contain_text("Läuft")
+    assert len(asks) == 3 and codes[0][0] == "start" and codes[0][1]["chatId"] == asks[2]["chatId"]
+    expect(dialog.get_by_role("button", name="Coding", exact=True)).to_have_attribute("aria-pressed", "false")
+    chats[asks[2]["chatId"]][-1].update(answer="Die Suche lädt jetzt schneller.\n\n- Annahme: Verlauf bleibt gleich")
+    chats[asks[2]["chatId"]][-1]["job"].update(state="done", step="", hash="h1", files=[
+        dict(path="projectdashboardv1/src/views/lifeos/HomeComposer.tsx", added=12, removed=4, critical=False),
+        dict(path="server/database.ts", added=1, removed=1, critical=True)])
+    expect(card.get_by_role("status")).to_contain_text("wartet auf dein OK")
+    expect(card.locator(".jo-code__files li").first).to_contain_text("Kritisch")
+    shot(page, shots, f"{width}-code")
+    card.get_by_text("Änderungen ansehen").click()
+    expect(card.locator(".jo-code__diff .added")).to_be_visible()
+    shot(page, shots, f"{width}-code-diff")
+    assert card.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), "A long line must not hide the buttons"
+    assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    card.get_by_role("button", name="Veröffentlichen", exact=True).click()
+    expect(card.get_by_text("öffentlich auf GitHub")).to_be_visible()
+    assert [name for name, _ in codes] == ["start", "diff"]
+    expect(card.get_by_role("button", name="Ja, veröffentlichen")).to_be_in_viewport()
+    shot(page, shots, f"{width}-code-confirm")
+    for button in card.get_by_role("button").all():
+        assert button.bounding_box()["height"] >= 43
+    card.get_by_role("button", name="Ja, veröffentlichen").click()
+    expect(card.get_by_role("link", name="Auf GitHub öffnen")).to_be_visible()
+    assert [name for name, _ in codes] == ["start", "diff", "publish"]
     small = dialog.evaluate("el => [...el.querySelectorAll('button')].filter(b => b.offsetParent && b.offsetHeight < 44).map(b => b.textContent || b.ariaLabel)")
     assert not small, small
     shot(page, shots, f"{width}-answer")

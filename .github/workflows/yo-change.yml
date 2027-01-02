@@ -1,0 +1,82 @@
+name: YO change
+run-name: YO change ${{ inputs.request_id }}
+# Started by LifeOS after the owner pressed "Veröffentlichen" in YO. Takes the finished change of an agent, checks it on a
+# machine without any rights and opens a pull request from another one. It never merges, so nothing goes live here.
+on:
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: Name of the job
+        required: true
+        type: string
+      base:
+        description: Commit the change was made on
+        required: true
+        type: string
+      patch:
+        description: The change, gzip and base64
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: yo-change-${{ inputs.request_id }}
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Load the change
+        env: &change
+          REQUEST_ID: ${{ inputs.request_id }}
+          BASE: ${{ inputs.base }}
+          PATCH: ${{ inputs.patch }}
+        run: bash infrastructure/gate/load-change.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Type check, tests and build
+        run: |
+          set -euo pipefail
+          npm ci --silent & root=$!
+          npm --prefix projectdashboardv1 ci --silent & app=$!
+          wait $root; wait $app
+          npm --prefix projectdashboardv1 run typecheck & types=$!
+          npm --prefix projectdashboardv1 test & tests=$!
+          wait $types; wait $tests
+          npm --prefix projectdashboardv1 run build
+          npm --prefix projectdashboardv1 run build:server
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Load the change
+        env: *change
+        run: bash infrastructure/gate/load-change.sh
+      - name: Open the pull request
+        env:
+          REQUEST_ID: ${{ inputs.request_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          git config user.name "Project Life AI"
+          git config user.email "project-life-ai@users.noreply.github.com"
+          git switch -qc "yo/$REQUEST_ID"
+          git -c core.hooksPath=/dev/null commit -qm "YO change: $REQUEST_ID"
+          git -c core.hooksPath=/dev/null push -q origin "yo/$REQUEST_ID"
+          gh pr create --base main --head "yo/$REQUEST_ID" --title "YO: Änderung $REQUEST_ID" \
+            --body "In YO vom Inhaber freigegeben. Typen, Tests und Build sind bestanden. Noch nicht live: Erst das Zusammenführen stellt sie live."

@@ -55,6 +55,15 @@ Antwortstil: Präzise (Standard), ELI5, Interaktiv oder Deep Dive. Die Auswahl w
 
 „Status quo“, „Status quo LifeOS“ oder „Status quo alle“ beantwortet der Server selbst aus den Projekten (`server/jo-status.ts`). Kein Modell sieht die Projektdaten, auch nicht später über den Verlauf. Die Änderung bezieht sich auf die letzte solche Antwort, die noch im Verlauf steht.
 
+### Coding aus YO
+
+Mit „Coding“ am Eingabefeld oder „Code: …“ wird die Nachricht ein Auftrag. `server/jo-code.ts` gibt ihn über einen lokalen Socket an die Schleuse auf dem Host (`infrastructure/gate/gate.py`). Dort arbeitet Claude, bei einem Limit Codex, abgeschottet in einer Kopie des Repos, immer nur ein Auftrag gleichzeitig.
+
+- Die Schleuse kennt nur starten, lesen, stoppen und entfernen. Kein Port, keine freien Befehle, kein GitHub-Zugang. Der Kernel sagt ihr, wer anfragt, nur die LifeOS-API bekommt Antwort.
+- „Veröffentlichen“ schickt genau die gezeigte Änderung (Prüfsumme) an den Workflow `yo-change.yml`. Der prüft sie und öffnet einen Pull Request. Zusammenführen und damit live stellen bleibt beim Inhaber.
+- Auftrag und Antwort gehen nicht zu GitHub und nicht in spätere Fragen an ein Modell. Der Auftrag geht an Anthropic oder OpenAI.
+- Einschalten: `server.sh gate-on`. Ohne Schleuse fehlt „Coding“ in YO.
+
 ### Mehrere Chats
 
 Jede Frage trägt eine `chatId`. Verlauf, Zusammenhang und die geerbte Privat-Einstufung gelten nur innerhalb eines Chats. Fragen von vor dem 01.01.2027 haben keine und stehen zusammen im Chat `legacy`. `GET /api/jo?chat=<id>` öffnet einen Chat, ohne Angabe den neuesten. `DELETE /api/jo?chat=<id>` löscht einen, ohne Angabe alle. Antworten dürfen einfache Gliederung enthalten (`jo-format.ts`), sie werden nie als HTML ausgegeben.
