@@ -2728,6 +2728,8 @@ function App() {
     url?: string
     fileName?: string
     fileKind?: 'file' | 'screenshot'
+    tags?: string[]
+    projectId?: string
     fileDataUrl?: string
     fileObjectId?: string
     fileStorageKey?: string
@@ -4128,6 +4130,7 @@ function App() {
           initialClassifyAs={captureClassifyAs}
           initialMode={captureMode}
           inactive={privateNotesOpen}
+          projects={dashboardPlus.boards.map(board => ({ id: board.id, label: board.label }))}
           onClose={() => {
             setCaptureOpen(false)
             setCapturePreset('')

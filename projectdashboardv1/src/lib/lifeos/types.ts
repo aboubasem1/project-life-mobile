@@ -58,6 +58,8 @@ export type Capture = {
   fileSize?: number
   targetType: CaptureTargetType
   status: CaptureStatus
+  /** Tags suggested by a local file import; editable before the capture is saved. */
+  tags?: string[]
   projectId?: string
   goalId?: string
   lifeArea?: LifeAreaKey
