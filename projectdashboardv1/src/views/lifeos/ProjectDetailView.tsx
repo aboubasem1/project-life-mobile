@@ -3,7 +3,7 @@ import type { IdeaReview } from '../../lib/ideaReview'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, Plus } from 'lucide-react'
-import { projectProgress, resolveLifeArea, resolveNextAction, type GoalLike, type KnowledgeItem, type Decision, type ActivityRecord, type LifeAreaKey } from '../../lib/lifeos'
+import { areaLabel, projectProgress, resolveLifeArea, resolveNextAction, type GoalLike, type KnowledgeItem, type Decision, type ActivityRecord, type LifeAreaKey } from '../../lib/lifeos'
 import { Field, LifeAreaMark, LifeAreaSelect, LifeOsDisclosure, LifeOsEmpty, LifeOsPage, LifeOsProgress } from './lifeosUi'
 
 type ProjectStatus = 'active' | 'paused' | 'done' | 'archived'
@@ -125,7 +125,7 @@ export function ProjectDetailView({
                     {task.done ? 'Erledigt' : 'Offen'}
                     {task.plannedMinutes != null ? ` · geplant ${task.plannedMinutes}m` : ''}
                     {task.actualMinutes != null ? ` · tatsächlich ${task.actualMinutes}m` : ''}
-                    {` · ${resolved.key ? resolved.key : 'Unclassified'}${resolved.source !== 'explicit' && resolved.key ? ' · geerbt' : ''}`}
+                    {` · ${areaLabel(resolved.key)}${resolved.source !== 'explicit' && resolved.key ? ' · geerbt' : ''}`}
                   </span>
                 </button>
                 {task.note && <details className="task-note"><summary>Anleitung</summary><p>{task.note}</p></details>}

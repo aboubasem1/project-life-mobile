@@ -335,7 +335,7 @@ export function KnowledgeView({
         title="Verarbeitung"
         action={
           <button type="button" className="small-button" onClick={openLibrary}>
-            Zur Bibliothek
+            Zum Wissen
           </button>
         }
       >
@@ -386,8 +386,7 @@ export function KnowledgeView({
 
   return (
     <LifeOsPage
-      eyebrow="Learn"
-      title="Wissensbibliothek"
+      title="Wissen"
       action={items.length > 0 &&
         <div className="lifeos-inline knowledge-library__actions">
           <button type="button" className="small-button" onClick={openProcessing}>
@@ -494,7 +493,7 @@ export function KnowledgeView({
               title="Noch kein Wissen"
               text="Importiere Reels oder lege einen Eintrag an."
               action={
-                <div className="lifeos-inline">
+                <div className="lifeos-inline lifeos-inline--center">
                   <button type="button" className="primary-button" onClick={openProcessing}>Reels importieren{queueOpen ? ` (${queueOpen} offen)` : ''}</button>
                   <button type="button" className="secondary-button" onClick={() => openDetail(onCreate())}>Eintrag anlegen</button>
                 </div>

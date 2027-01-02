@@ -30,23 +30,23 @@ export const FUTURE_NEED_KEYS = [
 export type FutureNeedKey = (typeof FUTURE_NEED_KEYS)[number]
 
 export const LIFE_AREAS: LifeArea[] = [
-  { id: 'area-work', key: 'work', name: 'Work', description: 'Beruf, Business, Karriere, Administration, finanzielle Arbeit.', sortOrder: 1, active: true },
-  { id: 'area-health', key: 'health', name: 'Health', description: 'Körper, Psyche, Schlaf, Ernährung, Training, Regeneration.', sortOrder: 2, active: true },
-  { id: 'area-growth', key: 'growth', name: 'Growth', description: 'Lernen, Skills, Lesen, Weiterbildung, Reflexion.', sortOrder: 3, active: true },
-  { id: 'area-creativity', key: 'creativity', name: 'Creativity', description: 'Musik, Design, Schreiben, Ideen, persönlicher Ausdruck.', sortOrder: 4, active: true },
-  { id: 'area-relationships', key: 'relationships', name: 'Relationships', description: 'Familie, Freunde, Partnerschaft, soziale Kontakte.', sortOrder: 5, active: true },
-  { id: 'area-life', key: 'life', name: 'Life', description: 'Freizeit, Haushalt, Reisen, Natur, Organisation.', sortOrder: 6, active: true },
+  { id: 'area-work', key: 'work', name: 'Arbeit', description: 'Beruf, Business, Karriere, Administration, finanzielle Arbeit.', sortOrder: 1, active: true },
+  { id: 'area-health', key: 'health', name: 'Gesundheit', description: 'Körper, Psyche, Schlaf, Ernährung, Training, Regeneration.', sortOrder: 2, active: true },
+  { id: 'area-growth', key: 'growth', name: 'Entwicklung', description: 'Lernen, Skills, Lesen, Weiterbildung, Reflexion.', sortOrder: 3, active: true },
+  { id: 'area-creativity', key: 'creativity', name: 'Kreativität', description: 'Musik, Design, Schreiben, Ideen, persönlicher Ausdruck.', sortOrder: 4, active: true },
+  { id: 'area-relationships', key: 'relationships', name: 'Beziehungen', description: 'Familie, Freunde, Partnerschaft, soziale Kontakte.', sortOrder: 5, active: true },
+  { id: 'area-life', key: 'life', name: 'Alltag', description: 'Freizeit, Haushalt, Reisen, Natur, Organisation.', sortOrder: 6, active: true },
 ]
 
 const AREA_KEYS = new Set<LifeAreaKey>(LIFE_AREAS.map(item => item.key))
 
 export const LIFE_AREA_LABELS: Record<LifeAreaKey, string> = {
-  work: 'Work',
-  health: 'Health',
-  growth: 'Growth',
-  creativity: 'Creativity',
-  relationships: 'Relationships',
-  life: 'Life',
+  work: 'Arbeit',
+  health: 'Gesundheit',
+  growth: 'Entwicklung',
+  creativity: 'Kreativität',
+  relationships: 'Beziehungen',
+  life: 'Alltag',
 }
 
 export function isLifeAreaKey(value: unknown): value is LifeAreaKey {
@@ -90,7 +90,7 @@ export function groupByResolvedArea<T>(
     label: area.name,
     items: [],
   }))
-  groups.push({ key: 'unclassified', label: 'Unclassified', items: [] })
+  groups.push({ key: 'unclassified', label: 'Ohne Bereich', items: [] })
   for (const item of items) {
     const key = resolve(item) ?? 'unclassified'
     const group = groups.find(entry => entry.key === key)
@@ -100,7 +100,7 @@ export function groupByResolvedArea<T>(
 }
 
 export function areaLabel(key: LifeAreaKey | null | undefined): string {
-  return key ? LIFE_AREA_LABELS[key] : 'Unclassified'
+  return key ? LIFE_AREA_LABELS[key] : 'Ohne Bereich'
 }
 
 export function resolveLifeArea(input: {
@@ -364,7 +364,7 @@ export function buildAreaInsights(input: {
     insights.push({
       type: 'area_project_concentration',
       title: 'Projekte häufen sich in Work',
-      message: `${workProjects.length} von ${classifiedProjects.length} aktiven, klassifizierten Projekten gehören zu Work.`,
+      message: `${workProjects.length} von ${classifiedProjects.length} aktiven, klassifizierten Projekten gehören zu ${LIFE_AREA_LABELS.work}.`,
       evidence: [
         { label: 'Work-Projekte', value: String(workProjects.length) },
         { label: 'Klassifizierte Projekte', value: String(classifiedProjects.length) },

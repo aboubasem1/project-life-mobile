@@ -136,14 +136,14 @@ export function HomeComposer({ onCreate, onArea, onSearch, onOpenYo, search, onO
     {notice && <small role="status">{notice}</small>}
     <div className="quickIcons" role="group" aria-label="Schnellaktionen">
       {([
-        ['Task erstellen', ListPlus, () => create('Task')],
-        ['Wissen hinzufügen', BookPlus, () => create('Wissen')],
-        ['Agent starten', Bot, () => onArea(1)],
-        ['Werkstatt', Boxes, () => onArea('werkstatt=')],
-      ] as const).map(([label, Icon, action], index) =>
+        ['Aufgabe erstellen', 'Aufgabe', ListPlus, () => create('Task')],
+        ['Wissen hinzufügen', 'Wissen', BookPlus, () => create('Wissen')],
+        ['Agent starten', 'Agent', Bot, () => onArea(1)],
+        ['Werkstatt öffnen', 'Werkstatt', Boxes, () => onArea('werkstatt=')],
+      ] as const).map(([label, name, Icon, action], index) =>
         <motion.button type="button" key={label} aria-label={label} title={label} onClick={action}
           initial={reduced ? false : {y:9,opacity:0}} animate={{y:0,opacity:1}}
-          transition={{duration:reduced ? 0 : .19, delay:reduced ? 0 : index * .035}}><Icon /></motion.button>)}
+          transition={{duration:reduced ? 0 : .19, delay:reduced ? 0 : index * .035}}><span><Icon /></span>{name}</motion.button>)}
     </div>
     <dialog className="yo-add" ref={modal} aria-label="Hinzufügen" onClick={event => {
       if (event.target === modal.current) modal.current.close()
@@ -151,7 +151,7 @@ export function HomeComposer({ onCreate, onArea, onSearch, onOpenYo, search, onO
       <div>
         <button type="button" aria-label="Schließen" onClick={() => modal.current?.close()}><X /></button>
         <button type="button" onClick={() => {modal.current?.close(); onSearch()}}><Search />LifeOS durchsuchen</button>
-        {sources.map(([kind, Icon]) => <button key={kind} type="button" onClick={() => create(kind)}><Icon />{kind === 'Task' ? 'Task erstellen' : kind}</button>)}
+        {sources.map(([kind, Icon]) => <button key={kind} type="button" onClick={() => create(kind)}><Icon />{kind === 'Task' ? 'Aufgabe erstellen' : kind}</button>)}
       </div>
     </dialog>
   </motion.div>

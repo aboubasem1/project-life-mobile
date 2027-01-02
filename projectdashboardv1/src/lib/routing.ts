@@ -112,10 +112,10 @@ const ACTION_TO_VIEW: Record<AppActionKind, AppView> = {
 
 export const VIEW_LABELS: Record<AppView, string> = {
   today: 'Heute',
-  plan: 'Lab · Plan',
+  plan: 'Plan',
   checkin: 'Lab',
   progress: 'Rückblick',
-  dashboardPlus: 'Planung',
+  dashboardPlus: 'Lab',
   inbox: 'Eingang',
   project: 'Projekt',
   goal: 'Ziel',
@@ -249,12 +249,6 @@ export function hashFromView(view: AppView): string {
     return section ? hashFromLabDataSection(section) : VIEW_TO_HASH.dashboardPlus
   }
   return VIEW_TO_HASH[view]
-}
-
-export const PROGRESS_HUB_VIEWS: AppView[] = ['progress', 'dashboardPlus', 'plan']
-
-export function isProgressHubView(view: AppView): boolean {
-  return view === 'progress' || view === 'dashboardPlus' || view === 'plan'
 }
 
 export type StudiosSection = 'learning' | 'creative' | 'agents'

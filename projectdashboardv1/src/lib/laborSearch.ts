@@ -50,7 +50,7 @@ export function searchLabor(input: {
 
   for (const item of input.shopping) {
     if (matches(query, item.name, item.note)) {
-      hits.push({ id: item.id, title: item.name, source: 'Kaufliste', section: 'shopping' })
+      hits.push({ id: item.id, title: item.name, source: 'Einkauf', section: 'shopping' })
     }
   }
 

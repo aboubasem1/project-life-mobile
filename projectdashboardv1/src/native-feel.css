@@ -96,10 +96,6 @@
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
-  .mobile-nav__item {
-    -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation;
-  }
 }
 @media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
   .modal-backdrop > .modal {

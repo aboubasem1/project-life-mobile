@@ -43,7 +43,7 @@ export function WeightSparkline({
       >
         <polyline
           fill="none"
-          stroke="var(--accent)"
+          stroke="var(--accent-strong)"
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"

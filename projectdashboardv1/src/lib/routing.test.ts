@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { hashFromView, isProgressHubView, viewFromHash, VIEW_LABELS, peekAppAction, viewForAction, SHORTCUT_RECIPES, hashFromStudiosSection, studiosSectionFromHash, studiosSectionFromPath } from './routing'
+import { hashFromView, viewFromHash, VIEW_LABELS, peekAppAction, viewForAction, SHORTCUT_RECIPES, hashFromStudiosSection, studiosSectionFromHash, studiosSectionFromPath } from './routing'
 
-describe('progress hub routes', () => {
+describe('lab routes', () => {
   it('uses Lab as the single home for overview, data and plan', () => {
     expect(viewFromHash('#/plan')).toBe('plan')
     expect(viewFromHash('#/lab/plan')).toBe('plan')
@@ -9,11 +9,7 @@ describe('progress hub routes', () => {
     expect(viewFromHash('#/labor')).toBe('dashboardPlus')
     expect(viewFromHash('#/lab/daten')).toBe('dashboardPlus')
     expect(viewFromHash('#/lab/daten/todos')).toBe('dashboardPlus')
-    expect(isProgressHubView('plan')).toBe(true)
-    expect(isProgressHubView('checkin')).toBe(false)
-    expect(isProgressHubView('dashboardPlus')).toBe(true)
-    expect(isProgressHubView('today')).toBe(false)
-    expect(VIEW_LABELS.plan).toBe('Lab · Plan')
+    expect(VIEW_LABELS.plan).toBe('Plan')
     expect(VIEW_LABELS.checkin).toBe('Lab')
     expect(VIEW_LABELS.progress).toBe('Rückblick')
     expect(hashFromView('progress')).toBe('#/lab')
@@ -23,8 +19,6 @@ describe('progress hub routes', () => {
     expect(viewFromHash('#/run')).toBe('run')
     expect(viewFromHash('#/generational-run')).toBe('run')
     expect(VIEW_LABELS.run).toBe('Generational Run')
-    expect(isProgressHubView('run')).toBe(false)
-    expect(isProgressHubView('progress')).toBe(true)
   })
 })
 

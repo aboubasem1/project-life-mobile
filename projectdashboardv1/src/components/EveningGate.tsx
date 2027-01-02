@@ -376,7 +376,7 @@ export function EveningGate({
       case 'memo':
         card = (
           <GateCard icon={<NotebookPen size={26} />} eyebrow="Kopf leeren" title="Abend-Memo">
-            <p>Was soll Life OS behalten, damit du es nicht mit ins Bett nehmen musst?</p>
+            <p>Was soll LifeOS behalten, damit du es nicht mit ins Bett nehmen musst?</p>
             <textarea
               className="evening-gate__memo"
               value={memoText}

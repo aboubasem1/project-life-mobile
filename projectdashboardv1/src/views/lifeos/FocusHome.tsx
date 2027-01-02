@@ -94,7 +94,7 @@ export function FocusHome({
       <section className="focus-home__priorities" aria-labelledby="focus-priorities-title">
         <div className="focus-home__priorities-head">
           <SquareCheck size={19} aria-hidden />
-          <h2 id="focus-priorities-title">Meine Tasks</h2>
+          <h2 id="focus-priorities-title">Meine Aufgaben</h2>
           <span aria-hidden="true" className="home-count"><NumberTicker value={active.length} /></span>
           <span className="sr-only" role="status">{finished.length} von {items.length} abgeschlossen</span>
           <button type="button" className="home-add" aria-label="Tagesaufgabe hinzufügen" onClick={onAddTask}><Plus size={19} /></button>
@@ -183,7 +183,7 @@ export function FocusHome({
             ))}
           </div>
         )}
-        <button type="button" className="home-all" onClick={onOverview}>Alle Tasks <ChevronRight size={16} /></button>
+        <button type="button" className="home-all" onClick={onOverview}>Alle Aufgaben <ChevronRight size={16} /></button>
       </section>
       {children}
       <HomeBriefing boards={boards} onProject={onProject} onInbox={onInbox} ready={briefingReady} next={active[0]?.title} />

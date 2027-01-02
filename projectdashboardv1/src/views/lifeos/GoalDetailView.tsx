@@ -32,7 +32,7 @@ export function GoalDetailView({
 
   return (
     <LifeOsPage
-      eyebrow="Goal"
+      eyebrow="Ziel"
       title={goal.title}
       action={<button type="button" className="small-button" onClick={onBack}><ArrowLeft size={14} /> Lab</button>}
     >
@@ -102,7 +102,7 @@ export function GoalDetailView({
           : linked.map(project => (
             <div key={project.id} className="lifeos-list-item">
               <strong>{project.label}</strong>
-              <span>{project.tasks.filter(task => !task.done).length} offene Tasks</span>
+              <span>{project.tasks.filter(task => !task.done).length} offene Aufgaben</span>
             </div>
           ))}
       </section>

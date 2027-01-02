@@ -74,7 +74,6 @@ export function InboxView({
 
   return (
     <LifeOsPage
-      eyebrow="Organisieren"
       title="Eingang"
       action={<button type="button" className="small-button" onClick={onCapture}>Erfassen</button>}
     >
