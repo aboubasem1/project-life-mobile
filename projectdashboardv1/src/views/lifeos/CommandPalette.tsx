@@ -24,7 +24,7 @@ const COMMANDS: Command[] = [
   { id: 'run', title: 'Generational Run', hint: 'Heute, Experimente, Review', view: 'run' },
 ]
 
-const KIND_LABELS: Record<EntityKind, string> = {
+export const KIND_LABELS: Record<EntityKind, string> = {
   capture: 'Eingang',
   task: 'Aufgabe',
   project: 'Projekt',
