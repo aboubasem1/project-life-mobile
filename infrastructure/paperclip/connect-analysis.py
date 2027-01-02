@@ -57,7 +57,7 @@ def lifeos_sql(statement):
 
 
 def create_access(room):
-    """Same rows as the route /api/agents/key in LifeOS, with fixed rights: no proposing, no private entries.
+    """Same rows as the route /api/agents/key in LifeOS, with fixed rights: no proposing, no private entries, reads the shared work log.
 
     The key is made here and never leaves the host, the database gets its checksum only.
     """
@@ -66,7 +66,7 @@ def create_access(room):
     key, access = "lm_" + secrets.token_urlsafe(32), str(uuid.uuid4())
     digest = hashlib.sha256(key.encode()).hexdigest()
     # One call is one transaction.
-    lifeos_sql(f"insert into lifeos_agents (id, room_id, name, can_propose, allow_private) values ('{access}', '{room}', '{ACCESS}', false, false); "
+    lifeos_sql(f"insert into lifeos_agents (id, room_id, name, can_propose, allow_private, can_share) values ('{access}', '{room}', '{ACCESS}', false, false, true); "
                f"insert into lifeos_agent_tokens (token_hash, agent_id, kind) values ('{digest}', '{access}', 'access')")
     print("LIFEOS_ACCESS=read_only_without_private", flush=True)
     return key, access
@@ -185,7 +185,7 @@ def finish():
         url = lifeos_url()
         key, access = create_access(room)
         tools = offered_tools(url, key)
-        need(tools == "memory_read,memory_search", "LifeOS does not offer exactly the two reading tools")
+        need(tools == "memory_read,memory_search,swarm_read", "LifeOS does not offer exactly the three reading tools")
         agent_spec["adapterConfig"]["env"]["LIFEOS_READ_URL"] = url
         installed = True
         install(key)

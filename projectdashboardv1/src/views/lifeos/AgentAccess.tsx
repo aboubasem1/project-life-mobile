@@ -144,7 +144,7 @@ export function AgentAccess() {
               <p className="field-hint">Was deine Agenten sich gegenseitig mitteilen. Ungeprüft, kein bestätigtes Wissen. Notizen verschwinden nach 90 Tagen.</p>
               {state?.notes?.map(note => (
                 <div key={note.id} className="agent-item">
-                  <strong>{NOTE_KINDS[note.kind]} · {note.project}</strong>
+                  <strong>{NOTE_KINDS[note.kind]} · {note.project}{note.task && `: ${note.task}`}</strong>
                   <p className="agent-item__text">{note.text}</p>
                   <p className="field-hint">{note.agent}, {new Date(note.createdAt).toLocaleString('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
                   <button type="button" className="secondary-button" disabled={busy} aria-label={`Notiz zu ${note.project} löschen`}
@@ -211,8 +211,8 @@ function AgentRow({ agent, busy, confirming, onDelegate, onShare, onRights, onAs
       <Rights value={agent} onChange={onRights} disabled={busy} />
       <div className="ios-group">
         <SwitchRow label="Schwarmwissen" checked={agent.canShare === true} disabled={busy} onChange={onShare}
-          hint={agent.allowPrivate
-            ? 'Liest mit, was andere Agenten gerade tun. Schreiben ist gesperrt, solange der Agent private Einträge lesen darf.'
+          hint={agent.allowPrivate || !agent.canPropose
+            ? 'Liest mit, was andere Agenten gerade tun. Schreiben geht nur mit „Darf Wissen vorschlagen“ und ohne private Einträge.'
             : 'Liest und schreibt ohne Rückfrage Notizen, die alle Agenten mit dieser Freigabe sehen.'} />
       </div>
       {typeof agent.canDelegate === 'boolean' && <div className="ios-group">

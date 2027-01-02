@@ -5,7 +5,7 @@ export type AgentRights = { canPropose: boolean; allowPrivate: boolean; areas: L
 export type Agent = AgentRights & { canDelegate?: boolean; canShare?: boolean; id: string; name: string; createdAt: string; lastUsedAt: string | null }
 export type ProposalStep = { title: string; note?: string; minutes?: number }
 export type Proposal = { id: string; agent: string; title: string; content: string; source: string; createdAt: string; steps?: ProposalStep[] }
-export type SwarmNote = { id: string; agent: string; project: string; kind: 'started' | 'done' | 'learned' | 'blocked'; text: string; createdAt: string }
+export type SwarmNote = { id: string; agent: string; project: string; task: string; kind: 'started' | 'done' | 'learned' | 'blocked'; text: string; createdAt: string }
 export type AgentState = {
   notes?: SwarmNote[]
   agents: Agent[]

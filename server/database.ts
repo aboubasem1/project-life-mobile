@@ -399,6 +399,7 @@ export async function ensureDatabaseSchema(): Promise<void> {
       agent_id uuid REFERENCES lifeos_agents(id) ON DELETE SET NULL,
       agent_name text NOT NULL,
       project text NOT NULL,
+      task text NOT NULL DEFAULT '',
       kind text NOT NULL CHECK (kind IN ('started', 'done', 'learned', 'blocked')),
       note text NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now()

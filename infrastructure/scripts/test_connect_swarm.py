@@ -79,8 +79,23 @@ class ConnectSwarm(unittest.TestCase):
         self.assertRegex(key, r"^lm_[A-Za-z0-9_-]{43}$")
         self.assertNotIn("lm_", out + str(self.commands) + str(self.sql))
         self.assertNotIn(key, self.codex())
+        self.assertEqual(self.codex().count('approval_mode = "approve"'), 4)
+        self.assertNotIn("propose", self.codex())
         for row in (text for text in self.sql if text.startswith("insert")):
             self.assertIn("true, false, true)", row)  # propose, no private entries, share
+
+    def test_keeps_own_rules_and_adds_the_guide_once(self):
+        for folder, name, text in ((".claude", "settings.json", '{"model": "x", "permissions": {"deny": ["Bash(rm *)"], "allow": ["Read"]}}'), (".codex", "AGENTS.md", "# Mine\n")):
+            (self.home / folder).mkdir()
+            (self.home / folder / name).write_text(text)
+        for _ in range(2):
+            self.assertEqual(self.go()[0], 0)
+        rules = json.loads((self.home / ".claude/settings.json").read_text())
+        self.assertEqual((rules["model"], rules["permissions"]["deny"]), ("x", ["Bash(rm *)"]))
+        self.assertEqual(rules["permissions"]["allow"], ["Read"] + [f"mcp__lifeos__{tool}" for tool in swarm.QUIET])
+        guide = (self.home / ".codex/AGENTS.md").read_text()
+        self.assertTrue(guide.startswith("# Mine\n\n" + swarm.GUIDE_BEGIN))
+        self.assertEqual(guide.count("swarm_read"), 1)
 
     def test_second_run_replaces_the_keys(self):
         self.go()

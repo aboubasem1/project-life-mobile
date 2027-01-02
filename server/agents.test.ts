@@ -160,32 +160,54 @@ describe.skipIf(!url)('agents with database', () => {
     expect(await names(claude.key)).toEqual(['swarm_read', 'swarm_note'])
     expect(await names(outside.key)).toEqual([])
     expect(await names(reader.key)).toEqual(['swarm_read'])
-    expect((await rpc(claude.key, 'initialize')).text).toContain('swarm_read before')
+    expect((await rpc(claude.key, 'initialize')).text).toContain('call swarm_read')
     expect((await rpc(outside.key, 'initialize')).text).not.toContain('swarm_read')
 
-    const note = { project: 'LifeOS', kind: 'started', text: 'Baue die\u202E Suche um' }
-    expect((await tool(claude.key, 'swarm_note', note)).result.content[0].text).toContain('Shared')
-    expect((await tool(claude.key, 'swarm_note', note)).result.content[0].text).toContain('already')
-    expect(await read(codex.key, { project: 'lifeos' })).toMatchObject([{ agent: 'Claude', project: 'LifeOS', kind: 'started', text: 'Baue die Suche um' }])
-    expect(await read(reader.key)).toHaveLength(1)
-    expect(await read(codex.key, { project: 'CoolPod' })).toEqual([])
-    expect(await read(codex.key, { project: '%' })).toEqual([])
+    const note = { project: 'LifeOS', task: 'Suche', kind: 'started', text: 'Baue die\u202E Suche um' }
+    const write = async (key: string, args: unknown) => (await tool(key, 'swarm_note', args)).result
+    expect((await write(claude.key, note)).content[0].text).toContain('Shared')
+    expect((await write(claude.key, note)).content[0].text).toContain('already')
+    expect(await read(codex.key, { project: 'lifeos' })).toMatchObject({ open: [{ agent: 'Claude', project: 'LifeOS', task: 'Suche', kind: 'started', text: 'Baue die Suche um' }], recent: [] })
+    expect((await read(reader.key)).open).toHaveLength(1)
+    for (const project of ['CoolPod', '%']) expect(await read(codex.key, { project })).toEqual({ open: [], recent: [] })
     for (const key of [outside.key, reader.key]) expect((await tool(key, 'swarm_note', note)).error.code).toBe(-32602)
     expect((await tool(outside.key, 'swarm_read', {})).error.code).toBe(-32602)
-    for (const bad of [{ ...note, kind: 'x' }, { ...note, project: ' ' }, { ...note, text: 'a'.repeat(1001) }, { ...note, text: `Key ${codex.key}` }]) {
-      expect((await tool(codex.key, 'swarm_note', bad)).result.isError).toBe(true)
+    for (const bad of [{ ...note, kind: 'x' }, { ...note, project: ' ' }, { ...note, task: '' }, { ...note, text: 'a'.repeat(401) }, { ...note, task: 'Neu', text: `Key ${codex.key}` }]) {
+      expect((await write(codex.key, bad)).isError).toBe(true)
     }
+
+    // A task that another agent has open is refused until it is finished, taken over or a day old.
+    const refused = await write(codex.key, { ...note, task: 'suche' })
+    expect(refused).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('Claude has this task open') }] })
+    expect((await write(claude.key, { ...note, text: 'Zweite Sitzung' })).content[0].text).toContain('another session')
+    expect((await write(codex.key, { ...note, project: 'StashStation' })).isError).toBeUndefined()
+    expect((await write(claude.key, { ...note, kind: 'done', text: 'PR 1' })).isError).toBeUndefined()
+    await write(claude.key, { project: 'LifeOS', kind: 'learned', text: 'Tests brauchen eine Datenbank' })
+    await write(claude.key, { project: 'LifeOS', kind: 'learned', text: 'Zweite Erkenntnis' })
+    const after = await read(codex.key, { project: 'LifeOS' })
+    expect(after.open).toEqual([])
+    expect(after.recent.map((item: { kind: string }) => item.kind)).toEqual(['learned', 'learned', 'done'])
+    expect((await write(codex.key, { ...note, text: 'Noch einmal' })).isError).toBeUndefined()
+    expect((await write(claude.key, { ...note, text: 'Ich auch' })).isError).toBe(true)
+    expect((await write(claude.key, { ...note, text: 'Ich auch', takeover: true })).isError).toBeUndefined()
+    await databaseQuery(`UPDATE lifeos_swarm_notes SET created_at = created_at - interval '25 hours' WHERE room_id = $1`, [roomId])
+    expect((await read(codex.key)).open).toEqual([])
+    const both = await Promise.all([claude.key, codex.key].map(key => write(key, { ...note, task: 'Gleichzeitig' })))
+    expect(both.filter(item => item.isError)).toHaveLength(1)
     // Notes are no knowledge.
     expect((await tool(codex.key, 'memory_search', { query: 'Suche' })).result.content[0].text).toBe('[]')
 
+    await owner('/update', { id: claude.id, ...rights, canPropose: false })
+    expect(await names(claude.key)).toEqual(['swarm_read'])
     await owner('/update', { id: claude.id, ...rights, allowPrivate: true })
     expect(await names(claude.key)).toEqual(['swarm_read'])
+    await databaseQuery(`DELETE FROM lifeos_swarm_notes WHERE room_id = $1 AND (agent_id <> $2 OR kind <> 'done')`, [roomId, claude.id])
     await owner('/share', { id: codex.id, enabled: false })
     expect(await names(codex.key)).toEqual([])
 
     await owner('/remove', { id: claude.id })
     const { notes } = (await owner('')).body
-    expect(notes).toMatchObject([{ agent: 'Claude', kind: 'started' }])
+    expect(notes).toMatchObject([{ agent: 'Claude', kind: 'done' }])
     const home = roomId
     const token = `${home}-token`
     roomId = randomUUID()
@@ -194,7 +216,7 @@ describe.skipIf(!url)('agents with database', () => {
     roomId = home
     expect((await owner('')).body.notes).toHaveLength(1)
     await databaseQuery(`UPDATE lifeos_swarm_notes SET created_at = now() - interval '91 days' WHERE room_id = $1`, [roomId])
-    expect(await read(reader.key)).toEqual([])
+    expect(await read(reader.key)).toEqual({ open: [], recent: [] })
     await databaseQuery(`UPDATE lifeos_swarm_notes SET created_at = now() WHERE room_id = $1`, [roomId])
     expect((await owner('/note-remove', { id: notes[0].id })).body.notes).toEqual([])
   })

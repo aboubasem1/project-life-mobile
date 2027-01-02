@@ -53,6 +53,18 @@ function measure(project: ProjectLike, today: string) {
   }
 }
 
+type AgentWork = { agent: string; project: string; task: string; kind: string; text: string; createdAt: string }
+
+/** What the agents do right now and what they finished in the last day, from their shared work log. */
+export function agentsAnswer(open: AgentWork[], recent: AgentWork[], name: string, now: Date): string {
+  const wanted = plain(name)
+  const mine = (note: AgentWork) => !wanted || plain(note.project).includes(wanted)
+  const since = new Date(now.getTime() - 86_400_000).toISOString()
+  const rows = [...open.filter(mine), ...recent.filter(note => mine(note) && note.kind === 'done' && note.createdAt > since)].slice(0, 5)
+  const light = (kind: string) => kind === 'done' ? '🟢' : kind === 'blocked' ? '🔴' : '🟡'
+  return rows.length ? `**Agenten**\n${rows.map(note => `${light(note.kind)} ${text(note.project, 60)}: ${text(note.task, 80)} · ${text(note.agent, 60)}`).join('\n')}` : ''
+}
+
 type Before = { answer: string; createdAt: string } | null
 
 /** Two or three lines. The first one is also what the next status reads to tell the change. */

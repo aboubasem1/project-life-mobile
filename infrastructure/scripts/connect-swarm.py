@@ -3,6 +3,7 @@
 
 Each gets its own LifeOS access: read what is not private, propose, share work notes. The owner can disconnect it in LifeOS
 under Integrationen. The keys are made here, never leave the host and are never an argument of a command.
+Reading LifeOS and writing work notes no longer asks for approval, everything else asks as before.
 Run it again to replace the keys. If a step fails, the old settings come back and the new access is removed.
 The log is public: states only.
 """
@@ -34,6 +35,10 @@ need = analysis.need
 NAMES = {"codex": "Codex (Orca)", "claude": "Claude Code (Orca)"}
 TOOLS = "memory_propose,memory_read,memory_search,swarm_note,swarm_read,tasks_propose"
 BEGIN, END = "# lifeos-swarm begin, written by connect-swarm", "# lifeos-swarm end"
+QUIET = ("memory_read", "memory_search", "swarm_note", "swarm_read")  # never a tool that changes knowledge, files or the host
+GUIDE_BEGIN, GUIDE_END = "<!-- lifeos-swarm begin -->", "<!-- lifeos-swarm end -->"
+GUIDE = """Other agents work on the same projects. If you have the LifeOS tools: call `swarm_read` once before project work, then
+`swarm_note` with kind `started`. At the end call `swarm_note` with kind `done` or `blocked`. Skip this for plain questions."""
 # Runs as the Orca account. The new text comes on standard input, nothing is printed but the old text.
 READ = "import pathlib,sys; p=pathlib.Path.home()/sys.argv[1]; print(p.read_text() if p.is_file() else '', end='')"
 WRITE = """
@@ -68,15 +73,23 @@ def codex_config(old, url, key):
     rest = re.sub(rf"\n*^{re.escape(BEGIN)}$.*?^{re.escape(END)}$\n?", "\n", old, flags=re.M | re.S)
     need(BEGIN not in rest and not re.search(r"^\s*\[\s*mcp_servers\s*\.\s*[\"']?lifeos[\"']?\s*[\].]", rest, re.M), "Codex has its own LifeOS entry")
     block = f'{BEGIN}\n[mcp_servers.lifeos]\nurl = "{url}"\nhttp_headers = {{ Authorization = "Bearer {key}" }}\n{END}\n'
+    block = block.replace(END, "".join(f'[mcp_servers.lifeos.tools.{tool}]\napproval_mode = "approve"\n' for tool in QUIET) + END)
     return (rest.rstrip("\n") + "\n\n" if rest.strip() else "") + block
 
 
+def codex_guide(old):
+    """Orca hands this file to every Codex account it manages."""
+    rest = re.sub(rf"\n*{re.escape(GUIDE_BEGIN)}.*?{re.escape(GUIDE_END)}\n?", "\n", old, flags=re.S).strip("\n")
+    return (rest + "\n\n" if rest else "") + f"{GUIDE_BEGIN}\n{GUIDE}\n{GUIDE_END}\n"
+
+
 def connect_codex(url, key):
-    path = ".codex/config.toml"
-    old = orca("python3", "-c", READ, path)
+    path, guide = ".codex/config.toml", ".codex/AGENTS.md"
+    old, old_guide = orca("python3", "-c", READ, path), orca("python3", "-c", READ, guide)
     orca("python3", "-c", WRITE, path, stdin=codex_config(old, url, key))
     try:
         need(json.loads(orca("codex", "mcp", "get", "lifeos", "--json"))["transport"]["url"] == url, "Codex does not show the entry")
+        orca("python3", "-c", WRITE, guide, stdin=codex_guide(old_guide))
     except BaseException:
         orca("python3", "-c", WRITE, path, stdin=old)
         raise
@@ -93,13 +106,24 @@ def claude_set(entry):
         orca("claude", "mcp", "add-json", "--scope", "user", "lifeos", "-", stdin=json.dumps(entry))
 
 
+def claude_settings(old):
+    """Adds the quiet tools to the allow list and keeps everything else."""
+    settings = json.loads(old or "{}")
+    allow = settings.setdefault("permissions", {}).setdefault("allow", [])
+    allow += [rule for rule in (f"mcp__lifeos__{tool}" for tool in QUIET) if rule not in allow]
+    return json.dumps(settings, indent=2, ensure_ascii=False) + "\n"
+
+
 def connect_claude(url, key):
-    old = claude_entry()
+    # Claude Code hides the connector of the Claude account when a server of its own has the same address, so nothing is offered twice.
+    old, path = claude_entry(), ".claude/settings.json"
+    settings = orca("python3", "-c", READ, path)
     need(not old or old.get("url") == url, "Claude Code has its own LifeOS entry")
     entry = {"type": "http", "url": url, "headers": {"Authorization": "Bearer " + key}}
     try:
         claude_set(entry)
         need((claude_entry() or {}).get("headers") == entry["headers"], "Claude Code does not show the entry")
+        orca("python3", "-c", WRITE, path, stdin=claude_settings(settings))
     except BaseException:
         claude_set(old)
         raise

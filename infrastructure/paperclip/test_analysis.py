@@ -49,7 +49,7 @@ class PluginTests(unittest.TestCase):
             return json.loads(self.tools[name](args, task_id="t"))
 
     def test_only_reading_tools(self):
-        self.assertEqual(sorted(self.tools), ["code_list", "code_read", "code_search", "knowledge_read", "knowledge_search"])
+        self.assertEqual(sorted(self.tools), ["agents_read", "code_list", "code_read", "code_search", "knowledge_read", "knowledge_search"])
 
     def test_code(self):
         self.assertEqual(self.call("code_list")["paths"], ["AGENTS.md", "a/b.ts"])
@@ -150,7 +150,7 @@ class ConnectTests(unittest.TestCase):
         with patch.object(c, "api", api), patch.object(c.paperclip, "api", api), patch.object(c, "box", box), \
              patch.object(c.paperclip, "owner_room", return_value="room"), patch.object(c, "create_access", return_value=("lm_x", "access-1")), \
              patch.object(c, "lifeos_sql", self.sql), \
-             patch.object(c.paperclip, "wait_for_approval"), patch.object(c, "lifeos_url", return_value="https://example.org/api/mcp"), patch.object(c, "offered_tools", return_value="memory_read,memory_search"), patch.object(c.time, "sleep"):
+             patch.object(c.paperclip, "wait_for_approval"), patch.object(c, "lifeos_url", return_value="https://example.org/api/mcp"), patch.object(c, "offered_tools", return_value="memory_read,memory_search,swarm_read"), patch.object(c.time, "sleep"):
             try:
                 c.finish()
                 stopped = False
