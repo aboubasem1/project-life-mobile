@@ -4336,7 +4336,7 @@ button.status-chip.status-chip--good {
     background: transparent;
     color: var(--text-muted);
     cursor: pointer;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 560;
     letter-spacing: -0.01em;
     line-height: 1.1;
@@ -5338,7 +5338,7 @@ button.status-chip.status-chip--good {
 }
 
 @media (max-width: 860px) {
-  .mobile-nav__item span { font-size: 10px; letter-spacing: -0.01em; }
+  .mobile-nav__item span { font-size: 11px; letter-spacing: -0.01em; }
 }
 
 /* ---------- Splash screen (first open of the day) ---------- */
